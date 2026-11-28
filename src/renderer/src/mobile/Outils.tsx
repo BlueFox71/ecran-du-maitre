@@ -190,6 +190,7 @@ export interface AppareilAPortee {
 
 export function ObjetsDuPion({
   outils,
+  lampesUv = [],
   jeton,
   api,
   aPortee = [],
@@ -197,6 +198,8 @@ export function ObjetsDuPion({
   paroles = []
 }: {
   outils: OutilTelephone[]
+  /** Ses lampes UV en main : pas des appareils, mais des outils de chasse qu'on allume. */
+  lampesUv?: { placementId: number; nom: string; allumee: boolean }[]
   jeton: string
   api: string
   aPortee?: AppareilAPortee[]
@@ -229,7 +232,7 @@ export function ObjetsDuPion({
   const visibles = outils.filter(
     (o) => o.ou === 'main' || peutRamasser(o.placementId) || (o.ou === 'lieu' && !!parole(o.placementId))
   )
-  if (!visibles.length && !autres.length && !proches.length) return null
+  if (!visibles.length && !autres.length && !proches.length && !lampesUv.length) return null
 
   const geste = async (route: 'allumer' | 'poser', o: OutilTelephone): Promise<void> => {
     setErreur(null)
@@ -245,6 +248,14 @@ export function ObjetsDuPion({
     if (route === 'poser' && ouvert === o.placementId) history.back()
   }
 
+  const allumerLampe = async (placementId: number, allumee: boolean): Promise<void> => {
+    setErreur(null)
+    setEnvoi(true)
+    const refus = await envoyer(api, jeton, 'allumer', { placementId, allumee })
+    setEnvoi(false)
+    if (refus) setErreur(refus)
+  }
+
   /* En main d'abord : ce sont eux qu'on manie. */
   const tries = [...visibles.filter((o) => o.ou === 'main'), ...visibles.filter((o) => o.ou !== 'main')]
 
@@ -253,6 +264,33 @@ export function ObjetsDuPion({
       <span className="m-eyebrow">Mes objets</span>
       {erreur ? <p className="m-erreur">{erreur}</p> : null}
       <div className="m-op-liste">
+        {/* La lampe UV : sa photo, son état, l'interrupteur. Ce qu'elle trouve
+            se voit sur le plan, dans son faisceau. */}
+        {lampesUv.map((l) => (
+          <div key={l.placementId} className="m-op-carte">
+            <span className="m-op-ouvrir">
+              <span className="m-op-img">
+                <Visage url={imageOutil('uv')} cadre={null} alt="" />
+              </span>
+              <span className="m-op-texte">
+                <b>{l.nom}</b>
+                <span className="m-op-lu">{l.allumee ? 'allumée' : 'éteinte'}</span>
+              </span>
+            </span>
+            <span className="m-op-actions">
+              <button
+                className={`m-op-btn m-op-marche${l.allumee ? ' on' : ''}`}
+                disabled={envoi}
+                aria-pressed={l.allumee}
+                aria-label={l.allumee ? `Éteindre ${l.nom}` : `Allumer ${l.nom}`}
+                onClick={() => void allumerLampe(l.placementId, !l.allumee)}
+              >
+                <IconMarche />
+                {l.allumee ? 'Éteindre' : 'Allumer'}
+              </button>
+            </span>
+          </div>
+        ))}
         {tries.map((o) =>
           o.ou === 'main' ? (
             <div key={o.placementId} className="m-op-carte">

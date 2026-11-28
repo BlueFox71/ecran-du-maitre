@@ -17,10 +17,10 @@ import type { Modif } from '@shared/modifs'
 import type { EvenementSm } from '@shared/santeMentale'
 import type { Cible, Plage } from '@shared/surlignage'
 import type { Cadre, Construction } from '@shared/construction'
-import type { AppareilChasse, OutilChasse } from '@shared/chasse'
+import type { AppareilChasse, OutilChasse, OutilObjet } from '@shared/chasse'
 import type { AssetConstruction } from '@shared/constructionAssets'
 import type { NaturePoint, PointPassage } from '@shared/passages'
-import type { AlerteEmpreinte, Empreinte, EmpreinteMj, EtatEmpreinte } from '@shared/empreintes'
+import type { AlerteEmpreinte, Empreinte, EmpreinteDeSeance, EmpreinteMj, EtatEmpreinte } from '@shared/empreintes'
 import type {
   JetSm,
   ChoixReinit,
@@ -506,6 +506,8 @@ const api = {
     attentes: () => call<AlerteEmpreinte[]>('empreintes:attentes'),
     /** Les empreintes du plan de ce lieu, avec leur image et leur pièce, pour le volet. */
     duLieu: (placeId: number | null) => call<EmpreinteMj[]>('empreintes:duLieu', placeId),
+    /** Toutes les empreintes de la séance, avec leur plan (page Outils de chasse). */
+    seance: () => call<EmpreinteDeSeance[]>('empreintes:seance'),
     /** Les images d'empreintes livrées avec l'app. */
     galerie: () => call<{ fichier: string; url: string }[]>('empreintes:galerie'),
     /** Le document de la campagne pour une image de la galerie (copiée la première fois). */
@@ -778,7 +780,7 @@ const api = {
         chargeMax?: number | null
         effets?: EffetObjet[]
         /** L'appareil de chasse qu'il représente ; `null`, un objet ordinaire. */
-        outil?: OutilChasse | null
+        outil?: OutilObjet | null
         parole?: ParoleObjet
       }
     ) => call<Objet | null>('objets:update', id, patch),

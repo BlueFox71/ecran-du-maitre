@@ -3931,3 +3931,16 @@ button.m-regarde-img {
 .m-empreinte.flou {
   filter: blur(5px) drop-shadow(0 0 5px rgba(123, 92, 255, 0.95));
 }
+
+/* ---- Téléphone : le cône d'une lampe UV allumée (Mobile.tsx) ---- */
+.m-faisceaux-uv {
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+.m-faisceaux-uv polygon {
+  fill: rgba(123, 92, 255, 0.28);
+  stroke: rgba(160, 140, 255, 0.7);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}

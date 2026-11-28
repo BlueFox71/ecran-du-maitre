@@ -3,7 +3,8 @@
  *
  * - `DemandesEmpreintes` : « Ana éclaire une empreinte — Cuisine ». Le MJ fait
  *   lancer le jet, puis tranche : Ne pas montrer, Flou, Net. La question suit
- *   le MJ partout, comme les portes.
+ *   le MJ partout, comme les portes. Flou ou Net, la photo part d'elle-même
+ *   dans la pochette.
  * - `EmpreintesDuLieu` : dans le volet des objets du Paravent, les empreintes
  *   du lieu à l'écran, ce qu'on en a vu, et de quoi en faire une photo.
  */
@@ -25,7 +26,21 @@ export function DemandesEmpreintes(): JSX.Element | null {
   }, [])
 
   if (!alertes.length) return null
-  const juger = (id: number, etat: EtatEmpreinte): void => void window.jdr.empreintes.juger(id, etat)
+  /* Révélée floue ou nette, sa photo part aussitôt dans la pochette, à toute
+     la table (une seule fois : une empreinte déjà transposée ne repart pas). */
+  const juger = async (id: number, etat: EtatEmpreinte): Promise<void> => {
+    await window.jdr.empreintes.juger(id, etat)
+    if (etat === 'cache') return
+    const e = (await window.jdr.empreintes.seance()).find((x) => x.id === id)
+    if (!e || e.transposee) return
+    try {
+      await transposer(e)
+      useStore.getState().toast('Photo de l’empreinte rangée dans la pochette')
+    } catch (err) {
+      console.error('[empreintes] photo', err)
+      useStore.getState().toast('La photo n’a pas pu partir dans la pochette', true)
+    }
+  }
 
   return (
     <div className="pt-portes" role="region" aria-label="Empreintes trouvées à la lampe UV">
@@ -36,13 +51,13 @@ export function DemandesEmpreintes(): JSX.Element | null {
             <b>{a.perso}</b> éclaire une empreinte — {a.piece}
           </span>
           <span className="pt-porte-choix">
-            <button className="btn btn-sm btn-ghost" onClick={() => juger(a.empreinteId, 'cache')}>
+            <button className="btn btn-sm btn-ghost" onClick={() => void juger(a.empreinteId, 'cache')}>
               Ne pas montrer
             </button>
-            <button className="btn btn-sm" onClick={() => juger(a.empreinteId, 'flou')}>
+            <button className="btn btn-sm" onClick={() => void juger(a.empreinteId, 'flou')}>
               Flou
             </button>
-            <button className="btn btn-sm btn-brass" onClick={() => juger(a.empreinteId, 'net')}>
+            <button className="btn btn-sm btn-brass" onClick={() => void juger(a.empreinteId, 'net')}>
               Net
             </button>
           </span>
@@ -52,7 +67,7 @@ export function DemandesEmpreintes(): JSX.Element | null {
   )
 }
 
-const ETAT: Record<EtatEmpreinte, string> = { cache: 'Cachée', flou: 'Floue', net: 'Nette' }
+export const ETAT: Record<EtatEmpreinte, string> = { cache: 'Cachée', flou: 'Floue', net: 'Nette' }
 
 /**
  * La photo d'une empreinte, comme on la prendrait sous la lampe : l'image sur
@@ -96,7 +111,7 @@ async function dessinerPhoto(url: string, flou: boolean, legende: string): Promi
 }
 
 /** Photographier une empreinte révélée et la mettre dans la pochette, à toute la table. */
-async function transposer(e: EmpreinteMj): Promise<void> {
+export async function transposer(e: EmpreinteMj): Promise<void> {
   if (!e.url) return
   const n = await window.jdr.empreintes.numero(e.id)
   if (!n) return

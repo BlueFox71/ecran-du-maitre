@@ -1,6 +1,6 @@
 /** Types partagés entre le processus principal, le préchargement et les interfaces. */
 import type { Modif } from './modifs'
-import type { OutilChasse } from './chasse'
+import type { OutilChasse, OutilObjet } from './chasse'
 import type { FenetreChasse, ParoleObjet } from './parole'
 import type { Ambiance } from './ambiance'
 import type { EmpreinteVue } from './empreintes'
@@ -989,7 +989,7 @@ export interface Objet {
   chargeMax: number | null
   effets: EffetObjet[]
   /** L'outil de chasse que cet objet est (détecteur EMF, thermomètre) ; `null`, un objet ordinaire. */
-  outil: OutilChasse | null
+  outil: OutilObjet | null
   /** Ce que le MJ a préparé pour lui s'il parle (spirit box, livre) : textes, voix. */
   parole: ParoleObjet
   /** Où ses exemplaires se trouvent, dans l'ordre où on les a posés. */
@@ -1025,6 +1025,26 @@ export interface EffetObjet {
   detail: string
   /** La couleur de la lueur, pour un effet « Éclaire » ; sans elle, aucune. */
   teinte?: string
+}
+
+/** Une lampe UV : une de ses lumières a la teinte UV (c'est elle qui révèle les empreintes). */
+export const estLampeUv = (effets: EffetObjet[]): boolean =>
+  effets.some((e) => estLumiere(e.tete) && e.teinte?.toLowerCase() === TEINTE_UV)
+
+/**
+ * Faire de l'objet une lampe UV, ou ne plus l'être. Une lumière qu'il a déjà
+ * prend la teinte UV ; sans lumière, il reçoit « Éclaire — 5 m 30° ». À
+ * l'inverse, ses lumières UV redeviennent blanches.
+ */
+export function effetsLampeUv(effets: EffetObjet[], uv: boolean): EffetObjet[] {
+  if (!uv)
+    return effets.map((e) =>
+      estLumiere(e.tete) && e.teinte?.toLowerCase() === TEINTE_UV ? { ...e, teinte: '#ffffff' } : e
+    )
+  if (estLampeUv(effets)) return effets
+  const i = effets.findIndex((e) => estLumiere(e.tete))
+  if (i >= 0) return effets.map((e, n) => (n === i ? { ...e, teinte: TEINTE_UV } : e))
+  return [...effets, { id: 'uv', tete: 'Éclaire', detail: '5 m 30°', teinte: TEINTE_UV }]
 }
 
 /* ---------------- importer depuis une séance précédente ---------------- */

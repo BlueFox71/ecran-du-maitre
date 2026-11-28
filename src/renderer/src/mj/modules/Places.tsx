@@ -4266,7 +4266,7 @@ function FicheLieu({
                       title="Crée la fiche « Lampe UV » dans les objets : en main, 5 m, faisceau de 30°, lumière UV"
                       onClick={() => void window.jdr.empreintes.lampe()}
                     >
-                      Ajouter une lampe UV à la réserve
+                      Créer l’objet « Lampe UV »
                     </button>
                   </div>
                 </div>

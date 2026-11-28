@@ -17,7 +17,7 @@ const OmbreToile = memo(BrouillardToile)
 import { Visage } from '../shared/Visage'
 import { Piece } from '../shared/Piece'
 import { AppareilSurPlan, imageOutil } from '../shared/outilsChasse'
-import { PORTEE_RAMASSER_M, type AppareilPose, type OutilChasse, type OutilTelephone } from '@shared/chasse'
+import { PORTEE_RAMASSER_M, type AppareilPose, type OutilChasse, type OutilObjet, type OutilTelephone } from '@shared/chasse'
 import type { ParoleTelephone } from '@shared/parole'
 import { ObjetsDuPion, type AppareilAPortee } from './Outils'
 import { Carnet, type CarnetTel } from './Carnet'
@@ -162,8 +162,8 @@ interface ObjetTel {
   /** Son image, en adresse du serveur, et son cadrage carré. Absents d'un serveur plus ancien. */
   image?: string | null
   cadre?: CadreCarre | null
-  /** L'appareil de chasse qu'il est : sa photo prend la place de son image. */
-  outil?: OutilChasse | null
+  /** L'outil de chasse qu'il est (appareil ou lampe UV) : sa photo prend la place de son image. */
+  outil?: OutilObjet | null
 }
 
 /** Un inventaire que le MJ a ouvert à la table : le camion, la malle. */
@@ -178,8 +178,15 @@ interface InventaireTel {
     teinte: string | null
     image?: string | null
     cadre?: CadreCarre | null
-    outil?: OutilChasse | null
+    outil?: OutilObjet | null
   }[]
+}
+
+/** Ses lampes UV en main : la page Pion les montre avec ses outils de chasse. */
+function lampesUv(objets: ObjetTel[] | undefined): { placementId: number; nom: string; allumee: boolean }[] {
+  return (objets ?? [])
+    .filter((o) => o.outil === 'uv' && o.emplacement)
+    .map((o) => ({ placementId: o.placementId, nom: o.nom, allumee: !!o.allumee }))
 }
 
 interface Etat {
@@ -1738,7 +1745,7 @@ function Sac({ etat, jeton }: { etat: Etat; jeton: string }): JSX.Element {
    */
   const carte = (
     genre: 'porte' | 'sac' | 'inv',
-    o: { placementId: number; nom: string; qte: number; teinte: string | null; image?: string | null; cadre?: CadreCarre | null; outil?: OutilChasse | null },
+    o: { placementId: number; nom: string; qte: number; teinte: string | null; image?: string | null; cadre?: CadreCarre | null; outil?: OutilObjet | null },
     sous: string | null,
     action: JSX.Element,
     ouvrir?: () => void
@@ -3571,13 +3578,14 @@ function Plan({
       .map((o) => ({ id: o.id, nom: o.nom, outil: o.outil, image: o.image ?? null, cadre: o.cadre ?? null }))
   }, [mien?.id, nat, calque, etat.appareilsPoses, etat.spectateur, etat.lieu?.metres, pose.x, pose.y, barrieresBras])
   /*
-   * Les empreintes UV révélées ne se voient qu'au faisceau d'une lampe UV
-   * allumée — la sienne ou celle d'un autre joueur : on les découpe à la
-   * réunion de ces faisceaux, qui suivent le pion à mesure qu'il bouge.
+   * Les faisceaux des lampes UV allumées — la sienne ou celle d'un autre
+   * joueur —, qui suivent le pion à mesure qu'il bouge. Ils se dessinent en
+   * violet (la teinte d'une lampe dans l'ombre est trop discrète, et Safari
+   * ne la montre pas), et les empreintes révélées n'apparaissent que dedans.
    */
   const faisceaux = useMemo(
     () =>
-      calque?.empreintes?.length && nat
+      calque && nat
         ? faisceauxUv(calque, yeux, nat.w, nat.h).map((f) => f.pts.map((q) => `${q.x},${q.y}`).join(' '))
         : [],
     [calque, yeux, nat]
@@ -3629,7 +3637,7 @@ function Plan({
             ? 'L’écran est figé par le maître du jeu. Ton pion reprendra sa liberté quand il le dégèlera.'
             : 'Aucun lieu n’est à l’écran pour l’instant.'}
         </p>
-        <ObjetsDuPion outils={etat.outils ?? []} jeton={jeton} api={API} />
+        <ObjetsDuPion outils={etat.outils ?? []} lampesUv={lampesUv(etat.objets)} jeton={jeton} api={API} />
       </div>
     )
   }
@@ -3832,6 +3840,19 @@ function Plan({
             )}
           </div>
         ) : null}
+        {/* Le cône des lampes UV allumées, par-dessus l'ombre. */}
+        {faisceaux.length && nat ? (
+          <svg
+            className="m-objets m-faisceaux-uv"
+            viewBox={`0 0 ${nat.w} ${nat.h}`}
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            {faisceaux.map((pts, i) => (
+              <polygon key={i} points={pts} />
+            ))}
+          </svg>
+        ) : null}
         {/* Les empreintes UV révélées, dans le faisceau des lampes UV seulement. */}
         {faisceaux.length && calque?.empreintes?.length && nat ? (
           <svg
@@ -3854,7 +3875,7 @@ function Plan({
                   <image
                     key={e.id}
                     className={`m-empreinte${e.flou ? ' flou' : ''}`}
-                    href={e.url}
+                    href={API + e.url}
                     x={e.x * nat.w - c / 2}
                     y={e.y * nat.h - c / 2}
                     width={c}
@@ -3960,6 +3981,7 @@ function Plan({
       <div className="m-pion-cote">
       <ObjetsDuPion
         outils={etat.outils ?? []}
+        lampesUv={lampesUv(etat.objets)}
         jeton={jeton}
         api={API}
         aPortee={aPortee}

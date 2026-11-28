@@ -14,10 +14,10 @@
 import { activeCampaignId, activeSessionId, getDb } from '../index'
 import { copierLigne } from '../copie'
 import { mediaUrl } from '../../vault'
-import { UNITE_VALEUR_PAR_DEFAUT, colorFor, eclaire, lisCadreCarre } from '@shared/types'
+import { UNITE_VALEUR_PAR_DEFAUT, colorFor, eclaire, effetsLampeUv, lisCadreCarre } from '@shared/types'
 import { lireCampagne } from '@shared/reglages'
-import { estOutil } from '@shared/chasse'
-import type { OutilChasse } from '@shared/chasse'
+import { estOutil, estOutilObjet } from '@shared/chasse'
+import type { OutilChasse, OutilObjet } from '@shared/chasse'
 import { lireParole, type ParoleObjet } from '@shared/parole'
 import { EPSILON_SAC, REFUS_SAC, alourdi, ditPlaces, etatSac, sacPlein } from '@shared/sac'
 import type { EtatSac, LigneSac } from '@shared/sac'
@@ -205,7 +205,7 @@ function toObjet(r: any, ex: Exemplaires | undefined): Objet {
     chargeNom: r.chargeNom,
     chargeMax: r.chargeMax == null ? null : Number(r.chargeMax),
     effets: lireEffets(r.effets),
-    outil: estOutil(r.outil) ? r.outil : null,
+    outil: estOutilObjet(r.outil) ? r.outil : null,
     parole: lireParole(r.parole),
     placements: ex?.placements ?? [],
     corbeille: ex?.corbeille ?? []
@@ -339,7 +339,7 @@ export interface ObjetPatch {
   chargeNom?: string | null
   chargeMax?: number | null
   effets?: EffetObjet[]
-  outil?: OutilChasse | null
+  outil?: OutilObjet | null
   parole?: ParoleObjet
 }
 
@@ -368,6 +368,14 @@ export function updateObjet(id: number, patch: ObjetPatch): Objet | null {
   const cur = getObjet(id)
   if (!cur) return null
   const v = { ...cur, ...patch }
+  const outil = patch.outil === null || estOutilObjet(patch.outil) ? patch.outil : cur.outil
+  /* La lampe UV : sa lumière prend la teinte UV (une lumière sans couleur
+     choisie n'en a pas), et elle se tient en main si elle ne se portait nulle
+     part. Ne plus l'être rend ses lumières UV blanches. */
+  if (outil === 'uv') {
+    v.effets = effetsLampeUv(v.effets, true)
+    if (!v.emplacements.length) v.emplacements = ['main-d', 'main-g']
+  } else if (cur.outil === 'uv') v.effets = effetsLampeUv(v.effets, false)
   getDb()
     .prepare(
       `UPDATE objet SET
@@ -416,7 +424,7 @@ export function updateObjet(id: number, patch: ObjetPatch): Objet | null {
       chargeMax: v.chargeMax,
       effets: JSON.stringify(v.effets),
       /* Une valeur qui n'est pas un outil connu ne change rien. */
-      outil: patch.outil === null || estOutil(patch.outil) ? patch.outil : cur.outil,
+      outil,
       /* Relue avant d'être écrite : rien d'abîmé n'entre en base. */
       parole: JSON.stringify(lireParole(v.parole))
     })
@@ -617,7 +625,7 @@ export function objetsDe(characterId: number): {
   imageItemId: number | null
   imageCadre: CadreCarre | null
   /** C'est un outil de chasse (détecteur EMF, thermomètre) ; `null`, un objet ordinaire. */
-  outil: OutilChasse | null
+  outil: OutilObjet | null
 }[] {
   return (
     getDb()
@@ -645,7 +653,7 @@ export function objetsDe(characterId: number): {
     bonusSac: Math.max(0, r.bonusSac ?? 0),
     imageItemId: r.imageItemId ?? null,
     imageCadre: lisCadreCarre(r.imageCadre),
-    outil: estOutil(r.outil) ? r.outil : null
+    outil: estOutilObjet(r.outil) ? r.outil : null
   }))
 }
 
@@ -1182,7 +1190,7 @@ export function contenuInventaire(inventaireId: number): {
   teinte: string | null
   imageItemId: number | null
   imageCadre: CadreCarre | null
-  outil: OutilChasse | null
+  outil: OutilObjet | null
 }[] {
   return (
     getDb()
@@ -1202,7 +1210,7 @@ export function contenuInventaire(inventaireId: number): {
     teinte: r.teinte ?? null,
     imageItemId: r.imageItemId ?? null,
     imageCadre: lisCadreCarre(r.imageCadre),
-    outil: estOutil(r.outil) ? r.outil : null
+    outil: estOutilObjet(r.outil) ? r.outil : null
   }))
 }
 

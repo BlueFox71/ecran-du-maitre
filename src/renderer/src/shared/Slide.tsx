@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { EmpreinteMj } from '@shared/empreintes'
 import { createPortal } from 'react-dom'
 import { COLLAGE_CELLS, FRAME_NEUTRE, corpsDeCase, etatDeVie } from '@shared/types'
 import { Brouillard, regardsDes, sousUnRegard } from './Brouillard'
@@ -55,6 +56,8 @@ export interface TraitsMj {
   decouvertes: boolean
   declencheurs: boolean
   scenarios: boolean
+  /** Les empreintes UV que les joueurs n'ont pas encore vues. */
+  empreintes: boolean
 }
 
 /** Une découverte, un déclencheur ou un scénario posé sur le plan, pour le MJ seul. */
@@ -316,6 +319,8 @@ export interface SlideExtras {
   nomsPieces?: { nom: string; x: number; y: number }[]
   /** Côté MJ : les sons posés sur le plan à l'écran. */
   sonsMj?: SonSurCarte[]
+  /** Côté MJ : les empreintes UV du plan à l'écran, cachées comprises. */
+  empreintesMj?: EmpreinteMj[]
   /** Côté MJ : les objets posés sur le plan à l'écran. */
   objetsMj?: ObjetSurCarte[]
   /**
@@ -378,6 +383,7 @@ export function Slide({
   traitsMj,
   nomsPieces,
   sonsMj,
+  empreintesMj,
   objetsMj,
   onDeplacerObjet,
   onBasculerObjet,
@@ -719,6 +725,7 @@ export function Slide({
             traitsMj={traitsMj}
             nomsPieces={nomsPieces}
             sonsMj={sonsMj}
+            empreintesMj={empreintesMj}
             objetsMj={objetsMj}
             onDeplacerObjet={onDeplacerObjet}
             onBasculerObjet={onBasculerObjet}
@@ -799,6 +806,7 @@ export function Slide({
                   traitsMj={cases.length === 1 ? traitsMj : undefined}
                   nomsPieces={cases.length === 1 ? nomsPieces : undefined}
                   sonsMj={cases.length === 1 ? sonsMj : undefined}
+                  empreintesMj={cases.length === 1 ? empreintesMj : undefined}
                   objetsMj={cases.length === 1 ? objetsMj : undefined}
                   onDeplacerObjet={cases.length === 1 ? onDeplacerObjet : undefined}
                   onBasculerObjet={cases.length === 1 ? onBasculerObjet : undefined}
@@ -1380,6 +1388,7 @@ export function Framed({
   traitsMj,
   nomsPieces,
   sonsMj,
+  empreintesMj,
   objetsMj,
   onDeplacerObjet,
   onBasculerObjet,
@@ -1418,6 +1427,8 @@ export function Framed({
   nomsPieces?: { nom: string; x: number; y: number }[]
   /** Les sons posés, dessinés pour le MJ seul. */
   sonsMj?: SonSurCarte[]
+  /** Les empreintes UV, cachées comprises, dessinées pour le MJ seul. */
+  empreintesMj?: EmpreinteMj[]
   /** Les objets posés, dessinés pour le MJ seul. */
   objetsMj?: ObjetSurCarte[]
   /** L'objet tiré à la souris est lâché ici, en fractions de la carte. */
@@ -1868,6 +1879,42 @@ export function Framed({
                 height={c}
                 preserveAspectRatio="xMidYMid meet"
               />
+            )
+          })}
+        </svg>
+      </div>
+    )
+  })()
+
+  /*
+   * Les empreintes UV que les joueurs n'ont pas vues, pour le MJ seul (case
+   * « Empreintes UV » d'Affichage) : estompées, cerclées de violet ; celle
+   * qu'une lampe vient de trouver, en attente de sa décision, bat. Les
+   * révélées sont déjà dessinées pour tous, au-dessus.
+   */
+  const empreintesCachees = ((): JSX.Element | null => {
+    if (!traitsMj?.empreintes || !nat || !repere) return null
+    const cachees = (empreintesMj ?? []).filter((e) => e.etat === 'cache' && e.url)
+    if (!cachees.length) return null
+    const w = nat.w
+    const h = nat.h
+    return (
+      <div className="brouillard-cadre empreintes-mj" style={{ ...repere.cadre, transform: repere.transform }}>
+        <svg className="brouillard" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none">
+          {cachees.map((e) => {
+            const c = Math.max(e.taille * w, w * 0.02)
+            return (
+              <g key={e.id} className={`empreinte-mj${e.enAttente ? ' attente' : ''}`}>
+                <circle cx={e.x * w} cy={e.y * h} r={c * 0.62} />
+                <image
+                  href={e.url!}
+                  x={e.x * w - c / 2}
+                  y={e.y * h - c / 2}
+                  width={c}
+                  height={c}
+                  preserveAspectRatio="xMidYMid meet"
+                />
+              </g>
             )
           })}
         </svg>
@@ -2335,6 +2382,7 @@ export function Framed({
       {meteoAmbiance}
       {piecesVues}
       {empreintesVues}
+      {empreintesCachees}
       {traits}
       {/* La case décochée, l'article parti : sa bulle part avec lui. */}
       {survolArticle && traitsMj && articlesMj?.some((a) => a.cle === survolArticle.a.cle) ? (

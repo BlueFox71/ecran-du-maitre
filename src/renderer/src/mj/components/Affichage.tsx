@@ -15,7 +15,8 @@ const TRAITS_NEUFS: TraitsMj = {
   objets: true,
   decouvertes: true,
   declencheurs: true,
-  scenarios: true
+  scenarios: true,
+  empreintes: true
 }
 const CLE = 'paravent.traits'
 
@@ -90,7 +91,8 @@ export function BoutonAffichage({ className = '' }: { className?: string }): JSX
     ['objets', 'Objets', 'Les objets posés sur le plan : pleins trouvés, creux encore cachés'],
     ['decouvertes', 'Découvertes', 'Les découvertes posées sur le plan : estompées une fois trouvées'],
     ['declencheurs', 'Déclencheurs', 'Les déclencheurs posés sur le plan : estompés une fois déclenchés'],
-    ['scenarios', 'Scénarios', 'Les scénarios posés sur le plan, à leur numéro : estompés une fois joués']
+    ['scenarios', 'Scénarios', 'Les scénarios posés sur le plan, à leur numéro : estompés une fois joués'],
+    ['empreintes', 'Empreintes UV', 'Les empreintes cachées, pour toi seul : les joueurs ne les voient qu’à la lampe UV, si tu les révèles']
   ]
 
   return (

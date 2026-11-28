@@ -65,6 +65,13 @@ export interface EmpreinteMj extends Empreinte {
   enAttente: boolean
   /** Sa photo est déjà dans la pochette. */
   transposee: boolean
+  /** Son côté, en part de la largeur du plan (pour la dessiner au Paravent). */
+  taille: number
+}
+
+/** Une empreinte de la séance, avec le plan qui la porte (page Outils de chasse). */
+export interface EmpreinteDeSeance extends EmpreinteMj {
+  plan: string
 }
 
 export interface FaisceauUv {

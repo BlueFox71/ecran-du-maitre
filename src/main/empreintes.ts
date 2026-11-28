@@ -22,11 +22,13 @@ import * as pochette from './db/repos/pochette'
 import type { Objet } from '@shared/types'
 import { pionSurPlan } from '@shared/chasse'
 import {
+  TAILLE_EMPREINTE_M,
   TEINTE_UV,
   eclairees,
   faisceauxUv,
   pieceDe,
   type AlerteEmpreinte,
+  type EmpreinteDeSeance,
   type EmpreinteMj,
   type EtatEmpreinte
 } from '@shared/empreintes'
@@ -172,8 +174,27 @@ export function duLieu(placeId: number | null): EmpreinteMj[] {
     url: repo.imageDe(e.imageItemId),
     piece: pieceDuPoint(plan, e.x, e.y),
     enAttente: attente.has(e.id),
-    transposee: repo.imageTransposee(e.id) != null
+    transposee: repo.imageTransposee(e.id) != null,
+    taille: TAILLE_EMPREINTE_M / repo.metresDe(plan)
   }))
+}
+
+/**
+ * Toutes les empreintes de la séance, plan par plan dans l'ordre des lieux :
+ * la page Outils de chasse les récapitule.
+ */
+export function deLaSeance(): EmpreinteDeSeance[] {
+  return listPlaces().flatMap((p) =>
+    repo.listEmpreintes(p.id).map((e) => ({
+      ...e,
+      url: repo.imageDe(e.imageItemId),
+      piece: pieceDuPoint(p.id, e.x, e.y),
+      enAttente: attente.has(e.id),
+      transposee: repo.imageTransposee(e.id) != null,
+      taille: TAILLE_EMPREINTE_M / repo.metresDe(p.id),
+      plan: p.name
+    }))
+  )
 }
 
 /** Les empreintes révélées d'un lieu, pour le calque (voir le dépôt). */
@@ -182,11 +203,8 @@ export const empreintesVues = repo.empreintesVues
 /** La fiche « Lampe UV » toute prête : en main, 5 m, faisceau de 30°, teinte UV. */
 export function creerLampe(): Objet | null {
   const o = objets.addObjet({ nom: 'Lampe UV' })
-  return objets.updateObjet(o.id, {
-    equipable: true,
-    emplacements: ['main-d', 'main-g'],
-    effets: [{ id: 'uv', tete: 'Éclaire', detail: '5 m 30°', teinte: TEINTE_UV }]
-  })
+  /* L'outil « Lampe UV » règle le reste : lumière UV, tenue en main. */
+  return objets.updateObjet(o.id, { outil: 'uv' })
 }
 
 /** Le numéro de photo d'une empreinte (le prochain de la séance la première fois) et sa pièce. */

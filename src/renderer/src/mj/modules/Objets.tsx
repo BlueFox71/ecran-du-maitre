@@ -49,7 +49,7 @@ import { ImporterDUneSeance } from '../components/ImporterDUneSeance'
 import { RognageCarre } from '../components/RognageCarre'
 import { Piece } from '../../shared/Piece'
 import { imageObjet } from '../../shared/outilsChasse'
-import { OUTILS_CHASSE, estOutil } from '@shared/chasse'
+import { OUTILS_OBJET, estOutilObjet } from '@shared/chasse'
 import { ditMontant, monnaiesActives, type Monnaie } from '@shared/monnaies'
 import { ditPlaces, refusSac } from '@shared/sac'
 import {
@@ -1345,12 +1345,13 @@ function FicheObjet({ o }: { o: Objet }): JSX.Element {
             {/* Un outil de chasse : l'objet en devient un appareil, avec sa photo. */}
             <label className="champ" title="L’objet représente un appareil de chasse : posé ou porté, il mesure et s’affiche avec sa photo">
               <span>Outil de chasse</span>
+              {/* La lampe UV : le serveur règle sa lumière en teinte UV et la met en main. */}
               <select
                 value={o.outil ?? ''}
-                onChange={(e) => pose({ outil: estOutil(e.target.value) ? e.target.value : null })}
+                onChange={(e) => pose({ outil: estOutilObjet(e.target.value) ? e.target.value : null })}
               >
                 <option value="">Aucun</option>
-                {OUTILS_CHASSE.map((t) => (
+                {OUTILS_OBJET.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.nom}
                   </option>

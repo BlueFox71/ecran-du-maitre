@@ -21,6 +21,18 @@ export const OUTILS_CHASSE: { id: OutilChasse; nom: string }[] = [
 
 export const estOutil = (v: unknown): v is OutilChasse => OUTILS_CHASSE.some((o) => o.id === v)
 
+/**
+ * L'outil qu'une fiche d'objet peut choisir : un appareil, ou la lampe UV.
+ * La lampe n'est pas un appareil — rien à lire au téléphone, pas de carte au
+ * Paravent — : c'est une lumière de teinte UV, que le choix règle (voir
+ * `updateObjet`). Elle prend sa photo comme les appareils.
+ */
+export type OutilObjet = OutilChasse | 'uv'
+
+export const OUTILS_OBJET: { id: OutilObjet; nom: string }[] = [...OUTILS_CHASSE, { id: 'uv', nom: 'Lampe UV' }]
+
+export const estOutilObjet = (v: unknown): v is OutilObjet => v === 'uv' || estOutil(v)
+
 /** Un outil qui lit le lieu (une valeur, un contrôle du MJ) : l'EMF et le thermomètre. */
 export const estMesureur = (o: OutilChasse): boolean => o === 'emf' || o === 'thermometre'
 

@@ -1044,6 +1044,7 @@ export function registerIpc(): void {
 
   /* Les empreintes UV : le MJ juge ce que la lampe a trouvé. */
   ipcMain.handle('empreintes:attentes', () => empreintes.attentes())
+  ipcMain.handle('empreintes:seance', () => empreintes.deLaSeance())
   ipcMain.handle('empreintes:duLieu', (_e, placeId: number | null) => empreintes.duLieu(placeId))
   ipcMain.handle('empreintes:galerie', () => galerieUv.galerie())
   on('empreintes:adopter', (fichier: string) => galerieUv.adopter(String(fichier)))

@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEmpreintesDuLieu } from '../components/Empreintes'
+import { estOutil } from '@shared/chasse'
 import { useStore } from '../store'
 import { usePoignee } from '../components/Poignee'
 import { ChoixPnj, RetirerDeLaReserve, usePnjEnReserve } from '../components/ReservePnj'
@@ -241,6 +243,8 @@ export function Pupitre(): JSX.Element {
   /** Le lieu qu'on arrange : celui en scène — sur sa carte seulement. Une
       autre image à l'écran ne porte ni ses pions ni ses murs. */
   const editPlaceId = montreLaCarte(slide, display?.carteDuLieu ?? null) ? (display?.placeId ?? null) : null
+  /* Les empreintes UV du lieu à l'écran, cachées comprises : la case d'Affichage les montre au MJ. */
+  const { liste: empreintesScene } = useEmpreintesDuLieu(editPlaceId)
 
   const refreshEdit = async (): Promise<void> => setEdit(await window.jdr.pions.of(editPlaceId))
   const refreshPresence = async (): Promise<void> => setPresence(await window.jdr.pions.presence())
@@ -347,9 +351,10 @@ export function Pupitre(): JSX.Element {
           etat: x.etat,
           image: o.outil ? imageObjet(o, s.allItems) : o.imageItemId != null ? (s.allItems.find((i) => i.id === o.imageItemId)?.url ?? null) : null,
           cadre: o.outil ? null : o.imageCadre,
-          ...(o.outil ? { outil: o.outil } : {}),
+          /* Un appareil (pas la lampe UV, qui n'en est pas un) : sa lueur sur la carte. */
+          ...(estOutil(o.outil) ? { outil: o.outil } : {}),
           /* Posé par un joueur : la couleur de son pion, derrière l'appareil. */
-          ...(o.outil && x.posePar != null
+          ...(estOutil(o.outil) && x.posePar != null
             ? { couleur: s.characters.find((c) => c.id === x.posePar)?.color ?? colorFor(x.posePar) }
             : {})
         }))
@@ -1621,6 +1626,7 @@ export function Pupitre(): JSX.Element {
                     .filter((p) => p.parentId === editPlaceId && p.ancre)
                     .map((p) => ({ nom: p.name, x: p.ancre![0], y: p.ancre![1] }))}
                   sonsMj={sonsScene}
+                  empreintesMj={empreintesScene}
                   objetsMj={objetsVises}
                   /* Ce que lisent les appareils : leur lueur sur la carte. */
                   chasse={s.chasse}

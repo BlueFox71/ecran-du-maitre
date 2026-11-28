@@ -1,7 +1,7 @@
 /**
  * Outils de chasse (ex-« Simulation Objets ») — le matériel du chasseur de fantômes, essayé à part
  * avant d'aller sur la carte : l'EMF, le thermomètre, la Spirit Box, la planche
- * de spiritisme, le tarot, le livre d'écriture.
+ * de spiritisme, le tarot, le livre d'écriture, la lampe UV.
  *
  * Un petit menu en tête, un bouton par objet (sa photo, son nom) ; on n'en
  * voit qu'un à la fois. Les autres restent montés, cachés : changer d'objet
@@ -13,7 +13,7 @@
  * lisent leurs téléphones et ce qu'affiche la table.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { entitesParOutil } from '@shared/carnetChasse'
+import { entitesParOutil, type ElementCarnet } from '@shared/carnetChasse'
 import { useGrimoire } from '../chasse/grimoire'
 import { Emf } from './Emf'
 import { AppareilsDuParavent } from '../components/AppareilsDuParavent'
@@ -22,14 +22,16 @@ import { Thermometre } from '../chasse/Thermometre'
 import { SpiritBox } from '../chasse/SpiritBox'
 import { Planche } from '../chasse/Planche'
 import { Tarot } from '../chasse/Tarot'
+import { LampeUv } from '../chasse/LampeUv'
 import imageEmf from '../../assets/chasse/emf.png'
 import imageThermometre from '../../assets/chasse/thermometre.png'
 import imageLivre from '../../assets/chasse/livre.jpg'
 import imageSpirit from '../../assets/chasse/spirit-box.png'
 import imagePlanche from '../../assets/chasse/planche.jpg'
 import imageTarot from '../../assets/chasse/tarot-hante/17-la-lune.jpg'
+import imageLampeUv from '../../assets/chasse/lampe-uv.png'
 
-type IdObjet = 'emf' | 'thermometre' | 'spirit' | 'planche' | 'tarot' | 'livre'
+type IdObjet = 'emf' | 'thermometre' | 'spirit' | 'planche' | 'tarot' | 'livre' | 'uv'
 
 const OBJETS: { id: IdObjet; nom: string; image?: string; aide: string }[] = [
   {
@@ -67,6 +69,12 @@ const OBJETS: { id: IdObjet; nom: string; image?: string; aide: string }[] = [
     nom: 'Livre d’écriture',
     image: imageLivre,
     aide: 'Tape ce que le fantôme écrit : une main invisible le trace au crayon.'
+  },
+  {
+    id: 'uv',
+    nom: 'Lampe UV',
+    image: imageLampeUv,
+    aide: 'Les empreintes de la séance, plan par plan : ce que les joueurs en ont vu, et leur photo pour la pochette.'
   }
 ]
 
@@ -87,6 +95,8 @@ export function SimulationObjets(): JSX.Element {
   const [{ elements, grimoire }, appliquer] = useGrimoire()
   const entites = elements.filter((e) => e.genre === 'entite')
   const parOutil = useMemo(() => entitesParOutil(elements, grimoire), [elements, grimoire])
+  /* La lampe UV n'est pas (encore) un outil du carnet : aucune entité ne s'y rattache. */
+  const entitesDe = (id: IdObjet): ElementCarnet[] => (id === 'uv' ? [] : parOutil[id])
   const basculerEntite = (id: number): void => {
     const deja = grimoire.choisies.includes(id)
     appliquer(
@@ -108,7 +118,8 @@ export function SimulationObjets(): JSX.Element {
     spirit: <SpiritBox />,
     planche: <Planche visible={choisi === 'planche'} />,
     tarot: <Tarot />,
-    livre: <Livre />
+    livre: <Livre />,
+    uv: <LampeUv visible={choisi === 'uv'} />
   }
 
   return (
@@ -172,9 +183,9 @@ export function SimulationObjets(): JSX.Element {
               </span>
             )}
             <span>{o.nom}</span>
-            {parOutil[o.id].length ? (
+            {entitesDe(o.id).length ? (
               <span className="simu-menu-tags">
-                {parOutil[o.id].map((e) => (
+                {entitesDe(o.id).map((e) => (
                   <span key={e.id} className="tag c-brass">
                     {e.nom}
                   </span>
@@ -190,7 +201,7 @@ export function SimulationObjets(): JSX.Element {
           <header>
             <h3>
               {o.nom}
-              {parOutil[o.id].map((e) => (
+              {entitesDe(o.id).map((e) => (
                 <span key={e.id} className="tag c-brass simu-tag-titre">
                   {e.nom}
                 </span>

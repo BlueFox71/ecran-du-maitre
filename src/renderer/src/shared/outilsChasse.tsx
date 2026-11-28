@@ -5,19 +5,27 @@
  * portable et la fenêtre de la table.
  */
 import type { CSSProperties } from 'react'
-import type { OutilChasse } from '@shared/chasse'
+import type { OutilChasse, OutilObjet } from '@shared/chasse'
 import imageEmf from '../assets/chasse/emf-eteint.png'
 import imageThermometre from '../assets/chasse/thermometre.png'
 import imageSpirit from '../assets/chasse/spirit-box.png'
 import imageLivre from '../assets/chasse/livre.jpg'
 import imagePlanche from '../assets/chasse/planche.jpg'
+import imageLampeUv from '../assets/chasse/lampe-uv.png'
 import { LEDS_EMF, ledsAllumees } from '../mj/chasse/emf'
 import { froid } from '../mj/chasse/temperature'
 import { useNiveauVivant, useTemperatureVivante } from '../mj/chasse/vivant'
 
 /** L'URL de la photo d'un outil. */
-export function imageOutil(o: OutilChasse): string {
-  return { emf: imageEmf, thermometre: imageThermometre, spiritbox: imageSpirit, livre: imageLivre, planche: imagePlanche }[o]
+export function imageOutil(o: OutilObjet): string {
+  return {
+    emf: imageEmf,
+    thermometre: imageThermometre,
+    spiritbox: imageSpirit,
+    livre: imageLivre,
+    planche: imagePlanche,
+    uv: imageLampeUv
+  }[o]
 }
 
 /**
@@ -25,7 +33,7 @@ export function imageOutil(o: OutilChasse): string {
  * l'item de la bibliothèque qu'on lui a choisi (affiche réduite d'abord).
  */
 export function imageObjet(
-  o: { imageItemId: number | null; outil?: OutilChasse | null },
+  o: { imageItemId: number | null; outil?: OutilObjet | null },
   items: { id: number; url?: string | null; poster?: string | null }[]
 ): string | null {
   if (o.outil) return imageOutil(o.outil)

@@ -237,3 +237,14 @@ it('une erreur du moteur n’empêche pas les pions de bouger', () => {
   getDb().exec(`DROP TABLE empreinte`)
   expect(() => ecoute(salle)).not.toThrow()
 })
+
+it('la page Outils de chasse voit les empreintes de la séance, plan par plan, et pas celles d’une autre', () => {
+  const grenier = lieu('Grenier', s)
+  const autre = lieu('Ailleurs', seance('S2'))
+  empreintes.addEmpreinte({ placeId: salle, x: 0.2, y: 0.2, imageItemId: null })
+  empreintes.addEmpreinte({ placeId: grenier, x: 0.5, y: 0.5, imageItemId: null })
+  empreintes.addEmpreinte({ placeId: autre, x: 0.5, y: 0.5, imageItemId: null })
+  const vues = moteur.deLaSeance()
+  expect(vues.map((e) => e.placeId).sort()).toEqual([salle, grenier].sort())
+  expect(vues.find((e) => e.placeId === grenier)!.plan).toBe('Grenier')
+})
