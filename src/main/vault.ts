@@ -18,6 +18,7 @@ import { Readable } from 'node:stream'
 import { pathToFileURL } from 'node:url'
 import { net, protocol } from 'electron'
 import { absOf, campaignRoot, insideRoot } from './library'
+import { cheminGalerie } from './empreintesGalerie'
 import { activeCampaignId, dataRoot, getDb, isDbOpen } from './db'
 import type { SorteCopie } from '@shared/types'
 
@@ -186,6 +187,13 @@ export function registerMediaProtocol(): void {
       if (!/^portrait-\d+\.[a-z0-9]+$/.test(nom)) return new Response('Introuvable', { status: 404 })
       const abs = join(profilDir(), nom)
       if (!existsSync(abs)) return new Response('Introuvable', { status: 404 })
+      return servir(abs)
+    }
+
+    /* Les empreintes UV livrées : `jdr://empreintes/<fichier>`. */
+    if (url.hostname === 'empreintes') {
+      const abs = cheminGalerie(nom)
+      if (!abs) return new Response('Introuvable', { status: 404 })
       return servir(abs)
     }
 

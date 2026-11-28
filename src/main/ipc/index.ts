@@ -51,6 +51,7 @@ import * as sons from '../db/repos/sons'
 import * as passages from '../db/repos/passages'
 import * as empreintesRepo from '../db/repos/empreintes'
 import * as empreintes from '../empreintes'
+import * as galerieUv from '../empreintesGalerie'
 import { poserAuDepart } from '../passages'
 import * as defaire from '../defaire'
 import * as fsLib from '../library'
@@ -1044,6 +1045,9 @@ export function registerIpc(): void {
   /* Les empreintes UV : le MJ juge ce que la lampe a trouvé. */
   ipcMain.handle('empreintes:attentes', () => empreintes.attentes())
   ipcMain.handle('empreintes:duLieu', (_e, placeId: number | null) => empreintes.duLieu(placeId))
+  ipcMain.handle('empreintes:galerie', () => galerieUv.galerie())
+  on('empreintes:adopter', (fichier: string) => galerieUv.adopter(String(fichier)))
+  on('empreintes:lampe', () => eclaireAutrement(empreintes.creerLampe()))
   on('empreintes:juger', (id: number, etat: any) => empreintes.juger(Number(id), etat))
   empreintes.brancher()
 

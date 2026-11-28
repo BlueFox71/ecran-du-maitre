@@ -17,8 +17,18 @@ import { listOuvertures } from './db/repos/ouvertures'
 import { pionsPartout } from './db/repos/pions'
 import { listPlaces } from './db/repos/places'
 import { planDe } from './db/repos/echelle'
+import * as objets from './db/repos/objets'
+import type { Objet } from '@shared/types'
 import { pionSurPlan } from '@shared/chasse'
-import { eclairees, faisceauxUv, pieceDe, type AlerteEmpreinte, type EmpreinteMj, type EtatEmpreinte } from '@shared/empreintes'
+import {
+  TEINTE_UV,
+  eclairees,
+  faisceauxUv,
+  pieceDe,
+  type AlerteEmpreinte,
+  type EmpreinteMj,
+  type EtatEmpreinte
+} from '@shared/empreintes'
 
 export type { AlerteEmpreinte }
 
@@ -154,3 +164,13 @@ export function duLieu(placeId: number | null): EmpreinteMj[] {
 
 /** Les empreintes révélées d'un lieu, pour le calque (voir le dépôt). */
 export const empreintesVues = repo.empreintesVues
+
+/** La fiche « Lampe UV » toute prête : en main, 5 m, faisceau de 30°, teinte UV. */
+export function creerLampe(): Objet | null {
+  const o = objets.addObjet({ nom: 'Lampe UV' })
+  return objets.updateObjet(o.id, {
+    equipable: true,
+    emplacements: ['main-d', 'main-g'],
+    effets: [{ id: 'uv', tete: 'Éclaire', detail: '5 m 30°', teinte: TEINTE_UV }]
+  })
+}

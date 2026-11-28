@@ -29208,3 +29208,95 @@ button.at-titre:hover {
   width: auto;
   height: 130px;
 }
+
+/* ============================================================
+   Les empreintes UV posées en mode plan (CalqueEmpreintes.tsx)
+   ============================================================ */
+.uv-calque {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.uv-calque.arme {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: crosshair;
+}
+.uv-point {
+  position: absolute;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 8px;
+  outline: 1px dashed rgba(123, 92, 255, 0.7);
+  background: rgba(13, 11, 26, 0.35);
+  cursor: move;
+}
+.uv-point.on {
+  outline: 2px solid #a08cff;
+}
+.uv-point img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 0 4px rgba(123, 92, 255, 0.9));
+  pointer-events: none;
+}
+.uv-point.uv-cache img {
+  opacity: 0.75;
+}
+.uv-point.uv-flou img {
+  filter: blur(2px) drop-shadow(0 0 4px rgba(123, 92, 255, 0.9));
+}
+.uv-sans-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.uv-pastille {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translate(-50%, 2px);
+  padding: 0 5px;
+  border-radius: 6px;
+  background: #2a2150;
+  color: #d8ceff;
+  font-size: 10px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.uv-galerie {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 4px 0 8px;
+}
+.uv-galerie-image {
+  width: 52px;
+  height: 52px;
+  padding: 3px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #0d0b1a;
+  cursor: pointer;
+}
+.uv-galerie-image.on {
+  border-color: #a08cff;
+  box-shadow: 0 0 0 2px rgba(123, 92, 255, 0.45);
+}
+.uv-galerie-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 0 3px rgba(123, 92, 255, 0.9));
+}
+.uv-apercu {
+  width: 100%;
+  max-height: 160px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: #0d0b1a;
+  margin-bottom: 8px;
+  filter: drop-shadow(0 0 6px rgba(123, 92, 255, 0.8));
+}

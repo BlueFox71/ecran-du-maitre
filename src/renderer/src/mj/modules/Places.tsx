@@ -101,6 +101,7 @@ import { SuiteAriane } from '../components/SuiteAriane'
 import { CalqueSons, VoletSons, useSonsDEssai, useZonesSon } from '../components/CalqueSons'
 import { CalquePassages, IconPassage, VoletPassages, usePassages } from '../components/CalquePassages'
 import { CalqueMesures, VoletMesures, useMesures } from '../chasse/CalqueMesures'
+import { CalqueEmpreintes, VoletEmpreintes, useEmpreintes } from '../chasse/CalqueEmpreintes'
 
 /** Ce qu'on est en train de créer à la chaîne, et sous quel contenant. */
 type Rafale = { parentId: number | null; tier: PlaceTier }
@@ -2444,6 +2445,12 @@ function FicheLieu({
   useEffect(() => {
     if (!p.construit) setMesArme(false)
   }, [p.id, p.construit])
+  /** L'outil « Lampe UV » en main : on pose les empreintes, sur le plan (celui de l'étage pour une pièce). */
+  const [uvArme, setUvArme] = useState(false)
+  const uv = useEmpreintes(planDesPassages)
+  useEffect(() => {
+    if (!p.construit) setUvArme(false)
+  }, [p.id, p.construit])
   /** Le pion d'essai est posé, ou l'on attend son point de départ. */
   const enTest = mu.essai !== null || mu.attenteDepart
   const [outil, setOutil] = useState<OutilAnnotation>(null)
@@ -3177,6 +3184,8 @@ function FicheLieu({
      mur, une porte, une lampe ou un repère, selon ce qu'on vise. */
   const outilRail: OutilRail = mesArme
     ? 'mesure'
+    : uvArme
+    ? 'empreinte'
     : sonArme
     ? 'son'
     : passArme
@@ -3215,8 +3224,10 @@ function FicheLieu({
     setPassArme(o === 'passage')
     pz.setChoisi(null)
     setMesArme(o === 'mesure')
+    setUvArme(o === 'empreinte')
+    uv.setChoisie(null)
     zs.setChoisie(null)
-    if (o === 'son' || o === 'mesure' || o === 'passage') {
+    if (o === 'son' || o === 'mesure' || o === 'passage' || o === 'empreinte') {
       setMurs(false)
       setAnnote(false)
       setOutil(null)
@@ -3271,7 +3282,8 @@ function FicheLieu({
         if (trace === 'lieu' && rect) return void setRect(null)
         if (sonArme && zs.choisie != null) return void zs.setChoisie(null)
         if (passArme && pz.choisi != null) return void pz.setChoisi(null)
-        if (sonArme || mesArme || passArme) return void choisirOutil('choisir')
+        if (uvArme && uv.choisie != null) return void uv.setChoisie(null)
+        if (sonArme || mesArme || passArme || uvArme) return void choisirOutil('choisir')
         if (trace === 'lieu' || annote) return void choisirOutil('choisir')
       }
       if (sansOutils) return
@@ -3467,7 +3479,7 @@ function FicheLieu({
         </div>
       )
     }
-    const o = OUTILS_RAIL.find((x) => x.cle === outilRail) ?? OUTIL_MESURE
+    const o = OUTILS_RAIL.find((x) => x.cle === outilRail) ?? (outilRail === 'empreinte' ? OUTIL_EMPREINTE : OUTIL_MESURE)
     return (
       <div className={`annot-barre pe-barre${o.mj ? ' pe-mj' : ''}`}>
         <span className="pe-nom">{o.label}</span>
@@ -3548,6 +3560,11 @@ function FicheLieu({
           <span className="note">
             Glisse sur le plan pour peindre · repeindre remplace · clic droit ou <kbd>Échap</kbd> annule le trait ·
             jamais chez les joueurs
+          </span>
+        ) : outilRail === 'empreinte' ? (
+          <span className="note">
+            {uv.image ? 'Clique sur le plan pour poser une empreinte' : 'Choisis une image à droite'} · glisse pour
+            déplacer · <kbd>Suppr</kbd> retire · les joueurs ne la voient qu’au faisceau d’une lampe UV, si tu la révèles
           </span>
         ) : outilRail === 'passage' ? (
           <span className="note">
@@ -3897,6 +3914,10 @@ function FicheLieu({
                 ) : null}
                 {/* Les zones de chasse : peintes ici, vues ici seulement, outil en main. */}
                 {mesArme && !sansOutils ? <CalqueMesures z={mes} arme /> : null}
+                {/* Les empreintes UV : posées ici, vues ici seulement, outil en main. */}
+                {uvArme && !sansOutils ? (
+                  <CalqueEmpreintes z={uv} arme metres={ech?.metres ?? 30} />
+                ) : null}
                 {apercuPion && ech ? (
                   <ApercuPion taille={ech.pionPourcent} pose={poseApercu} onPose={setPoseApercu} />
                 ) : null}
@@ -4076,6 +4097,8 @@ function FicheLieu({
             />
           ) : mesArme ? (
             <VoletMesures z={mes} onFini={() => choisirOutil('choisir')} />
+          ) : uvArme ? (
+            <VoletEmpreintes z={uv} onFini={() => choisirOutil('choisir')} />
           ) : sonArme ? (
             <VoletSons z={zs} pieces={piecesQq} metres={ech?.metres ?? null} ambiance={ambianceDuLieu} />
           ) : passArme ? (
@@ -4223,6 +4246,31 @@ function FicheLieu({
                   </div>
                 </div>
               ) : null}
+              {/* Les empreintes UV se posent d'ici : le volet devient le leur. */}
+              {onglet === 'quiquoi' && p.construit ? (
+                <div className="mes-acces">
+                  <span className="eyebrow">Lampe UV</span>
+                  <div className="at-outils">
+                    <button
+                      className="btn btn-sm"
+                      disabled={sansOutils}
+                      title="Des traces qu’on ne voit qu’au faisceau d’une lampe UV — jamais montrées sans ton accord"
+                      onClick={() => choisirOutil('empreinte')}
+                    >
+                      <IconOutilMesure />
+                      Poser des empreintes
+                      {uv.liste.length ? <span className="n">{uv.liste.length}</span> : null}
+                    </button>
+                    <button
+                      className="btn btn-sm btn-ghost"
+                      title="Crée la fiche « Lampe UV » dans les objets : en main, 5 m, faisceau de 30°, lumière UV"
+                      onClick={() => void window.jdr.empreintes.lampe()}
+                    >
+                      Ajouter une lampe UV à la réserve
+                    </button>
+                  </div>
+                </div>
+              ) : null}
               {onglet === 'quiquoi' && pieceRangee ? (
                 <>
                   <div className="pe-qq-pieces">
@@ -4357,6 +4405,7 @@ type OutilRail =
   | 'son'
   | 'passage'
   | 'mesure'
+  | 'empreinte'
 
 const OUTILS_RAIL: { cle: OutilRail; label: string; touche: string; groupe?: string; mj?: boolean; icone: JSX.Element }[] = [
   { cle: 'choisir', label: 'Choisir', touche: 'v', icone: <IconSouris /> },
@@ -4378,6 +4427,8 @@ const OUTILS_RAIL: { cle: OutilRail; label: string; touche: string; groupe?: str
 /* Les zones de chasse n'ont pas de place dans la barre : on prend leur
    pinceau depuis l'onglet « Objets et PNJ ». La barre du haut les nomme. */
 const OUTIL_MESURE = { cle: 'mesure' as const, label: 'Zones de chasse', mj: true }
+/* Les empreintes UV non plus : on les pose depuis le bloc « Lampe UV » du même onglet. */
+const OUTIL_EMPREINTE = { cle: 'empreinte' as const, label: 'Lampe UV', mj: true }
 
 /* Les icônes des outils qui n'en avaient pas : un trait, un rideau, une porte,
    une fenêtre, un contour de pièce. */

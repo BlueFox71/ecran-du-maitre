@@ -506,6 +506,12 @@ const api = {
     attentes: () => call<AlerteEmpreinte[]>('empreintes:attentes'),
     /** Les empreintes du plan de ce lieu, avec leur image et leur pièce, pour le volet. */
     duLieu: (placeId: number | null) => call<EmpreinteMj[]>('empreintes:duLieu', placeId),
+    /** Les images d'empreintes livrées avec l'app. */
+    galerie: () => call<{ fichier: string; url: string }[]>('empreintes:galerie'),
+    /** Le document de la campagne pour une image de la galerie (copiée la première fois). */
+    adopter: (fichier: string) => call<number | null>('empreintes:adopter', fichier),
+    /** Crée la fiche « Lampe UV » dans la réserve. */
+    lampe: () => call<unknown>('empreintes:lampe'),
     onAttente: (cb: (a: AlerteEmpreinte[]) => void) => {
       const h = (_e: unknown, a: AlerteEmpreinte[]): void => cb(a)
       ipcRenderer.on('empreintes:attente', h)
