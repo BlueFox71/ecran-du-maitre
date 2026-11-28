@@ -436,6 +436,8 @@ export function Mobile(): JSX.Element {
   }, [etat?.mots])
   const [convives, setConvives] = useState<Convive[] | null>(null)
   const [ferme, setFerme] = useState(false)
+  /* Arrivé sans le code du QR (ou avec un mauvais) : on le lui demande. */
+  const [demandeCode, setDemandeCode] = useState<'vide' | 'faux' | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
   const [onglet, setOngletBrut] = useState<Onglet>(
     () => ongletDe(history.state?.onglet)
@@ -496,6 +498,11 @@ export function Mobile(): JSX.Element {
           /* navigation privée : on oublie de toute façon en fermant */
         }
         setJeton(null)
+        return
+      }
+      if (d.erreur === 'code' || d.erreur === 'code-faux') {
+        setDemandeCode(d.erreur === 'code' ? 'vide' : 'faux')
+        setErreur(null)
         return
       }
       setFerme(true)
@@ -676,6 +683,46 @@ export function Mobile(): JSX.Element {
         erreur={erreur}
         onChoix={(id, spectateur) => void appairer(id, spectateur)}
       />
+    )
+  }
+
+  if (demandeCode) {
+    return (
+      <div className="m-vide">
+        <IconeApp />
+        <form
+          className="m-code"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const code = new FormData(e.currentTarget).get('code')?.toString().trim().toLowerCase()
+            if (!code) return
+            /* Le code va dans l'adresse, comme s'il venait du QR : un
+               rechargement le garde, et l'appairage le relit de là. */
+            const q = new URLSearchParams(location.search)
+            q.set('i', code)
+            location.search = q.toString()
+          }}
+        >
+          <p>
+            {demandeCode === 'faux'
+              ? 'Ce code ne correspond pas. Vérifie-le auprès du maître du jeu.'
+              : 'Entre le code d’invitation que le maître du jeu voit dans l’onglet Portables.'}
+          </p>
+          <input
+            name="code"
+            className="m-code-champ"
+            autoFocus
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            placeholder="code d’invitation"
+            maxLength={32}
+          />
+          <button className="m-btn" type="submit">
+            Rejoindre
+          </button>
+        </form>
+      </div>
     )
   }
 

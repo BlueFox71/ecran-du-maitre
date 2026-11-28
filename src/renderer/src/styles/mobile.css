@@ -211,6 +211,25 @@ img {
   font-size: 14px;
   max-width: 34ch;
 }
+/* Le code d'invitation, tapé à la main quand il n'y a pas de QR à scanner. */
+.m-code {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+.m-code-champ {
+  width: min(260px, 100%);
+  min-height: 46px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--raised);
+  color: var(--text);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 18px;
+  letter-spacing: 0.12em;
+  text-align: center;
+}
 
 /* --- qui êtes-vous ------------------------------------------------------- */
 .m-accueil {

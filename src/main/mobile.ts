@@ -303,9 +303,11 @@ function appareilParCle(cle: string): { id: number } | null {
    ============================================================ */
 
 export function info(): MobileInfo {
+  const base = serveur ? baseUrl() : null
   return {
     running: serveur !== null,
-    url: serveur ? baseUrl() : null,
+    url: base,
+    lien: base && invite ? `${base}/?i=${invite}` : null,
     port: PORT(),
     inviteOpen: invite !== null,
     qr: qrImage,
@@ -1473,9 +1475,11 @@ function table(res: ServerResponse, url: URL): void {
   const ap = appareilDe(jeton(url))
   if (ap) return json(res, 200, { appaire: true, etat: etatPour(ap) })
 
-  if (!invite || url.searchParams.get('i') !== invite) {
-    return json(res, 403, { erreur: 'ferme' })
-  }
+  if (!invite) return json(res, 403, { erreur: 'ferme' })
+  /* Sans QR (un PC, par exemple), l'appareil arrive sans code : on le lui
+     demande plutôt que de lui dire que l'accès est fermé. */
+  const code = url.searchParams.get('i')
+  if (code !== invite) return json(res, 403, { erreur: code ? 'code-faux' : 'code' })
 
   json(res, 200, {
     appaire: false,

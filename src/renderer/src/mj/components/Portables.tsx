@@ -19,6 +19,7 @@ export function Portables(): JSX.Element {
   const s = useStore()
   const [erreur, setErreur] = useState<string | null>(null)
   const [occupe, setOccupe] = useState(false)
+  const [copie, setCopie] = useState(false)
   const info = s.mobile
   const surEcran = !!s.display?.qr
 
@@ -89,6 +90,33 @@ export function Portables(): JSX.Element {
       )}
 
       {info.url ? <div className="pt-url">{info.url.replace('http://', '')}</div> : null}
+      {/* Le code que demande un appareil arrivé sans QR : à dicter. */}
+      {info.lien ? (
+        <div className="pt-url">
+          code <b>{new URL(info.lien).searchParams.get('i')}</b>
+        </div>
+      ) : null}
+
+      {/* Sur un PC, pas de QR à scanner : l'adresse seule ne suffit pas, il
+          lui faut le code d'invitation. On copie le lien entier. */}
+      {info.lien ? (
+        <button
+          className="btn btn-sm"
+          title={info.lien}
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(info.lien!)
+              setCopie(true)
+              setTimeout(() => setCopie(false), 2000)
+            } catch {
+              setErreur('Impossible de copier le lien.')
+            }
+          }}
+        >
+          {copie ? 'Lien copié ✓' : 'Copier le lien d’accès'}
+        </button>
+      ) : null}
+      {erreur ? <p className="pt-erreur">{erreur}</p> : null}
 
       {/* Ce qui empêcherait le code d'arriver jusqu'à la table, dit plutôt que cherché. */}
       {surEcran && s.display?.frozen ? (

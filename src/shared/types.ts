@@ -2701,6 +2701,8 @@ export interface MobileInfo {
   running: boolean
   /** L'adresse à taper si le QR ne se scanne pas. */
   url: string | null
+  /** L'adresse avec son code d'invitation, celle que porte le QR : à copier pour un PC. */
+  lien: string | null
   port: number
   /** L'accès est-il ouvert — il le reste tant que le projet l'est. */
   inviteOpen: boolean
