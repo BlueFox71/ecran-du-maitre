@@ -146,6 +146,17 @@ export function lueurDuDehors(
   return champDeVision(barrieres(murs, 'vue', enPx, ouvertures).concat(boite), source, 0, 360)
 }
 
+/** Ce point est-il dans ce polygone (en pixels de l'image) ? */
+export function dansPolygone(pts: Pt[], x: number, y: number): boolean {
+  let dedans = false
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const a = pts[i]
+    const b = pts[j]
+    if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) dedans = !dedans
+  }
+  return dedans
+}
+
 /** Les quatre bords de l'image : on n'en sort pas, et la vue s'y arrête. */
 export function bords(w: number, h: number): Barriere[] {
   return [

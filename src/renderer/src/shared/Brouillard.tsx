@@ -42,6 +42,7 @@ import {
   casesVues,
   champDeVision,
   cheminDesInconnues,
+  dansPolygone,
   grille,
   lueurDuDehors,
   polygone,
@@ -128,17 +129,6 @@ export function regardsDes(calque: CalqueBrouillard, yeux: Oeil[], w: number, h:
         : [[regard], ...faisceaux]
     })
     .filter((z) => z.every((pts) => pts.length > 2))
-}
-
-/** Ce point est-il dans ce polygone (en pixels de l'image) ? */
-function dansPolygone(pts: Pt[], x: number, y: number): boolean {
-  let dedans = false
-  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-    const a = pts[i]
-    const b = pts[j]
-    if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) dedans = !dedans
-  }
-  return dedans
 }
 
 /** Ce point (en pixels de l'image) est-il sous le regard d'un joueur ? */

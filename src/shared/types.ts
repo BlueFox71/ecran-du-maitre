@@ -3,6 +3,7 @@ import type { Modif } from './modifs'
 import type { OutilChasse } from './chasse'
 import type { FenetreChasse, ParoleObjet } from './parole'
 import type { Ambiance } from './ambiance'
+import type { EmpreinteVue } from './empreintes'
 
 export type ItemKind = 'doc' | 'image' | 'video' | 'audio' | 'pdf' | 'other'
 
@@ -280,6 +281,12 @@ export interface Lumiere {
 /** Les faisceaux proposés d'un clic à une lumière directive. */
 export const FAISCEAUX_LUMIERE = [30, 60, 90, 120, 180]
 
+/**
+ * La teinte d'une lampe UV : un objet qui éclaire de cette couleur révèle les
+ * empreintes cachées dans le plan. Une lampe simplement bleue ne révèle rien.
+ */
+export const TEINTE_UV = '#7b5cff'
+
 /** Les teintes proposées d'un clic — au-delà, on choisit la sienne. */
 export const TEINTES_LUMIERE: { cle: string; label: string }[] = [
   { cle: '#ffffff', label: 'Blanc' },
@@ -288,7 +295,8 @@ export const TEINTES_LUMIERE: { cle: string; label: string }[] = [
   { cle: '#ff5a3c', label: 'Rouge' },
   { cle: '#8fb8ff', label: 'Bleu lunaire' },
   { cle: '#7dff5a', label: 'Vert gangrené' },
-  { cle: '#b07aff', label: 'Violet arcanique' }
+  { cle: '#b07aff', label: 'Violet arcanique' },
+  { cle: TEINTE_UV, label: 'UV' }
 ]
 
 /**
@@ -323,9 +331,17 @@ export interface CalqueBrouillard {
    * le porte, et elle le suit. Le rayon se lit dans le détail de l'effet ;
    * sans portée, c'est celui d'une torche. `ouverture`, le faisceau en
    * degrés, tourné comme le pion — 360, tout autour. `teinte`, la couleur
-   * de la lueur — blanc, aucune.
+   * de la lueur — blanc, aucune. `uv`, une lampe UV (teinte `TEINTE_UV`) :
+   * elle révèle les empreintes.
    */
-  porteurs: { characterId: number; rayon: number; ouverture: number; objet: string; teinte: string }[]
+  porteurs: {
+    characterId: number
+    rayon: number
+    ouverture: number
+    objet: string
+    teinte: string
+    uv: boolean
+  }[]
   /** Le soleil ou la lune de cette carte ; `null`, la nuit noire d'avant. */
   astre: Astre | null
   /** La teinte générale et le temps qu'il fait ; absent d'un poste plus ancien. */
@@ -341,6 +357,8 @@ export interface CalqueBrouillard {
    * Absent d'un poste plus ancien.
    */
   pieces?: PieceVue[]
+  /** Les empreintes UV que le MJ a révélées (floues ou nettes). Absent d'un poste plus ancien. */
+  empreintes?: EmpreinteVue[]
 }
 
 /** Le nom d'une pièce, écrit sur le plan des joueurs. */
