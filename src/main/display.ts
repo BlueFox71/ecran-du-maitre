@@ -752,7 +752,14 @@ export function onBroadcast(f: () => void): void {
  */
 export function calqueABouge(): void {
   state.calqueRev++
+  for (const f of apresCalque) f()
   broadcast()
+}
+
+/** Ceux qui veulent savoir qu'une porte, une lampe ou une empreinte a bougé. */
+const apresCalque: (() => void)[] = []
+export function ecouterCalque(f: () => void): void {
+  apresCalque.push(f)
 }
 
 /**

@@ -2,10 +2,143 @@
  * Le moteur des empreintes UV : il regarde quelles lampes UV allumées
  * touchent quelles empreintes cachées, prévient le MJ, et applique ce qu'il
  * décide (voir `@shared/empreintes`).
+ *
+ * Une empreinte cachée ne prévient qu'au moment où un faisceau **arrive**
+ * dessus : un joueur qui balaie la pièce ne déclenche pas une rafale, et
+ * après « Ne pas montrer », il faut repasser la lampe pour retenter.
  */
 import * as display from './display'
+import * as mobile from './mobile'
+import { getDb } from './db'
+import * as repo from './db/repos/empreintes'
+import { porteursDeLumiere } from './db/repos/lumieres'
+import { listMurs } from './db/repos/murs'
+import { listOuvertures } from './db/repos/ouvertures'
+import { pionsPartout } from './db/repos/pions'
+import { listPlaces } from './db/repos/places'
+import { planDe } from './db/repos/echelle'
+import { pionSurPlan } from '@shared/chasse'
+import { eclairees, faisceauxUv, pieceDe, type AlerteEmpreinte, type EtatEmpreinte } from '@shared/empreintes'
 
-/** Une empreinte posée, déplacée ou retirée : la table relit son calque. */
+export type { AlerteEmpreinte }
+
+/** Qui éclairait chaque empreinte au dernier calcul. */
+let eclaireesAvant = new Map<number, Set<number>>()
+const attente = new Map<number, AlerteEmpreinte>()
+let dernierEnvoi = '[]'
+
+export function attentes(): AlerteEmpreinte[] {
+  return [...attente.values()]
+}
+
+function prevenir(): void {
+  const a = attentes()
+  const texte = JSON.stringify(a)
+  if (texte === dernierEnvoi) return
+  dernierEnvoi = texte
+  display.versMj('empreintes:attente', a)
+}
+
+const nomDe = (characterId: number): string =>
+  (getDb().prepare(`SELECT name FROM character WHERE id = ?`).get(characterId) as { name: string } | undefined)?.name ??
+  '?'
+
+const nomDuLieu = (placeId: number): string =>
+  (getDb().prepare(`SELECT name FROM place WHERE id = ?`).get(placeId) as { name: string } | undefined)?.name ?? ''
+
+/** La pièce où tombe ce point du plan : le lieu enfant dont le contour le contient. */
+export function pieceDuPoint(plan: number, x: number, y: number): string {
+  const pieces = listPlaces()
+    .filter((p) => p.parentId === plan && p.zone)
+    .map((p) => ({ nom: p.name, zone: p.zone as [number, number][] }))
+  return pieceDe([x, y], pieces) ?? nomDuLieu(plan)
+}
+
+/**
+ * Un pion a bougé ou tourné, une lampe s'est allumée, une empreinte a
+ * changé : on regarde ce que les faisceaux UV touchent maintenant.
+ */
+export function recalculer(): void {
+  const cachees = repo.empreintesDeLaSeance().filter((e) => e.etat === 'cache')
+  const maintenant = new Map<number, Set<number>>()
+
+  if (cachees.length) {
+    const parPlan = new Map<number, typeof cachees>()
+    for (const e of cachees) parPlan.set(e.placeId, [...(parPlan.get(e.placeId) ?? []), e])
+    const pions = pionsPartout().filter((p) => p.characterId != null && !p.pnj)
+    for (const [plan, liste] of parPlan) {
+      const yeux = pions.filter((p) => planDe(p.placeId) === plan)
+      if (!yeux.length) continue
+      const porteurs = porteursDeLumiere(repo.metresDe(plan)).filter((p) => p.uv)
+      if (!porteurs.length) continue
+      const { w, h } = mobile.repereDuPlan(plan)
+      const ratio = display.ratioEcran()
+      const faisceaux = faisceauxUv(
+        { murs: listMurs(plan), ouvertures: listOuvertures(plan), porteurs },
+        yeux.map((p) => {
+          const q = pionSurPlan(p, w / h, ratio)
+          return {
+            characterId: p.characterId!,
+            x: q.x,
+            y: q.y,
+            cap: p.rotation ?? 0
+          }
+        }),
+        w,
+        h
+      )
+      for (const [id, qui] of eclairees(liste, faisceaux, w, h)) maintenant.set(id, new Set(qui))
+    }
+  }
+
+  const ids = new Set(cachees.map((e) => e.id))
+  for (const id of [...attente.keys()]) if (!ids.has(id)) attente.delete(id)
+  for (const e of cachees) {
+    const qui = maintenant.get(e.id)
+    if (!qui || attente.has(e.id)) continue
+    const avant = eclaireesAvant.get(e.id) ?? new Set<number>()
+    const arrive = [...qui].find((c) => !avant.has(c))
+    if (arrive == null) continue
+    attente.set(e.id, {
+      empreinteId: e.id,
+      characterId: arrive,
+      perso: nomDe(arrive),
+      piece: pieceDuPoint(e.placeId, e.x, e.y),
+      vignette: repo.imageDe(e.imageItemId)
+    })
+  }
+  eclaireesAvant = maintenant
+  prevenir()
+}
+
+/** Ce que le MJ décide : ne pas montrer (`cache`), flou ou net. */
+export function juger(id: number, etat: EtatEmpreinte): void {
+  const av = repo.getEmpreinte(id)
+  if (!av) return
+  repo.juger(id, etat)
+  attente.delete(id)
+  prevenir()
+  if (av.etat !== etat) display.calqueABouge()
+}
+
+/** Une empreinte posée, déplacée ou retirée : la table relit son calque, le moteur recompte. */
 export function apresEdition(): void {
+  recalculer()
   display.calqueABouge()
 }
+
+export function brancher(): void {
+  display.ecouterPions(() => recalculer())
+  /* Une lampe allumée ou prise en main, une porte ouverte : le calque bouge. */
+  display.ecouterCalque(() => recalculer())
+}
+
+/** La campagne se ferme : on oublie tout. */
+export function oublier(): void {
+  eclaireesAvant = new Map()
+  attente.clear()
+  dernierEnvoi = '[]'
+}
+
+/** Les empreintes révélées d'un lieu, pour le calque (voir le dépôt). */
+export const empreintesVues = repo.empreintesVues

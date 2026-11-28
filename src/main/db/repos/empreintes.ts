@@ -4,7 +4,10 @@
  * transposées dans la pochette.
  */
 import { activeSessionId, getDb } from '../index'
-import type { Empreinte, EtatEmpreinte } from '@shared/empreintes'
+import { echelleDe, planDe } from './echelle'
+import { mediaUrl } from '../../vault'
+import { LARGEUR_PLAN_DEFAUT_M } from '@shared/chasse'
+import { TAILLE_EMPREINTE_M, type Empreinte, type EmpreinteVue, type EtatEmpreinte } from '@shared/empreintes'
 
 const borne = (v: unknown, defaut: number): number => {
   const n = Number(v)
@@ -37,12 +40,7 @@ export function getEmpreinte(id: number): Empreinte | null {
   return r ? versEmpreinte(r) : null
 }
 
-export function addEmpreinte(input: {
-  placeId: number
-  x: number
-  y: number
-  imageItemId: number | null
-}): Empreinte {
+export function addEmpreinte(input: { placeId: number; x: number; y: number; imageItemId: number | null }): Empreinte {
   const id = Number(
     getDb()
       .prepare(`INSERT INTO empreinte (place_id, x, y, image_item_id) VALUES (?, ?, ?, ?)`)
@@ -106,8 +104,7 @@ export function numeroterPhoto(id: number): number | null {
 /** L'image déjà transposée dans la pochette, s'il y en a une. */
 export function imageTransposee(id: number): number | null {
   const r = getDb().prepare(`SELECT pochette_item_id AS i FROM empreinte WHERE id = ?`).get(id) as
-    | { i: number | null }
-    | undefined
+    { i: number | null } | undefined
   return r?.i ?? null
 }
 
@@ -122,4 +119,37 @@ export function empreintesDeLaSeance(): Empreinte[] {
       .prepare(`SELECT e.* FROM empreinte e JOIN place p ON p.id = e.place_id WHERE p.session_id IS ? ORDER BY e.id`)
       .all(activeSessionId()) as any[]
   ).map(versEmpreinte)
+}
+
+/** L'image d'une empreinte, en jdr://media/…, ou `null`. */
+export function imageDe(itemId: number | null): string | null {
+  if (itemId == null) return null
+  const r = getDb().prepare(`SELECT rel_path AS rel FROM item WHERE id = ?`).get(itemId) as
+    { rel: string | null } | undefined
+  return r?.rel ? mediaUrl(r.rel) : null
+}
+
+/** La largeur du plan en mètres, à défaut celle qu'on suppose. */
+export const metresDe = (plan: number): number => echelleDe(plan).metres ?? LARGEUR_PLAN_DEFAUT_M
+
+/** Les empreintes révélées d'un lieu (ou de son plan), pour le calque de la table et des téléphones. */
+export function empreintesVues(placeId: number | null): EmpreinteVue[] {
+  if (placeId == null) return []
+  const plan = planDe(placeId)
+  const taille = TAILLE_EMPREINTE_M / metresDe(plan)
+  const out: EmpreinteVue[] = []
+  for (const e of listEmpreintes(plan)) {
+    if (e.etat === 'cache') continue
+    const url = imageDe(e.imageItemId)
+    if (url)
+      out.push({
+        id: e.id,
+        x: e.x,
+        y: e.y,
+        url,
+        flou: e.etat === 'flou',
+        taille
+      })
+  }
+  return out
 }

@@ -20,7 +20,7 @@ import type { Cadre, Construction } from '@shared/construction'
 import type { AppareilChasse, OutilChasse } from '@shared/chasse'
 import type { AssetConstruction } from '@shared/constructionAssets'
 import type { NaturePoint, PointPassage } from '@shared/passages'
-import type { Empreinte } from '@shared/empreintes'
+import type { AlerteEmpreinte, Empreinte, EtatEmpreinte } from '@shared/empreintes'
 import type {
   JetSm,
   ChoixReinit,
@@ -499,7 +499,16 @@ const api = {
       call<Empreinte>('empreintes:add', input),
     update: (id: number, patch: { x?: number; y?: number; imageItemId?: number | null }) =>
       call<Empreinte | null>('empreintes:update', id, patch),
-    remove: (id: number) => call<void>('empreintes:remove', id)
+    remove: (id: number) => call<void>('empreintes:remove', id),
+    /** Ce que le MJ décide qu'on en voit : ne pas montrer (`cache`), flou, net. */
+    juger: (id: number, etat: EtatEmpreinte) => call<void>('empreintes:juger', id, etat),
+    /** Les empreintes qu'une lampe UV vient de trouver, en attente du MJ. */
+    attentes: () => call<AlerteEmpreinte[]>('empreintes:attentes'),
+    onAttente: (cb: (a: AlerteEmpreinte[]) => void) => {
+      const h = (_e: unknown, a: AlerteEmpreinte[]): void => cb(a)
+      ipcRenderer.on('empreintes:attente', h)
+      return (): void => void ipcRenderer.removeListener('empreintes:attente', h)
+    }
   },
   pions: {
     /** Poser des joueurs au point de départ du plan, rangés autour s'ils sont plusieurs. */

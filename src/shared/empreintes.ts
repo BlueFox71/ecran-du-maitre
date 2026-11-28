@@ -46,6 +46,18 @@ export interface EmpreinteVue {
   taille: number
 }
 
+/** Une lampe UV vient de trouver une empreinte cachée : le MJ décide. */
+export interface AlerteEmpreinte {
+  empreinteId: number
+  characterId: number
+  /** Le nom du personnage qui éclaire. */
+  perso: string
+  /** La pièce de l'empreinte, ou le nom du plan. */
+  piece: string
+  /** L'image, pour le MJ (jdr://media/…), ou `null`. */
+  vignette: string | null
+}
+
 export interface FaisceauUv {
   characterId: number
   /** Le polygone éclairé, en pixels du plan. */
@@ -58,7 +70,11 @@ export interface FaisceauUv {
  * plan, `cap` en degrés, 0 vers le haut.
  */
 export function faisceauxUv(
-  g: { murs: Mur[]; ouvertures: Ouverture[]; porteurs: CalqueBrouillard['porteurs'] },
+  g: {
+    murs: Mur[]
+    ouvertures: Ouverture[]
+    porteurs: CalqueBrouillard['porteurs']
+  },
   yeux: { characterId: number; x: number; y: number; cap: number }[],
   w: number,
   h: number
@@ -85,9 +101,7 @@ export function eclairees(
 ): Map<number, number[]> {
   const out = new Map<number, number[]>()
   for (const e of empreintes) {
-    const qui = faisceaux
-      .filter((f) => dansPolygone(f.pts, e.x * w, e.y * h))
-      .map((f) => f.characterId)
+    const qui = faisceaux.filter((f) => dansPolygone(f.pts, e.x * w, e.y * h)).map((f) => f.characterId)
     if (qui.length) out.set(e.id, [...new Set(qui)])
   }
   return out

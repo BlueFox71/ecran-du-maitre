@@ -12,6 +12,7 @@ import * as ouvertures from './ouvertures'
 import * as lumieres from './lumieres'
 import { objetsVus } from './objets'
 import { echelleDe } from './echelle'
+import { empreintesVues } from './empreintes'
 import * as reglages from './reglages'
 import { lireCampagne } from '@shared/reglages'
 import { dansForme, formesDesMurs, pointInterieur } from '@shared/pieces'
@@ -225,7 +226,8 @@ export function calqueDe(placeId: number | null): CalqueBrouillard {
     astre: placeId == null ? null : places.cielDe(placeId).astre,
     ambiance: placeId == null ? null : places.ambianceDe(placeId),
     objets: objetsVus(placeId),
-    pieces: placeId == null ? [] : piecesVues(placeId)
+    pieces: placeId == null ? [] : piecesVues(placeId),
+    empreintes: empreintesVues(placeId)
   }
 }
 

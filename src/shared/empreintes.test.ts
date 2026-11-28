@@ -13,7 +13,11 @@ const lampe = (uv: boolean, characterId = 1): Porteur => ({
 })
 /* Un œil au centre, tourné vers la droite (cap 90). */
 const oeil = { characterId: 1, x: 0.5, y: 0.5, cap: 90 }
-const vide = (porteurs: Porteur[], murs: Mur[] = []) => ({ murs, ouvertures: [], porteurs })
+const vide = (porteurs: Porteur[], murs: Mur[] = []) => ({
+  murs,
+  ouvertures: [],
+  porteurs
+})
 
 describe('faisceauxUv', () => {
   it('ne garde que les lampes UV portées par un œil présent', () => {

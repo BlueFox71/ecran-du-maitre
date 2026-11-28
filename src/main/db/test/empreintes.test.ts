@@ -41,28 +41,62 @@ it('une lampe simplement bleue ne l’est pas', () => {
 
 it('pose, déplace et retire une empreinte, toujours dans le plan', () => {
   const rdc = lieu('Rez-de-chaussée', s)
-  const e = empreintes.addEmpreinte({ placeId: rdc, x: 1.4, y: 0.2, imageItemId: null })
-  expect(e).toMatchObject({ placeId: rdc, x: 1, y: 0.2, etat: 'cache', photo: null })
-  expect(empreintes.updateEmpreinte(e.id, { x: 0.3, y: -2 })).toMatchObject({ x: 0.3, y: 0 })
+  const e = empreintes.addEmpreinte({
+    placeId: rdc,
+    x: 1.4,
+    y: 0.2,
+    imageItemId: null
+  })
+  expect(e).toMatchObject({
+    placeId: rdc,
+    x: 1,
+    y: 0.2,
+    etat: 'cache',
+    photo: null
+  })
+  expect(empreintes.updateEmpreinte(e.id, { x: 0.3, y: -2 })).toMatchObject({
+    x: 0.3,
+    y: 0
+  })
   expect(empreintes.listEmpreintes(rdc)).toHaveLength(1)
   empreintes.removeEmpreinte(e.id)
   expect(empreintes.listEmpreintes(rdc)).toEqual([])
 })
 
 it('les photos se numérotent dans la séance, une fois par empreinte', () => {
-  const a = empreintes.addEmpreinte({ placeId: lieu('Cuisine', s), x: 0.5, y: 0.5, imageItemId: null })
-  const b = empreintes.addEmpreinte({ placeId: lieu('Cave', s), x: 0.5, y: 0.5, imageItemId: null })
+  const a = empreintes.addEmpreinte({
+    placeId: lieu('Cuisine', s),
+    x: 0.5,
+    y: 0.5,
+    imageItemId: null
+  })
+  const b = empreintes.addEmpreinte({
+    placeId: lieu('Cave', s),
+    x: 0.5,
+    y: 0.5,
+    imageItemId: null
+  })
   expect(empreintes.numeroterPhoto(a.id)).toBe(1)
   expect(empreintes.numeroterPhoto(b.id)).toBe(2)
   expect(empreintes.numeroterPhoto(a.id)).toBe(1)
   const s2 = seance('S2')
-  const c = empreintes.addEmpreinte({ placeId: lieu('Grenier', s2), x: 0.5, y: 0.5, imageItemId: null })
+  const c = empreintes.addEmpreinte({
+    placeId: lieu('Grenier', s2),
+    x: 0.5,
+    y: 0.5,
+    imageItemId: null
+  })
   expect(empreintes.numeroterPhoto(c.id)).toBe(1)
 })
 
 it('copiée dans une autre séance, une empreinte est de nouveau à trouver', () => {
   const rdc = lieu('Rez-de-chaussée', s)
-  const e = empreintes.addEmpreinte({ placeId: rdc, x: 0.2, y: 0.7, imageItemId: null })
+  const e = empreintes.addEmpreinte({
+    placeId: rdc,
+    x: 0.2,
+    y: 0.7,
+    imageItemId: null
+  })
   empreintes.juger(e.id, 'net')
   empreintes.numeroterPhoto(e.id)
   const jumeaux = copierLieu(rdc, seance('S2'))
@@ -73,7 +107,12 @@ it('copiée dans une autre séance, une empreinte est de nouveau à trouver', ()
 
 it('les empreintes suivent le plan quand le terrain s’agrandit', () => {
   const rdc = lieu('Rez-de-chaussée', s)
-  const e = empreintes.addEmpreinte({ placeId: rdc, x: 0.5, y: 0.5, imageItemId: null })
+  const e = empreintes.addEmpreinte({
+    placeId: rdc,
+    x: 0.5,
+    y: 0.5,
+    imageItemId: null
+  })
   recalerApresRognage(rdc, 1, 1, { x: 0, y: 0, w: 2, h: 1 })
   expect(empreintes.getEmpreinte(e.id)).toMatchObject({ x: 0.25, y: 0.5 })
 })

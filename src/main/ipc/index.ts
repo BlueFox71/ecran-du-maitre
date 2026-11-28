@@ -1041,6 +1041,11 @@ export function registerIpc(): void {
   )
   chasse.brancher()
 
+  /* Les empreintes UV : le MJ juge ce que la lampe a trouvé. */
+  ipcMain.handle('empreintes:attentes', () => empreintes.attentes())
+  on('empreintes:juger', (id: number, etat: any) => empreintes.juger(Number(id), etat))
+  empreintes.brancher()
+
   /* ---------------- chronologie ---------------- */
 
   /* La séance « Référence dev — … » est un banc d'essai pour le mode dev :
