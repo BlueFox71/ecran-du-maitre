@@ -16,6 +16,7 @@ import { itemById, useStore } from '../store'
 import { IconCoffre, IconDonner, IconEtincelles, IconEye, glypheObjet } from './Icons'
 import { MenuDonner } from './MenuDonner'
 import { AppareilsDuParavent } from './AppareilsDuParavent'
+import { EmpreintesDuLieu } from './Empreintes'
 import { ListeEffetsPnj, effetsSurPnj } from './EffetsObjets'
 import { AlerteLieux, lieuxDe } from './ObjetsDuLieu'
 import type { Surbrillance } from './Tableau'
@@ -154,6 +155,7 @@ export function ObjetsDeScene({
         {/* Les outils de chasse en jeu, et le tarot : à un geste, quel que
             soit le lieu — dans la zone qui défile, pour que rien ne soit coupé. */}
         <AppareilsDuParavent />
+        <EmpreintesDuLieu placeId={placeId} />
         {placeId == null ? (
           <p className="os-vide">Aucun lieu à l’écran.</p>
         ) : salles.length === 0 ? (

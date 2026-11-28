@@ -1043,6 +1043,7 @@ export function registerIpc(): void {
 
   /* Les empreintes UV : le MJ juge ce que la lampe a trouvé. */
   ipcMain.handle('empreintes:attentes', () => empreintes.attentes())
+  ipcMain.handle('empreintes:duLieu', (_e, placeId: number | null) => empreintes.duLieu(placeId))
   on('empreintes:juger', (id: number, etat: any) => empreintes.juger(Number(id), etat))
   empreintes.brancher()
 

@@ -18,7 +18,7 @@ import { pionsPartout } from './db/repos/pions'
 import { listPlaces } from './db/repos/places'
 import { planDe } from './db/repos/echelle'
 import { pionSurPlan } from '@shared/chasse'
-import { eclairees, faisceauxUv, pieceDe, type AlerteEmpreinte, type EtatEmpreinte } from '@shared/empreintes'
+import { eclairees, faisceauxUv, pieceDe, type AlerteEmpreinte, type EmpreinteMj, type EtatEmpreinte } from '@shared/empreintes'
 
 export type { AlerteEmpreinte }
 
@@ -138,6 +138,18 @@ export function oublier(): void {
   eclaireesAvant = new Map()
   attente.clear()
   dernierEnvoi = '[]'
+}
+
+/** Les empreintes du plan de ce lieu, pour le volet du MJ. */
+export function duLieu(placeId: number | null): EmpreinteMj[] {
+  if (placeId == null) return []
+  const plan = planDe(placeId)
+  return repo.listEmpreintes(plan).map((e) => ({
+    ...e,
+    url: repo.imageDe(e.imageItemId),
+    piece: pieceDuPoint(plan, e.x, e.y),
+    enAttente: attente.has(e.id)
+  }))
 }
 
 /** Les empreintes révélées d'un lieu, pour le calque (voir le dépôt). */

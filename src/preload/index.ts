@@ -20,7 +20,7 @@ import type { Cadre, Construction } from '@shared/construction'
 import type { AppareilChasse, OutilChasse } from '@shared/chasse'
 import type { AssetConstruction } from '@shared/constructionAssets'
 import type { NaturePoint, PointPassage } from '@shared/passages'
-import type { AlerteEmpreinte, Empreinte, EtatEmpreinte } from '@shared/empreintes'
+import type { AlerteEmpreinte, Empreinte, EmpreinteMj, EtatEmpreinte } from '@shared/empreintes'
 import type {
   JetSm,
   ChoixReinit,
@@ -504,6 +504,8 @@ const api = {
     juger: (id: number, etat: EtatEmpreinte) => call<void>('empreintes:juger', id, etat),
     /** Les empreintes qu'une lampe UV vient de trouver, en attente du MJ. */
     attentes: () => call<AlerteEmpreinte[]>('empreintes:attentes'),
+    /** Les empreintes du plan de ce lieu, avec leur image et leur pièce, pour le volet. */
+    duLieu: (placeId: number | null) => call<EmpreinteMj[]>('empreintes:duLieu', placeId),
     onAttente: (cb: (a: AlerteEmpreinte[]) => void) => {
       const h = (_e: unknown, a: AlerteEmpreinte[]): void => cb(a)
       ipcRenderer.on('empreintes:attente', h)

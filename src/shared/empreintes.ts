@@ -58,6 +58,13 @@ export interface AlerteEmpreinte {
   vignette: string | null
 }
 
+/** Une empreinte telle que le MJ la voit dans le volet : son image, sa pièce, si elle attend. */
+export interface EmpreinteMj extends Empreinte {
+  url: string | null
+  piece: string
+  enAttente: boolean
+}
+
 export interface FaisceauUv {
   characterId: number
   /** Le polygone éclairé, en pixels du plan. */

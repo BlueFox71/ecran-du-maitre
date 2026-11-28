@@ -20,6 +20,7 @@ import { Home } from './components/Home'
 import { Toasts } from './components/Toasts'
 import { PupitreStats } from './components/PupitreStats'
 import { Annonces, DemandesDePorte, DesALaTable, EcouteDesPortables } from './components/Portables'
+import { DemandesEmpreintes } from './components/Empreintes'
 import { JetRapide } from './components/JetRapide'
 import { Pupitre } from './modules/Pupitre'
 import { Pochette } from './modules/Pochette'
@@ -335,7 +336,10 @@ export function App(): JSX.Element {
       <EcouteDesPortables />
       <Annonces />
       <DesALaTable />
-      <DemandesDePorte />
+      <div className="pt-alertes">
+        <DemandesDePorte />
+        <DemandesEmpreintes />
+      </div>
 
       <div className="stage">
         <header className="topbar">

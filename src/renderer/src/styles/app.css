@@ -26079,12 +26079,21 @@ body.surligneur-actif [data-cible] {
 }
 
 /* --- « Alexis est devant la Porte de la cave » : ouvrir ou non ----------- */
-.pt-portes {
+.pt-alertes {
   position: fixed;
   left: 50%;
   top: 64px;
   transform: translateX(-50%);
   z-index: 57;
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  pointer-events: none;
+}
+.pt-alertes > * {
+  pointer-events: auto;
+}
+.pt-portes {
   display: grid;
   gap: 6px;
   justify-items: center;
@@ -26120,6 +26129,68 @@ body.surligneur-actif [data-cible] {
 .pt-porte-choix {
   display: flex;
   gap: 6px;
+}
+
+/* --- « Ana éclaire une empreinte » : la lampe UV a trouvé quelque chose -- */
+.uv-alerte {
+  border-left-color: #7b5cff;
+}
+.uv-vignette {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  border-radius: 6px;
+  background: #0d0b1a;
+  filter: drop-shadow(0 0 4px rgba(123, 92, 255, 0.7));
+  flex: none;
+}
+.uv-vignette.flou {
+  filter: blur(2px) drop-shadow(0 0 4px rgba(123, 92, 255, 0.7));
+}
+.uv-vignette.vide {
+  display: inline-block;
+  border: 1px dashed var(--line);
+  filter: none;
+}
+.uv-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.uv-ligne {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 8px;
+}
+.uv-ligne.uv-attente {
+  background: rgba(123, 92, 255, 0.12);
+}
+.uv-dit {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+}
+.uv-dit b {
+  color: var(--text);
+  font-weight: 600;
+}
+.uv-dit em {
+  font-style: normal;
+  color: var(--text-dim);
+}
+.uv-ligne.uv-attente .uv-dit em {
+  color: #a08cff;
+}
+.uv-gestes {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 /* ============================================================
