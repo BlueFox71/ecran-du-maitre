@@ -20,6 +20,7 @@ import type { Cadre, Construction } from '@shared/construction'
 import type { AppareilChasse, OutilChasse } from '@shared/chasse'
 import type { AssetConstruction } from '@shared/constructionAssets'
 import type { NaturePoint, PointPassage } from '@shared/passages'
+import type { Empreinte } from '@shared/empreintes'
 import type {
   JetSm,
   ChoixReinit,
@@ -490,6 +491,15 @@ const api = {
     update: (id: number, patch: Partial<Pick<PointPassage, 'x' | 'y' | 'rayon' | 'versPlaceId' | 'question'>>) =>
       call<PointPassage | null>('passages:update', id, patch),
     remove: (id: number) => call<void>('passages:remove', id)
+  },
+  /** Les empreintes UV cachées dans un plan. */
+  empreintes: {
+    of: (placeId: number | null) => call<Empreinte[]>('empreintes:of', placeId),
+    add: (input: { placeId: number; x: number; y: number; imageItemId: number | null }) =>
+      call<Empreinte>('empreintes:add', input),
+    update: (id: number, patch: { x?: number; y?: number; imageItemId?: number | null }) =>
+      call<Empreinte | null>('empreintes:update', id, patch),
+    remove: (id: number) => call<void>('empreintes:remove', id)
   },
   pions: {
     /** Poser des joueurs au point de départ du plan, rangés autour s'ils sont plusieurs. */

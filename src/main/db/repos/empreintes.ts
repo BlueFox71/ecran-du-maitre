@@ -1,0 +1,125 @@
+/**
+ * Les empreintes UV d'un plan (voir `@shared/empreintes`) : où le MJ les a
+ * cachées, ce que les joueurs en ont vu, et leur numéro de photo une fois
+ * transposées dans la pochette.
+ */
+import { activeSessionId, getDb } from '../index'
+import type { Empreinte, EtatEmpreinte } from '@shared/empreintes'
+
+const borne = (v: unknown, defaut: number): number => {
+  const n = Number(v)
+  return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : defaut
+}
+
+const ETATS: EtatEmpreinte[] = ['cache', 'flou', 'net']
+
+function versEmpreinte(r: any): Empreinte {
+  return {
+    id: r.id,
+    placeId: r.place_id,
+    x: r.x,
+    y: r.y,
+    imageItemId: r.image_item_id ?? null,
+    etat: ETATS.includes(r.etat) ? r.etat : 'cache',
+    photo: r.photo ?? null
+  }
+}
+
+export function listEmpreintes(placeId: number | null): Empreinte[] {
+  if (placeId == null) return []
+  return (getDb().prepare(`SELECT * FROM empreinte WHERE place_id = ? ORDER BY id`).all(placeId) as any[]).map(
+    versEmpreinte
+  )
+}
+
+export function getEmpreinte(id: number): Empreinte | null {
+  const r = getDb().prepare(`SELECT * FROM empreinte WHERE id = ?`).get(id)
+  return r ? versEmpreinte(r) : null
+}
+
+export function addEmpreinte(input: {
+  placeId: number
+  x: number
+  y: number
+  imageItemId: number | null
+}): Empreinte {
+  const id = Number(
+    getDb()
+      .prepare(`INSERT INTO empreinte (place_id, x, y, image_item_id) VALUES (?, ?, ?, ?)`)
+      .run(input.placeId, borne(input.x, 0.5), borne(input.y, 0.5), input.imageItemId ?? null).lastInsertRowid
+  )
+  return getEmpreinte(id)!
+}
+
+export function updateEmpreinte(
+  id: number,
+  patch: { x?: number; y?: number; imageItemId?: number | null }
+): Empreinte | null {
+  const av = getEmpreinte(id)
+  if (!av) return null
+  getDb()
+    .prepare(`UPDATE empreinte SET x = ?, y = ?, image_item_id = ? WHERE id = ?`)
+    .run(
+      patch.x === undefined ? av.x : borne(patch.x, av.x),
+      patch.y === undefined ? av.y : borne(patch.y, av.y),
+      patch.imageItemId === undefined ? av.imageItemId : patch.imageItemId,
+      id
+    )
+  return getEmpreinte(id)
+}
+
+export function removeEmpreinte(id: number): void {
+  getDb().prepare(`DELETE FROM empreinte WHERE id = ?`).run(id)
+}
+
+/** Ce que le MJ décide qu'on en voit. */
+export function juger(id: number, etat: EtatEmpreinte): Empreinte | null {
+  if (!ETATS.includes(etat)) return getEmpreinte(id)
+  getDb().prepare(`UPDATE empreinte SET etat = ? WHERE id = ?`).run(etat, id)
+  return getEmpreinte(id)
+}
+
+/**
+ * Son numéro de photo : le prochain de la séance (celle de son plan), ou
+ * celui qu'elle a déjà — une empreinte ne se numérote qu'une fois.
+ */
+export function numeroterPhoto(id: number): number | null {
+  const db = getDb()
+  return db.transaction((): number | null => {
+    const r = db
+      .prepare(`SELECT e.photo, p.session_id AS sid FROM empreinte e JOIN place p ON p.id = e.place_id WHERE e.id = ?`)
+      .get(id) as { photo: number | null; sid: number | null } | undefined
+    if (!r) return null
+    if (r.photo != null) return r.photo
+    const m = db
+      .prepare(
+        `SELECT MAX(e.photo) AS m FROM empreinte e JOIN place p ON p.id = e.place_id
+          WHERE p.session_id IS ?`
+      )
+      .get(r.sid) as { m: number | null }
+    const n = (m.m ?? 0) + 1
+    db.prepare(`UPDATE empreinte SET photo = ? WHERE id = ?`).run(n, id)
+    return n
+  })()
+}
+
+/** L'image déjà transposée dans la pochette, s'il y en a une. */
+export function imageTransposee(id: number): number | null {
+  const r = getDb().prepare(`SELECT pochette_item_id AS i FROM empreinte WHERE id = ?`).get(id) as
+    | { i: number | null }
+    | undefined
+  return r?.i ?? null
+}
+
+export function marquerTransposee(id: number, itemId: number): void {
+  getDb().prepare(`UPDATE empreinte SET pochette_item_id = ? WHERE id = ?`).run(itemId, id)
+}
+
+/** Les empreintes de la séance ouverte, tous plans confondus (pour le moteur). */
+export function empreintesDeLaSeance(): Empreinte[] {
+  return (
+    getDb()
+      .prepare(`SELECT e.* FROM empreinte e JOIN place p ON p.id = e.place_id WHERE p.session_id IS ? ORDER BY e.id`)
+      .all(activeSessionId()) as any[]
+  ).map(versEmpreinte)
+}

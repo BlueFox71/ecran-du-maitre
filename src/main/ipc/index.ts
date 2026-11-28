@@ -49,6 +49,8 @@ import * as regieSon from '../sons'
 import * as chasse from '../chasse'
 import * as sons from '../db/repos/sons'
 import * as passages from '../db/repos/passages'
+import * as empreintesRepo from '../db/repos/empreintes'
+import * as empreintes from '../empreintes'
 import { poserAuDepart } from '../passages'
 import * as defaire from '../defaire'
 import * as fsLib from '../library'
@@ -990,6 +992,21 @@ export function registerIpc(): void {
   on('passages:add', (input: any) => passages.addPoint(input))
   on('passages:update', (id: number, patch: any) => passages.updatePoint(id, patch ?? {}))
   on('passages:remove', (id: number) => passages.removePoint(id))
+  on('empreintes:of', (placeId: number | null) => empreintesRepo.listEmpreintes(placeId))
+  on('empreintes:add', (input: any) => {
+    const e = empreintesRepo.addEmpreinte(input)
+    empreintes.apresEdition()
+    return e
+  })
+  on('empreintes:update', (id: number, patch: any) => {
+    const e = empreintesRepo.updateEmpreinte(id, patch ?? {})
+    empreintes.apresEdition()
+    return e
+  })
+  on('empreintes:remove', (id: number) => {
+    empreintesRepo.removeEmpreinte(id)
+    empreintes.apresEdition()
+  })
   on('pions:auDepart', (placeId: number, characterIds: number[]) => {
     poserAuDepart(placeId, characterIds)
     return display.refreshPions()

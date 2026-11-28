@@ -58,6 +58,7 @@ const MODULES: Record<string, string> = {
   lumieres: 'Lumières',
   sons: 'Sons',
   passages: 'Départ et passages',
+  empreintes: 'Empreintes UV',
   annotations: 'Repères',
   objets: 'Objets',
   characters: 'Fiches',
@@ -107,7 +108,11 @@ const CANAUX_HORS = new Set([
   'characters:present',
   'characters:horsJeu',
   /* Les malus que la santé mentale pose et retire en jouant, comme la jauge qui les cause. */
-  'characters:setModifsJeu'
+  'characters:setModifsJeu',
+  /* Le MJ qui juge une empreinte, ou la photographie : c'est la partie. */
+  'empreintes:juger',
+  'empreintes:numero',
+  'empreintes:transposer'
 ])
 
 /**
@@ -122,7 +127,9 @@ const INVERSES_DU_JEU = [
   /^UPDATE "ouverture" SET "ouverte"=/,
   /^UPDATE "lumiere" SET "allumee"=/,
   /* Un son posé qui joue en pleine partie : ça se réarme, ça ne s'annule pas. */
-  /^UPDATE "son_zone" SET "joue"=/
+  /^UPDATE "son_zone" SET "joue"=/,
+  /* Une empreinte révélée ou photographiée : ça se recache, ça ne s'annule pas. */
+  /^UPDATE "empreinte" SET "(etat|photo|pochette_item_id)"=/
 ]
 
 /**

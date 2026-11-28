@@ -802,6 +802,12 @@ export function copierLieu(
       copierLigne('son_zone', z, { place_id: neuf, ...(suite ? {} : { joue: 0 }) })
     for (const a of ids(`SELECT id FROM annotation WHERE place_id = ?`, p.id))
       copierLigne('annotation', a, { place_id: neuf })
+    /* Une empreinte UV est de nouveau à trouver — sauf si la partie continue. */
+    for (const e of ids(`SELECT id FROM empreinte WHERE place_id = ?`, p.id))
+      copierLigne('empreinte', e, {
+        place_id: neuf,
+        ...(suite ? {} : { etat: 'cache', photo: null, pochette_item_id: null })
+      })
 
     /* Un objet déjà trouvé là-bas est de nouveau à trouver ici — sauf si
        la partie continue. */
@@ -896,6 +902,9 @@ export function recalerApresRognage(
       db.prepare(
         `UPDATE passage SET x = (x - @cx) / @cw, y = (y - @cy) / @ch, rayon = rayon / @cw
           WHERE place_id = @id`
+      ).run({ cx: c.x, cy: c.y, cw: c.w, ch: c.h, id: p.id })
+      db.prepare(
+        `UPDATE empreinte SET x = (x - @cx) / @cw, y = (y - @cy) / @ch WHERE place_id = @id`
       ).run({ cx: c.x, cy: c.y, cw: c.w, ch: c.h, id: p.id })
       for (const t of ['pion', 'annotation'])
         db.prepare(

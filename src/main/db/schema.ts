@@ -2266,5 +2266,25 @@ export const MIGRATIONS: Migration[] = [
     id: 108,
     /* La même image d'illustration, sur la fiche d'un son de la sonothèque. */
     sql: `ALTER TABLE son ADD COLUMN image_item_id INTEGER REFERENCES item(id) ON DELETE SET NULL;`
+  },
+  {
+    id: 109,
+    /* Les empreintes UV : cachées dans un plan, révélées au faisceau d'une
+       lampe UV si le MJ le veut (floues ou nettes), puis photographiées dans
+       la pochette — `photo`, leur numéro dans la séance ; `pochette_item_id`,
+       l'image déjà transposée, pour ne pas la mettre deux fois. */
+    sql: `
+    CREATE TABLE empreinte (
+      id               INTEGER PRIMARY KEY AUTOINCREMENT,
+      place_id         INTEGER NOT NULL REFERENCES place(id) ON DELETE CASCADE,
+      x                REAL    NOT NULL,
+      y                REAL    NOT NULL,
+      image_item_id    INTEGER REFERENCES item(id) ON DELETE SET NULL,
+      etat             TEXT    NOT NULL DEFAULT 'cache' CHECK (etat IN ('cache', 'flou', 'net')),
+      photo            INTEGER,
+      pochette_item_id INTEGER REFERENCES item(id) ON DELETE SET NULL
+    );
+    CREATE INDEX idx_empreinte_place ON empreinte(place_id);
+    `
   }
 ]
