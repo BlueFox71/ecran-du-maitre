@@ -130,8 +130,8 @@ export function deleteSession(id: number): { ok: boolean; raison?: string } {
  * Dupliquer une séance : une nouvelle, qui devient la séance en cours, avec
  * une copie de ce que l'autre préparait — ses lieux (non découverts, sans
  * pions, comme toute reprise), ses PNJ, ses moments (à rejouer : aucun n'est
- * coché), sa trame (décochée de même), ses notes, la liste de ses absents
- * et ses événements de santé mentale.
+ * coché), sa trame (décochée de même), ses notes, la liste de ses absents,
+ * ses documents annexes et ses événements de santé mentale.
  *
  * `folderRel` est le dossier déjà recopié qui devient celui de la séance ;
  * `jumeaux` dit, pour chaque fichier de l'ancien dossier, son double dans le
@@ -244,6 +244,16 @@ export function dupliquerSeance(
       `INSERT OR IGNORE INTO seance_absent (session_id, character_id)
          SELECT ?, character_id FROM seance_absent WHERE session_id = ?`
     ).run(nid, srcId)
+
+    /* Les documents annexes, dans leur ordre ; un fichier du dossier recopié
+       cède la place à son double. */
+    const insAnnexe = db.prepare(
+      `INSERT OR IGNORE INTO annexe (campaign_id, session_id, item_id, ord) VALUES (?, ?, ?, ?)`
+    )
+    for (const a of db
+      .prepare(`SELECT item_id AS id, ord FROM annexe WHERE session_id = ? ORDER BY ord, id`)
+      .all(srcId) as { id: number; ord: number }[])
+      insAnnexe.run(cid, nid, fichier(a.id), a.ord)
 
     /* Les événements de santé mentale préparés pour la séance, dans leur ordre. */
     db.prepare(

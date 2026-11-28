@@ -2286,5 +2286,31 @@ export const MIGRATIONS: Migration[] = [
     );
     CREATE INDEX idx_empreinte_place ON empreinte(place_id);
     `
+  },
+  {
+    id: 110,
+    sauvegarde: true,
+    /* Les documents annexes passent à la séance : les règles de la scierie
+       n'ont rien à faire sous la main à la maison pleureuse. Une séance neuve
+       part vide, comme ses objets et sa pochette.
+
+       Jusqu'ici la liste valait pour toute la campagne : chaque séance
+       existante en reçoit sa copie, pour que rien ne disparaisse. Une
+       campagne sans séance garde ses lignes sans séance ; sa première les
+       adoptera (adopterCommuns). */
+    sql: `
+    DROP INDEX idx_annexe_item;
+    DROP INDEX idx_annexe_ord;
+    ALTER TABLE annexe ADD COLUMN session_id INTEGER REFERENCES game_session(id) ON DELETE CASCADE;
+    INSERT INTO annexe (campaign_id, item_id, ord, session_id)
+      SELECT a.campaign_id, a.item_id, a.ord, s.id
+        FROM annexe a JOIN game_session s ON s.campaign_id = a.campaign_id
+       WHERE a.session_id IS NULL;
+    DELETE FROM annexe
+     WHERE session_id IS NULL
+       AND EXISTS (SELECT 1 FROM game_session s WHERE s.campaign_id = annexe.campaign_id);
+    CREATE UNIQUE INDEX idx_annexe_item ON annexe(session_id, item_id);
+    CREATE INDEX idx_annexe_ord ON annexe(session_id, ord);
+    `
   }
 ]

@@ -145,6 +145,6 @@ export function activeSessionId(): number {
  * séance possédait avant que chaque séance ait les siens.
  */
 export function adopterCommuns(cid: number, sid: number): void {
-  for (const t of ['objet_famille', 'objet', 'inventaire', 'pochette_onglet', 'pochette'])
+  for (const t of ['objet_famille', 'objet', 'inventaire', 'pochette_onglet', 'pochette', 'annexe'])
     getDb().prepare(`UPDATE ${t} SET session_id = ? WHERE campaign_id = ? AND session_id IS NULL`).run(sid, cid)
 }

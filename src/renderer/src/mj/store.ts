@@ -584,8 +584,10 @@ export const useStore = create<State>((set, get) => ({
       get().refreshPlaces(),
       get().refreshCharacters(),
       get().refreshObjets(),
-      /* Chaque séance a sa pochette : celle d'avant ne doit pas rester à l'écran. */
-      get().refreshPochette()
+      /* Chaque séance a sa pochette et ses annexes : celles d'avant ne doivent
+         pas rester à l'écran. */
+      get().refreshPochette(),
+      get().refreshAnnexes()
     ])
   },
 
