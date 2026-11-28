@@ -240,8 +240,15 @@ export function useOmbre(calque: CalqueBrouillard, yeux: Oeil[], w: number, h: n
    * Une pièce éclairée l'est pour toute la table, quelle que soit la main qui
    * tient la lampe.
    */
-  const lueurs = useMemo((): Lueur[] => {
-    if (w <= 0 || h <= 0) return []
+  /*
+   * Les lampes du décor ne bougent pas quand un pion marche : leur rayonnement
+   * contre les murs se calcule une fois, et se refait seulement si une lampe
+   * change. Recalculées à chaque pas avec la lampe portée, elles prenaient
+   * l'essentiel du temps de l'ombre — plus de 100 ms par pas sur un PC
+   * modeste, et le pion marchait par à-coups.
+   */
+  const lueursDecor = useMemo(() => {
+    if (w <= 0 || h <= 0) return { ronds: [] as Lueur[], halos: [] as Lueur[] }
     const ronds: Lueur[] = lumieres
       .filter((l) => l.allumee)
       /* Une lampe directive n'éclaire que son faisceau — le même secteur que
@@ -256,6 +263,12 @@ export function useOmbre(calque: CalqueBrouillard, yeux: Oeil[], w: number, h: n
           teinte: l.teinte
         }
       })
+    return { ronds, halos: halosDesLampes(lumieres, barrieresVue, w, h) }
+  }, [lumieres, barrieresVue, w, h])
+
+  const lueurs = useMemo((): Lueur[] => {
+    if (w <= 0 || h <= 0) return []
+    const ronds: Lueur[] = [...lueursDecor.ronds]
     /* Chacune de ses lampes : la lampe de poche et la lampe UV éclairent
        toutes les deux, chacune de sa couleur. */
     for (const o of yeux) {
@@ -271,10 +284,9 @@ export function useOmbre(calque: CalqueBrouillard, yeux: Oeil[], w: number, h: n
         })
       }
     }
-    ronds.push(...halosDesLampes(lumieres, barrieresVue, w, h))
+    ronds.push(...lueursDecor.halos)
     return ronds.filter((l) => l.pts.length > 2)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lumieres, porteurs, yeux, barrieresVue, w, h])
+  }, [lueursDecor, porteurs, yeux, barrieresVue, w, h])
 
   /**
    * La lumière commande-t-elle ?

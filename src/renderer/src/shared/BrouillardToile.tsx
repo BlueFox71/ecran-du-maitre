@@ -29,6 +29,7 @@ import type { CalqueBrouillard } from '@shared/types'
 import type { Pt } from '@shared/murs'
 import { useOmbre, type Oeil } from './Brouillard'
 import { PENOMBRE_BORD, REGARD_NET, gris, type Couche, type Dehors, type Lueur } from './Lueur'
+import { passeOmbre, type PasseOmbre } from './ombreGl'
 
 /** La largeur de l'image de l'ombre, au plus, en pixels. */
 const LARGEUR_MAX = 900
@@ -132,6 +133,11 @@ export function BrouillardToile({
 }): JSX.Element | null {
   const { lumGarde, regardsY, couchesY, lueurs, dehors, sousLaLampe, connu, inconnu } = useOmbre(calque, yeux, w, h)
   const ref = useRef<HTMLCanvasElement>(null)
+  /* La passe sur la carte graphique, prise au premier dessin ; `null` : pas
+     de WebGL ici, on garde le calcul en JavaScript. */
+  const passe = useRef<PasseOmbre | null | undefined>(undefined)
+  /* Les deux images grises, gardées d'un pas à l'autre plutôt que refaites. */
+  const toiles = useRef<{ vue: HTMLCanvasElement; jamais: HTMLCanvasElement } | null>(null)
 
   useEffect(() => {
     const sortie = ref.current
@@ -144,8 +150,12 @@ export function BrouillardToile({
       sortie.height = ch
     }
 
+    if (passe.current === undefined) passe.current = passeOmbre(sortie)
+    if (!toiles.current || toiles.current.vue.width !== cw || toiles.current.vue.height !== ch)
+      toiles.current = { vue: toile(cw, ch), jamais: toile(cw, ch) }
+
     /* 1. Ce qu'on voit, en gris. */
-    const vue = toile(cw, ch)
+    const vue = toiles.current.vue
     const v = vue.getContext('2d')!
     noir(v, k)
     if (sousLaLampe) {
@@ -184,23 +194,29 @@ export function BrouillardToile({
     }
 
     /* 2. Ce qu'on n'a jamais vu, en blanc — si le lieu garde la mémoire. */
-    let jamais: Uint8ClampedArray | null = null
+    let t: HTMLCanvasElement | null = null
     if (inconnu) {
-      const t = toile(cw, ch)
+      t = toiles.current.jamais
       const tc = t.getContext('2d')!
       noir(tc, k)
       tc.fillStyle = '#fff'
       tc.fill(new Path2D(inconnu))
-      jamais = tc.getImageData(0, 0, cw, ch).data
     }
 
     /* 3. L'ombre : du noir là où l'on ne voit pas, plus ou moins opaque. */
+    /* Sans mémoire, un seul noir ; avec, le sombre du déjà-vu et le noir plein de l'inconnu. */
+    const fond = lumGarde && connu.size ? ALPHA_VU : 1
+    if (passe.current) {
+      /* Sur la carte graphique : rien ne revient au processeur. */
+      passe.current.dessiner(vue, t, fond)
+      return
+    }
+    /* Sans WebGL : la même formule, pixel par pixel. */
+    const jamais = t ? t.getContext('2d')!.getImageData(0, 0, cw, ch).data : null
     const vu = v.getImageData(0, 0, cw, ch).data
     const out = sortie.getContext('2d')!
     const img = out.createImageData(cw, ch)
     const px = img.data
-    /* Sans mémoire, un seul noir ; avec, le sombre du déjà-vu et le noir plein de l'inconnu. */
-    const fond = lumGarde && connu.size ? ALPHA_VU : 1
     for (let p = 0; p < px.length; p += 4) {
       const cache = 1 - vu[p] / 255
       let a = fond * cache

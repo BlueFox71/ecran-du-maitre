@@ -2985,12 +2985,18 @@ const OMBRE_MS = 90
  * Safari (et tout navigateur d'iPhone ou d'iPad, qui en est un) calcule le
  * flou de l'ombre sur le processeur, sur toute la carte : chaque pas en
  * devient lent. Là, l'ombre se passe de flou — bords nets, marche fluide.
+ *
+ * Un grand écran aussi (un PC, une tablette) : le flou SVG s'y peint à la
+ * taille de l'écran, et Chrome de bureau tombait sous 40 images par seconde
+ * pendant la marche (contre 180 pour le canvas, plafonné à 900 px). Le pion
+ * suivait la souris avec un temps de retard.
  */
 const OMBRE_SANS_FLOU = ((): boolean => {
   const ua = navigator.userAgent
   const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
   const safari = /AppleWebKit/.test(ua) && !/Chrome|Chromium|Android/.test(ua)
-  return ios || safari
+  const grandEcran = Math.min(screen.width, screen.height) >= 700
+  return ios || safari || grandEcran
 })()
 
 /** En deçà, un portrait ne se lit plus : le pion devient un point de couleur. */
