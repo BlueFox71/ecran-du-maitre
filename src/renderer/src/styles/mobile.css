@@ -2189,6 +2189,19 @@ img {
   font-size: 14px;
   text-align: left;
 }
+/* Poser par terre : comme rendre, avec un mot sur où il atterrit. */
+.m-f-poser {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.m-f-poser i {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--text-faint);
+}
 
 /* --- un inventaire ouvert : le camion, la malle ------------------------- */
 /* Un cadre laiton, à part du sac : ce qui est dedans n'est à personne tant
@@ -3886,3 +3899,27 @@ button.m-regarde-img {
 /* Le disque pour marcher flotte à droite, là où l'Aventure n'a rien. */
 .m-plan-seul .m-pupitre { position: absolute; right: 18px; top: 50%; transform: translateY(-50%); z-index: 5; padding: 0; }
 .m-plan-seul .m-erreur { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 6; }
+
+/* Un objet ordinaire à portée : son image en vignette carrée, ou son initiale. */
+.m-op-vignette {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  overflow: hidden;
+}
+.m-op-vignette > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.m-op-init {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  border: 1px solid var(--brass-line);
+  color: var(--brass-ink);
+  font-weight: 600;
+}

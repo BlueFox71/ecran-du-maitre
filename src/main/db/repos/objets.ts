@@ -979,6 +979,47 @@ export function exemplairesOutils(): ExemplaireOutil[] {
     }))
 }
 
+/** Un exemplaire de la séance, outil ou pas : ce que les gestes du téléphone (poser, ramasser) jugent. */
+export interface ExemplaireEnJeu {
+  placementId: number
+  objetId: number
+  nom: string
+  port: PortObjet
+  placeId: number | null
+  characterId: number | null
+  pos: { x: number; y: number } | null
+  posePar: number | null
+  /** Découvert : seul celui-là se voit sur les téléphones, et se ramasse. */
+  trouve: boolean
+}
+
+/** Un exemplaire de la séance active, ou `null` s'il n'existe pas (ou plus). */
+export function exemplaire(placementId: number): ExemplaireEnJeu | null {
+  const r = getDb()
+    .prepare(
+      `SELECT p.id, p.objet_id AS objetId, o.nom, p.port, p.place_id AS placeId,
+              p.character_id AS characterId, p.pos_x AS x, p.pos_y AS y,
+              p.pose_par AS posePar, p.etat
+         FROM objet_placement p
+         JOIN objet o ON o.id = p.objet_id
+        WHERE p.id = @id AND o.session_id = @session
+          AND (p.session_id = @session OR p.session_id IS NULL)`
+    )
+    .get({ id: placementId, session: activeSessionId() }) as any
+  if (!r) return null
+  return {
+    placementId: r.id,
+    objetId: r.objetId,
+    nom: r.nom,
+    port: r.port as PortObjet,
+    placeId: r.placeId,
+    characterId: r.characterId,
+    pos: r.port === 'lieu' && r.x != null && r.y != null ? { x: r.x, y: r.y } : null,
+    posePar: r.port === 'lieu' ? (r.posePar ?? null) : null,
+    trouve: r.etat === 'trouve'
+  }
+}
+
 function reprendreLibre(id: number): Objet | null {
   const db = getDb()
   const cur = db.prepare(`SELECT objet_id AS objetId FROM objet_placement WHERE id = ?`).get(id) as

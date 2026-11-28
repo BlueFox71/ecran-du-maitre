@@ -48,6 +48,7 @@ function useDecalagePoste(api: string, utile: boolean): number {
 }
 import { seRegleAllume, type OutilChasse, type OutilTelephone } from '@shared/chasse'
 import type { ParoleTelephone } from '@shared/parole'
+import type { CadreCarre } from '@shared/types'
 import { VueLivre, VuePlanche, VueSpirit, dureeVoix, livreEcrit, plancheBouge } from '../shared/chasse/Vues'
 import { useMaintenant } from '../shared/chasse/temps'
 import { PhotoEmf } from '../mj/chasse/PhotoEmf'
@@ -177,11 +178,14 @@ function Lecture({ o }: { o: OutilTelephone }): JSX.Element {
   return o.outil === 'emf' ? <LectureEmf o={o} /> : <LectureThermometre o={o} />
 }
 
-/** Un appareil posé assez près du pion pour qu'on le ramasse, et qu'on voit. */
+/** Un appareil — ou un objet découvert — posé assez près du pion pour qu'on le ramasse. */
 export interface AppareilAPortee {
   id: number
   nom: string
-  outil: OutilChasse
+  /** Absent pour un objet ordinaire : on montre alors son image. */
+  outil?: OutilChasse
+  image?: string | null
+  cadre?: CadreCarre | null
 }
 
 export function ObjetsDuPion({
@@ -329,7 +333,17 @@ export function ObjetsDuPion({
         {autres.map((a) => (
           <div key={a.id} className="m-op-carte pose proche">
             <span className="m-op-img">
-              <Visage url={imageOutil(a.outil)} cadre={null} alt="" />
+              {a.outil ? (
+                <Visage url={imageOutil(a.outil)} cadre={null} alt="" />
+              ) : a.image ? (
+                <span className="m-op-vignette">
+                  <Visage url={api + a.image} cadre={a.cadre ?? null} alt="" />
+                </span>
+              ) : (
+                <span className="m-op-init" aria-hidden="true">
+                  {a.nom.slice(0, 1).toUpperCase()}
+                </span>
+              )}
             </span>
             <span className="m-op-texte">
               <b>{a.nom}</b>

@@ -1692,6 +1692,25 @@ function Sac({ etat, jeton }: { etat: Etat; jeton: string }): JSX.Element {
     if (!r.ok) setErreur((await r.json().catch(() => ({}))).erreur ?? 'Impossible de le ranger.')
   }
 
+  /** Le poser par terre, sous son pion : il quitte ses affaires, chacun peut le ramasser. */
+  const poser = async (placementId: number): Promise<void> => {
+    setOuvert(null)
+    setErreur(null)
+    try {
+      const r = await fetch(`${API}/api/poser?t=${encodeURIComponent(jeton)}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ placementId })
+      })
+      if (!r.ok) {
+        const erreur = (await r.json().catch(() => ({}))).erreur ?? 'Impossible de le poser.'
+        setErreur(erreur === 'gele' ? 'L’écran est figé : rien ne part.' : erreur)
+      }
+    } catch {
+      setErreur('Le maître du jeu ne répond pas.')
+    }
+  }
+
   /** Allumer ou éteindre sa lampe, sans la ranger. L'état revient par le flux. */
   const allumer = async (placementId: number, allumee: boolean): Promise<void> => {
     setErreur(null)
@@ -1929,6 +1948,11 @@ function Sac({ etat, jeton }: { etat: Etat; jeton: string }): JSX.Element {
                   <i>ne rien occuper</i>
                 </button>
               </div>
+              {/* Le poser par terre, sous son pion : un autre pourra le ramasser. */}
+              <button className="m-f-remettre m-f-poser" onClick={() => void poser(enChoix.placementId)}>
+                Poser ici
+                <i>par terre, sous ton pion</i>
+              </button>
               {/* Le rendre : il quitte le sac et retourne dans l'inventaire. */}
               {inventaires.map((inv) => (
                 <button
@@ -3525,9 +3549,11 @@ function Plan({
   )
 
   /*
-   * Les appareils posés à portée de main : tout près du pion (un peu en deçà
-   * de ce que le poste accepte, pour qu'il ne refuse pas au bord) et sans mur
-   * entre eux. Pas besoin de le voir : à tâtons dans le noir, on le prend aussi.
+   * Ce qui est posé à portée de main — un appareil ou n'importe quel objet
+   * découvert : tout près du pion (un peu en deçà de ce que le poste accepte,
+   * pour qu'il ne refuse pas au bord) et sans mur entre eux. Pas besoin de le
+   * voir : à tâtons dans le noir, on le prend aussi. Le plan ne montre que les
+   * objets découverts : un objet caché n'arrive jamais jusqu'ici.
    */
   const aPortee = useMemo((): AppareilAPortee[] => {
     if (!mien || !nat || etat.spectateur || !calque?.objets?.length) return []
@@ -3536,12 +3562,12 @@ function Plan({
     const limite = (0.93 * PORTEE_RAMASSER_M * nat.w) / (etat.lieu?.metres || 30)
     return calque.objets
       .filter((o) => {
-      if (!o.outil || !etat.appareilsPoses?.some((a) => a.placementId === o.id)) return false
+      if (o.outil && !etat.appareilsPoses?.some((a) => a.placementId === o.id)) return false
       const pb = { x: o.x * nat.w, y: o.y * nat.h }
       if (Math.hypot(pb.x - pa.x, pb.y - pa.y) > limite) return false
       return !barrieresBras?.some((m) => seCroisent(pa, pb, m.a, m.b))
       })
-      .map((o) => ({ id: o.id, nom: o.nom, outil: o.outil! }))
+      .map((o) => ({ id: o.id, nom: o.nom, outil: o.outil, image: o.image ?? null, cadre: o.cadre ?? null }))
   }, [mien?.id, nat, calque, etat.appareilsPoses, etat.spectateur, etat.lieu?.metres, pose.x, pose.y, barrieresBras])
   /* Les pions « au regard » hors de tout champ de vision : on ne les dessine
      pas, comme sur l'écran de la table. Sans calque, on ne peut pas savoir —

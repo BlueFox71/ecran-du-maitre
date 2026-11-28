@@ -359,7 +359,7 @@ it("poser met l'EMF sous le pion, trouvé, posé par lui", () => {
   const anna = pj('Anna')
   addPion({ placeId: salle, characterId: anna, x: 0.3, y: 0.4 })
   const pl = enMain(outil('EMF', 'emf'), anna)
-  expect(chasse.poserOutil(anna, pl)).toBeNull()
+  expect(chasse.poserObjet(anna, pl)).toBeNull()
   expect(exemplaire(pl)).toMatchObject({ port: 'lieu', placeId: salle, posePar: anna, trouve: true, pos: { x: 0.3, y: 0.4 } })
   expect(de(pl)).toMatchObject({ ou: 'lieu', characterId: anna })
 })
@@ -369,7 +369,7 @@ it("poser d'une pile de deux n'en pose qu'un", () => {
   addPion({ placeId: salle, characterId: anna, x: 0.3, y: 0.4 })
   const o = outil('EMF', 'emf')
   const pl = placer(o, s, { port: 'pj', characterId: anna, etat: 'porte', qte: 2 })
-  expect(chasse.poserOutil(anna, pl)).toBeNull()
+  expect(chasse.poserObjet(anna, pl)).toBeNull()
   const tous = objets.exemplairesOutils()
   expect(tous.filter((e) => e.port === 'lieu')).toHaveLength(1)
   expect(tous.filter((e) => e.port === 'pj')).toHaveLength(1)
@@ -381,11 +381,11 @@ it("on ne pose pas l'EMF d'un autre, ni sans pion", () => {
   const bob = pj('Bob')
   addPion({ placeId: salle, characterId: anna, x: 0.3, y: 0.4 })
   const pl = enMain(outil('EMF', 'emf'), anna)
-  expect(chasse.poserOutil(bob, pl)).not.toBeNull()
+  expect(chasse.poserObjet(bob, pl)).not.toBeNull()
   expect(exemplaire(pl)!.port).toBe('pj')
   const cleo = pj('Cléo')
   const sien = enMain(outil('Thermo', 'thermometre'), cleo)
-  expect(chasse.poserOutil(cleo, sien)).toMatch(/pion/)
+  expect(chasse.poserObjet(cleo, sien)).toMatch(/pion/)
 })
 
 function posee(): { anna: number; bob: number; pl: number } {
@@ -394,14 +394,14 @@ function posee(): { anna: number; bob: number; pl: number } {
   addPion({ placeId: salle, characterId: anna, x: 0.5, y: 0.5 })
   addPion({ placeId: salle, characterId: bob, x: 0.505, y: 0.5 })
   const pl = enMain(outil('EMF', 'emf'), anna)
-  expect(chasse.poserOutil(anna, pl)).toBeNull()
+  expect(chasse.poserObjet(anna, pl)).toBeNull()
   chasse.recalculer(false)
   return { anna, bob, pl }
 }
 
 it('ramasser à côté : il passe dans les mains de celui qui le ramasse', () => {
   const { bob, pl } = posee()
-  expect(chasse.ramasserOutil(bob, pl)).toBeNull()
+  expect(chasse.ramasserObjet(bob, pl)).toBeNull()
   expect(exemplaire(pl)).toMatchObject({ port: 'pj', characterId: bob, posePar: null })
 })
 
@@ -409,7 +409,7 @@ it('ramasser trop loin est refusé', () => {
   const { pl } = posee()
   const loin = pj('Loin')
   addPion({ placeId: salle, characterId: loin, x: 0.7, y: 0.5 })
-  expect(chasse.ramasserOutil(loin, pl)).toMatch(/Approche-toi/)
+  expect(chasse.ramasserObjet(loin, pl)).toMatch(/Approche-toi/)
   expect(exemplaire(pl)!.port).toBe('lieu')
 })
 
@@ -417,14 +417,14 @@ it('ramasser à travers un mur est refusé', () => {
   const { bob, pl } = posee()
   addMur({ placeId: salle, nature: 'mur', pts: [[0.5025, 0], [0.5025, 1]] })
   chasse.plansChanges()
-  expect(chasse.ramasserOutil(bob, pl)).toMatch(/mur/)
+  expect(chasse.ramasserObjet(bob, pl)).toMatch(/mur/)
   expect(exemplaire(pl)!.port).toBe('lieu')
 })
 
 it("deux ramassages : le second est refusé et l'EMF n'est pas dupliqué", () => {
   const { anna, bob, pl } = posee()
-  expect(chasse.ramasserOutil(bob, pl)).toBeNull()
-  expect(chasse.ramasserOutil(anna, pl)).toBe('Quelqu’un l’a déjà ramassé.')
+  expect(chasse.ramasserObjet(bob, pl)).toBeNull()
+  expect(chasse.ramasserObjet(anna, pl)).toBe('Quelqu’un l’a déjà ramassé.')
   expect(objets.exemplairesOutils()).toHaveLength(1)
   expect(exemplaire(pl)).toMatchObject({ port: 'pj', characterId: bob })
 })
@@ -530,7 +530,7 @@ it('ramasser respecte la place du sac, avec le refus de « prendre »', () => {
   const { bob, pl } = posee()
   reglages.poser('sac.capacite', '1')
   dansLeSac(objet(s, 'Lampe'), bob)
-  expect(() => chasse.ramasserOutil(bob, pl)).toThrow(/sac de Bob est plein/)
+  expect(() => chasse.ramasserObjet(bob, pl)).toThrow(/sac de Bob est plein/)
   expect(exemplaire(pl)!.port).toBe('lieu')
 })
 
@@ -570,21 +570,21 @@ it('ramasser : jusqu’à 5 m, pas au-delà (plan de 30 m sans échelle)', () =>
   const { pl } = posee()
   const pres = pj('Près')
   addPion({ placeId: salle, characterId: pres, x: 0.5 + 4 / 30, y: 0.5 })
-  expect(chasse.ramasserOutil(pres, pl)).toBeNull()
+  expect(chasse.ramasserObjet(pres, pl)).toBeNull()
 })
 
 it('ramasser à 6 m est refusé', () => {
   const { pl } = posee()
   const loin = pj('Six')
   addPion({ placeId: salle, characterId: loin, x: 0.5 + 6 / 30, y: 0.5 })
-  expect(chasse.ramasserOutil(loin, pl)).toMatch(/Approche-toi/)
+  expect(chasse.ramasserObjet(loin, pl)).toMatch(/Approche-toi/)
 })
 
 it('ramasser par-dessus un meuble bas : on tend le bras au-dessus de la table', () => {
   const { bob, pl } = posee()
   addMur({ placeId: salle, nature: 'obstacle-bas', pts: [[0.5025, 0], [0.5025, 1]] })
   chasse.plansChanges()
-  expect(chasse.ramasserOutil(bob, pl)).toBeNull()
+  expect(chasse.ramasserObjet(bob, pl)).toBeNull()
 })
 
 it('le téléphone distingue un appareil tenu en main d’un appareil rangé dans le sac', () => {
@@ -600,7 +600,7 @@ it('le téléphone distingue un appareil tenu en main d’un appareil rangé dan
 
 it('ramasser met l’appareil dans une main libre ; mains prises, dans le sac', () => {
   const { bob, pl } = posee()
-  expect(chasse.ramasserOutil(bob, pl)).toBeNull()
+  expect(chasse.ramasserObjet(bob, pl)).toBeNull()
   const main1 = getDb().prepare(`SELECT emplacement FROM objet_placement WHERE id = ?`).get(pl) as { emplacement: string | null }
   expect(['main-g', 'main-d']).toContain(main1.emplacement)
 })
@@ -611,9 +611,85 @@ it('ramasser, les deux mains prises : il va dans le sac', () => {
   const b = enMain(objet(s, 'Dague'), bob)
   getDb().prepare(`UPDATE objet_placement SET emplacement = 'main-g' WHERE id = ?`).run(a)
   getDb().prepare(`UPDATE objet_placement SET emplacement = 'main-d' WHERE id = ?`).run(b)
-  expect(chasse.ramasserOutil(bob, pl)).toBeNull()
+  expect(chasse.ramasserObjet(bob, pl)).toBeNull()
   const r = getDb().prepare(`SELECT emplacement FROM objet_placement WHERE id = ?`).get(pl) as { emplacement: string | null }
   expect(r.emplacement).toBeNull()
+})
+
+/* ---------------- poser et ramasser un objet ordinaire ---------------- */
+
+const ligne = (id: number) =>
+  getDb()
+    .prepare(
+      `SELECT port, place_id AS placeId, character_id AS characterId, etat, pos_x AS x, pos_y AS y,
+              pose_par AS posePar, emplacement FROM objet_placement WHERE id = ?`
+    )
+    .get(id) as Record<string, unknown>
+
+it('un objet ordinaire du sac se pose sous le pion, découvert, posé par lui', () => {
+  const anna = pj('Anna')
+  addPion({ placeId: salle, characterId: anna, x: 0.3, y: 0.4 })
+  const pl = dansLeSac(objet(s, 'Lanterne'), anna)
+  expect(chasse.poserObjet(anna, pl)).toBeNull()
+  expect(ligne(pl)).toMatchObject({ port: 'lieu', placeId: salle, etat: 'trouve', x: 0.3, y: 0.4, posePar: anna })
+  expect(objets.objetsVus(salle).map((o) => o.id)).toContain(pl)
+})
+
+it("un objet ordinaire porté sur le corps se pose aussi, et d'une pile un seul part", () => {
+  const anna = pj('Anna')
+  addPion({ placeId: salle, characterId: anna, x: 0.3, y: 0.4 })
+  const pl = placer(objet(s, 'Pièce'), s, { port: 'pj', characterId: anna, etat: 'porte', qte: 3 })
+  expect(chasse.poserObjet(anna, pl)).toBeNull()
+  expect(getDb().prepare(`SELECT qte FROM objet_placement WHERE id = ?`).get(pl)).toEqual({ qte: 2 })
+  const poses = getDb().prepare(`SELECT qte FROM objet_placement WHERE port = 'lieu'`).all()
+  expect(poses).toEqual([{ qte: 1 }])
+})
+
+it("on ne pose pas l'objet ordinaire d'un autre", () => {
+  const anna = pj('Anna')
+  const bob = pj('Bob')
+  addPion({ placeId: salle, characterId: bob, x: 0.3, y: 0.4 })
+  const pl = dansLeSac(objet(s, 'Lanterne'), anna)
+  expect(chasse.poserObjet(bob, pl)).not.toBeNull()
+  expect(ligne(pl).port).toBe('pj')
+})
+
+it('un objet découvert sur le plan, à portée : il passe dans une main libre', () => {
+  const bob = pj('Bob')
+  addPion({ placeId: salle, characterId: bob, x: 0.5, y: 0.5 })
+  const pl = pose(objet(s, 'Clé rouillée'), salle, 0.505, 0.5)
+  expect(chasse.ramasserObjet(bob, pl)).toBeNull()
+  expect(ligne(pl)).toMatchObject({ port: 'pj', characterId: bob, posePar: null })
+  expect(['main-d', 'main-g']).toContain(ligne(pl).emplacement)
+})
+
+it('un objet ordinaire trop loin ou derrière un mur ne se ramasse pas', () => {
+  const bob = pj('Bob')
+  addPion({ placeId: salle, characterId: bob, x: 0.5, y: 0.5 })
+  const loin = pose(objet(s, 'Clé'), salle, 0.9, 0.5)
+  expect(chasse.ramasserObjet(bob, loin)).toMatch(/Approche-toi/)
+  const pres = pose(objet(s, 'Dague'), salle, 0.505, 0.5)
+  addMur({ placeId: salle, nature: 'mur', pts: [[0.5025, 0], [0.5025, 1]] })
+  chasse.plansChanges()
+  expect(chasse.ramasserObjet(bob, pres)).toMatch(/mur/)
+  expect(ligne(pres).port).toBe('lieu')
+})
+
+it("un objet caché, même à ses pieds, ne se ramasse pas : c'est le MJ qui le révèle", () => {
+  const bob = pj('Bob')
+  addPion({ placeId: salle, characterId: bob, x: 0.5, y: 0.5 })
+  const pl = pose(objet(s, 'Clé'), salle, 0.5, 0.5)
+  getDb().prepare(`UPDATE objet_placement SET etat = 'cache' WHERE id = ?`).run(pl)
+  expect(chasse.ramasserObjet(bob, pl)).not.toBeNull()
+  expect(ligne(pl)).toMatchObject({ port: 'lieu', etat: 'cache' })
+})
+
+it('un objet découvert mais sans point sur le plan ne se ramasse pas', () => {
+  const bob = pj('Bob')
+  addPion({ placeId: salle, characterId: bob, x: 0.5, y: 0.5 })
+  const pl = placer(objet(s, 'Clé'), s, { port: 'lieu', placeId: salle, etat: 'trouve' })
+  expect(chasse.ramasserObjet(bob, pl)).not.toBeNull()
+  expect(ligne(pl).port).toBe('lieu')
 })
 
 /* ---------------- les outils qui parlent (chantier 2) ---------------- */

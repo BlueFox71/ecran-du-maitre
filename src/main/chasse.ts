@@ -18,7 +18,15 @@
 import * as display from './display'
 import * as mobile from './mobile'
 import { getDb } from './db'
-import { donner, eteindreLesOutilsEnPoche, exemplairesOutils, mainLibre, porter, situer } from './db/repos/objets'
+import {
+  donner,
+  eteindreLesOutilsEnPoche,
+  exemplaire,
+  exemplairesOutils,
+  mainLibre,
+  porter,
+  situer
+} from './db/repos/objets'
 import { pionsPartout } from './db/repos/pions'
 import { listMurs } from './db/repos/murs'
 import { listOuvertures } from './db/repos/ouvertures'
@@ -420,38 +428,47 @@ function pionDe(characterId: number, pions: Pion[]): Pion | undefined {
 }
 
 /**
- * Le joueur pose un de ses appareils sous son pion. Un seul, même d'une pile.
+ * Le joueur pose une de ses affaires sous son pion — un appareil comme
+ * n'importe quel objet, en main, sur lui ou dans son sac. Un seul, même d'une
+ * pile. Posé au vu de tous, il est découvert : chacun peut le ramasser.
  * `null` : fait ; sinon la raison du refus, à lui montrer.
  */
-export function poserOutil(characterId: number, placementId: number): string | null {
-  const ex = exemplairesOutils().find((e) => e.placementId === placementId)
-  if (!ex || ex.port !== 'pj' || ex.characterId !== characterId) return 'Cet appareil n’est pas à toi.'
+export function poserObjet(characterId: number, placementId: number): string | null {
+  const ex = exemplaire(placementId)
+  if (!ex || ex.port !== 'pj' || ex.characterId !== characterId) return 'Cet objet n’est pas à toi.'
   const { pions, plan } = contexte()
   const p = pionDe(characterId, pions)
   if (!p) return 'Ton pion n’est sur aucun lieu.'
   const q = appareilEnMain(p, plan(p.placeId))
-  const avant = new Set(exemplairesOutils().map((e) => e.placementId))
-  /* Tout ou rien : si la part posée est introuvable, l'appareil reste dans ses mains. */
-  getDb().transaction(() => {
+  const db = getDb()
+  const dejaPoses = (): number[] =>
+    (
+      db
+        .prepare(`SELECT id FROM objet_placement WHERE objet_id = ? AND port = 'lieu' AND pose_par = ?`)
+        .all(ex.objetId, characterId) as { id: number }[]
+    ).map((r) => r.id)
+  const avant = new Set(dejaPoses())
+  /* Tout ou rien : si la part posée est introuvable, l'objet reste à lui. */
+  db.transaction(() => {
     donner(placementId, { port: 'lieu', placeId: p.placeId }, 1, characterId)
     /* Une pile se détache : la part posée est une nouvelle ligne. */
-    const pose = exemplairesOutils().find(
-      (e) => e.port === 'lieu' && e.posePar === characterId && (e.placementId === placementId || !avant.has(e.placementId))
-    )
-    if (!pose) throw new Error('pose introuvable')
+    const pose = dejaPoses().find((id) => id === placementId || !avant.has(id))
+    if (pose == null) throw new Error('pose introuvable')
     /* Un geste de jeu, pas de préparation : le lieu d'origine du MJ ne bouge pas. */
-    situer(pose.placementId, q, undefined, true)
+    situer(pose, q, undefined, true)
   })()
   return null
 }
 
 /**
- * Le joueur ramasse un appareil posé : son pion doit être sur le même plan,
- * tout près, sans mur entre eux. Deux joueurs qui tendent la main en même
- * temps : le premier l'a, le second apprend qu'il n'y est plus.
+ * Le joueur ramasse un objet posé et **découvert** : son pion doit être sur le
+ * même plan, tout près, sans mur entre eux. Un objet caché attend que le MJ le
+ * révèle ; un objet sans point sur le plan ne se mesure pas, il reste où il est.
+ * Deux joueurs qui tendent la main en même temps : le premier l'a, le second
+ * apprend qu'il n'y est plus.
  */
-export function ramasserOutil(characterId: number, placementId: number): string | null {
-  const ex = exemplairesOutils().find((e) => e.placementId === placementId)
+export function ramasserObjet(characterId: number, placementId: number): string | null {
+  const ex = exemplaire(placementId)
   if (!ex || ex.port !== 'lieu' || !ex.trouve) return 'Quelqu’un l’a déjà ramassé.'
   if (ex.placeId == null || !ex.pos) return 'Quelqu’un l’a déjà ramassé.'
   const { pions, plan } = contexte()
@@ -464,7 +481,7 @@ export function ramasserOutil(characterId: number, placementId: number): string 
   if (t.m > PORTEE_RAMASSER_M) return 'Approche-toi pour le ramasser.'
   const pa = { x: pion.x * g.w, y: pion.y * g.h }
   const pb = { x: ex.pos.x * g.w, y: ex.pos.y * g.h }
-  if (g.mursBras.some((m) => seCroisent(pa, pb, m.a, m.b))) return 'Un mur te sépare de cet appareil.'
+  if (g.mursBras.some((m) => seCroisent(pa, pb, m.a, m.b))) return 'Un mur te sépare de cet objet.'
   donner(placementId, { port: 'pj', characterId })
   /* On le ramasse à la main : dans une main libre, sinon il file au sac. */
   const main = mainLibre(characterId)

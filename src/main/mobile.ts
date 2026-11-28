@@ -1237,8 +1237,8 @@ function router(req: IncomingMessage, res: ServerResponse): void {
     if (chemin === '/api/mot/lu') return void lireJson(req, res, (b) => motLu(res, url, b))
     if (chemin === '/api/carnet') return void lireJson(req, res, (b) => marquerCarnet(res, url, b))
     if (chemin === '/api/equiper') return void lireJson(req, res, (b) => equiper(res, url, b))
-    if (chemin === '/api/poser') return void lireJson(req, res, (b) => poserRamasser(res, url, b, chasse.poserOutil, true))
-    if (chemin === '/api/ramasser') return void lireJson(req, res, (b) => poserRamasser(res, url, b, chasse.ramasserOutil))
+    if (chemin === '/api/poser') return void lireJson(req, res, (b) => poserRamasser(res, url, b, chasse.poserObjet, 'posé', true))
+    if (chemin === '/api/ramasser') return void lireJson(req, res, (b) => poserRamasser(res, url, b, chasse.ramasserObjet, 'ramassé'))
     if (chemin === '/api/allumer') return void lireJson(req, res, (b) => allumer(res, url, b))
     if (chemin === '/api/prendre') return void lireJson(req, res, (b) => prendre(res, url, b))
     if (chemin === '/api/remettre') return void lireJson(req, res, (b) => remettre(res, url, b))
@@ -1717,15 +1717,17 @@ function allumer(res: ServerResponse, url: URL, corps: any): void {
 }
 
 /**
- * Poser un appareil sous son pion, ou ramasser celui qu'on a devant soi. Le
- * moteur juge (porteur, distance, murs) et rend la raison d'un refus ; ici on
- * ne garde que la garde commune et la diffusion.
+ * Poser une de ses affaires sous son pion, ou ramasser l'objet découvert qu'on
+ * a devant soi — un appareil comme n'importe quel objet. Le moteur juge
+ * (porteur, distance, murs) et rend la raison d'un refus ; ici on ne garde que
+ * la garde commune, la diffusion, et le mot au MJ.
  */
 function poserRamasser(
   res: ServerResponse,
   url: URL,
   corps: any,
   geste: (characterId: number, placementId: number) => string | null,
+  verbe: 'posé' | 'ramassé',
   siensSeulement = false
 ): void {
   const ap = exige(res, url)
@@ -1740,6 +1742,8 @@ function poserRamasser(
   /* Poser : seulement ses affaires, comme ranger ou allumer. */
   if (siensSeulement && objets.porteurDe(placementId) !== perso.id)
     return json(res, 403, { erreur: 'Cet objet n’est pas à toi.' })
+  /* Le nom, lu avant le geste : posée d'une pile, la part qui part est une autre ligne. */
+  const nom = objets.exemplaire(placementId)?.nom ?? null
   let refus: string | null
   try {
     refus = geste(perso.id, placementId)
@@ -1747,10 +1751,10 @@ function poserRamasser(
     return refuse(res, e)
   }
   if (refus) return json(res, 409, { erreur: refus })
-  /* L'appareil change de main : la table relit ses calques, le MJ son inventaire. */
+  /* L'objet change de main : la table relit ses calques, le MJ son inventaire. */
   chasse.recalculer(false)
   display.calqueABouge()
-  versMj('objets:changes', null)
+  versMj('objets:changes', nom ? `${perso.name} a ${verbe} ${nom}` : null)
   broadcast()
   json(res, 200, { ok: true })
 }
