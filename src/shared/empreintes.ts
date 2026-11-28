@@ -63,6 +63,8 @@ export interface EmpreinteMj extends Empreinte {
   url: string | null
   piece: string
   enAttente: boolean
+  /** Sa photo est déjà dans la pochette. */
+  transposee: boolean
 }
 
 export interface FaisceauUv {

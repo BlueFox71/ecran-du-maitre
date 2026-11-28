@@ -512,6 +512,11 @@ const api = {
     adopter: (fichier: string) => call<number | null>('empreintes:adopter', fichier),
     /** Crée la fiche « Lampe UV » dans la réserve. */
     lampe: () => call<unknown>('empreintes:lampe'),
+    /** Le numéro de photo d'une empreinte (attribué la première fois) et sa pièce. */
+    numero: (id: number) => call<{ photo: number; piece: string } | null>('empreintes:numero', id),
+    /** Met la photo (PNG dessiné par le Paravent) dans la pochette, à toute la table. */
+    transposer: (id: number, png: Uint8Array) =>
+      call<{ photo: number; deja: boolean } | null>('empreintes:transposer', id, png),
     onAttente: (cb: (a: AlerteEmpreinte[]) => void) => {
       const h = (_e: unknown, a: AlerteEmpreinte[]): void => cb(a)
       ipcRenderer.on('empreintes:attente', h)

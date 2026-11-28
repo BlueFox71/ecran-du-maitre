@@ -29300,3 +29300,8 @@ button.at-titre:hover {
   margin-bottom: 8px;
   filter: drop-shadow(0 0 6px rgba(123, 92, 255, 0.8));
 }
+.uv-photo {
+  font-size: 11.5px;
+  color: #a08cff;
+  align-self: center;
+}

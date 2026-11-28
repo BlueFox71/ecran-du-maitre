@@ -1048,6 +1048,22 @@ export function registerIpc(): void {
   ipcMain.handle('empreintes:galerie', () => galerieUv.galerie())
   on('empreintes:adopter', (fichier: string) => galerieUv.adopter(String(fichier)))
   on('empreintes:lampe', () => eclaireAutrement(empreintes.creerLampe()))
+  on('empreintes:numero', (id: number) => empreintes.numero(Number(id)))
+  /* La photo d'une empreinte, dessinée par le Paravent : écrite dans la
+     bibliothèque, puis donnée à toute la table dans la pochette. */
+  on('empreintes:transposer', (id: number, octets: Uint8Array) => {
+    const n = empreintes.numero(Number(id))
+    if (!n) return null
+    const e = empreintesRepo.getEmpreinte(Number(id))
+    if (!e || empreintesRepo.imageTransposee(e.id) != null) return { photo: n.photo, deja: true }
+    const rel = fsLib.ecrireImageDeLApp(galerieUv.DOSSIER_EMPREINTES, `Photo n°${n.photo} — ${n.piece}`, octets)
+    const item = lib.itemByPath(rel)
+    if (!item) throw new Error('La photo enregistrée n’a pas été retrouvée')
+    empreintes.transposerItem(e.id, item.id)
+    mobile.broadcast()
+    display.versMj('pochette:changee', null)
+    return { photo: n.photo, deja: false }
+  })
   on('empreintes:juger', (id: number, etat: any) => empreintes.juger(Number(id), etat))
   empreintes.brancher()
 

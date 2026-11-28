@@ -1986,7 +1986,11 @@ function calque(res: ServerResponse, url: URL): void {
     placeId: d.placeId,
     ...cal,
     ouvertures: cal.ouvertures.map((o) => ({ ...o, nom: null })),
-    objets: cal.objets.map((o) => ({ ...o, image: httpMedia(relDeUrl(o.image ?? null)) }))
+    objets: cal.objets.map((o) => ({ ...o, image: httpMedia(relDeUrl(o.image ?? null)) })),
+    empreintes: (cal.empreintes ?? []).flatMap((e) => {
+      const url = httpMedia(relDeUrl(e.url))
+      return url ? [{ ...e, url }] : []
+    })
   })
 }
 

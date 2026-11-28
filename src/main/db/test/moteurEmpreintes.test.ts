@@ -17,6 +17,7 @@ import * as display from '../../display'
 import * as moteur from '../../empreintes'
 import { getDb } from '../index'
 import * as empreintes from '../repos/empreintes'
+import * as pochette from '../repos/pochette'
 import { addPion } from '../repos/pions'
 import { addMur } from '../repos/murs'
 import { TEINTE_UV } from '@shared/empreintes'
@@ -54,9 +55,9 @@ const tourner = (pion: number, cap: number): void =>
   void getDb().prepare(`UPDATE pion SET rotation = ? WHERE id = ?`).run(cap, pion)
 
 /** Une image de la bibliothèque, avec son fichier. */
-function image(): number {
-  const i = fichier('Main')
-  getDb().prepare(`UPDATE item SET rel_path = 'Empreintes/main.png' WHERE id = ?`).run(i)
+function image(nom = 'main'): number {
+  const i = fichier(nom)
+  getDb().prepare(`UPDATE item SET rel_path = ? WHERE id = ?`).run(`Empreintes/${nom}.png`, i)
   return i
 }
 const aDroite = (): number =>
@@ -163,4 +164,24 @@ it('la pièce de l’empreinte est celle dont le contour la contient', () => {
   anaEclaire(90)
   moteur.recalculer()
   expect(moteur.attentes()[0].piece).toBe('Cuisine')
+})
+
+it('transposée à la pochette : un document pour toute la table, dans « Empreintes UV », une seule fois', () => {
+  const e = aDroite()
+  moteur.juger(e, 'net')
+  const photo = image('photo-1')
+  moteur.transposerItem(e, photo)
+  moteur.transposerItem(e, photo)
+  const onglets = pochette.listOnglets().filter((o) => o.name === 'Empreintes UV')
+  expect(onglets).toHaveLength(1)
+  const docs = getDb()
+    .prepare(`SELECT player_id AS p, visible AS v, onglet_id AS o FROM pochette WHERE item_id = ?`)
+    .all(photo)
+  expect(docs).toEqual([{ p: null, v: 1, o: onglets[0].id }])
+})
+
+it('le numéro et la pièce de la photo', () => {
+  const e = aDroite()
+  expect(moteur.numero(e)).toEqual({ photo: 1, piece: 'Salle' })
+  expect(moteur.numero(e)).toEqual({ photo: 1, piece: 'Salle' })
 })

@@ -3923,3 +3923,11 @@ button.m-regarde-img {
   color: var(--brass-ink);
   font-weight: 600;
 }
+
+/* Les empreintes UV révélées, dans le faisceau d'une lampe UV. */
+.m-empreinte {
+  filter: drop-shadow(0 0 5px rgba(123, 92, 255, 0.95));
+}
+.m-empreinte.flou {
+  filter: blur(5px) drop-shadow(0 0 5px rgba(123, 92, 255, 0.95));
+}

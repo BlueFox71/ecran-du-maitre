@@ -439,3 +439,28 @@ export function suivreInventaires(): boolean {
   })()
   return change
 }
+
+/* ============================================================
+   Les photos d'empreintes UV
+   ============================================================ */
+
+export const ONGLET_EMPREINTES = 'Empreintes UV'
+
+/** L'onglet des photos d'empreintes : retrouvé, ou créé la première fois. */
+export function ongletEmpreintes(): number {
+  const deja = listOnglets().find((o) => o.name === ONGLET_EMPREINTES)
+  if (deja) return deja.id
+  /* Le premier onglet ramasse la pile : ce qui y traîne reçoit d'abord le sien. */
+  const pile = getDb().prepare(`SELECT 1 FROM pochette WHERE session_id = ? LIMIT 1`).get(activeSessionId())
+  if (listOnglets().length === 0 && pile) createOnglet('Documents')
+  return createOnglet(ONGLET_EMPREINTES).reduce((m, o) => (o.name === ONGLET_EMPREINTES && o.id > m ? o.id : m), 0)
+}
+
+/** Donner ce document à toute la table, montré, dans cet onglet. */
+export function donnerATable(itemId: number, ongletId: number): void {
+  addDoc(itemId, null, ongletId)
+  const r = getDb()
+    .prepare(`SELECT id FROM pochette WHERE item_id = ? AND player_key = -1 AND session_id = ?`)
+    .get(itemId, activeSessionId()) as { id: number } | undefined
+  if (r) setDocVisible(r.id, true)
+}

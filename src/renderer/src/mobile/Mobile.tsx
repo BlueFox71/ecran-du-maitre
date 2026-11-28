@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { PION_COULEURS, porteFranchissable } from '@shared/types'
 import { Pings, usePings } from '../shared/Pings'
@@ -24,6 +24,7 @@ import { Carnet, type CarnetTel } from './Carnet'
 import { D20 } from '../shared/D20'
 import { barrieres, distanceAuSegment, pasContraint, RAYON_PION, seCroisent, type Pt } from '@shared/murs'
 import { bordsOuverture, DEVANT_LA_PORTE } from '@shared/ouvertures'
+import { faisceauxUv } from '@shared/empreintes'
 import { modificateur, naturel, signe, type Naturel } from '@shared/jet'
 import {
   depense,
@@ -3569,6 +3570,20 @@ function Plan({
       })
       .map((o) => ({ id: o.id, nom: o.nom, outil: o.outil, image: o.image ?? null, cadre: o.cadre ?? null }))
   }, [mien?.id, nat, calque, etat.appareilsPoses, etat.spectateur, etat.lieu?.metres, pose.x, pose.y, barrieresBras])
+  /*
+   * Les empreintes UV révélées ne se voient qu'au faisceau d'une lampe UV
+   * allumée — la sienne ou celle d'un autre joueur : on les découpe à la
+   * réunion de ces faisceaux, qui suivent le pion à mesure qu'il bouge.
+   */
+  const faisceaux = useMemo(
+    () =>
+      calque?.empreintes?.length && nat
+        ? faisceauxUv(calque, yeux, nat.w, nat.h).map((f) => f.pts.map((q) => `${q.x},${q.y}`).join(' '))
+        : [],
+    [calque, yeux, nat]
+  )
+  const clipUv = useId()
+
   /* Les pions « au regard » hors de tout champ de vision : on ne les dessine
      pas, comme sur l'écran de la table. Sans calque, on ne peut pas savoir —
      on les tait plutôt que de les trahir. */
@@ -3816,6 +3831,40 @@ function Plan({
               <OmbreFigee calque={calque} yeux={yeux} w={nat.w} h={nat.h} />
             )}
           </div>
+        ) : null}
+        {/* Les empreintes UV révélées, dans le faisceau des lampes UV seulement. */}
+        {faisceaux.length && calque?.empreintes?.length && nat ? (
+          <svg
+            className="m-objets m-empreintes"
+            viewBox={`0 0 ${nat.w} ${nat.h}`}
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <defs>
+              <clipPath id={clipUv}>
+                {faisceaux.map((pts, i) => (
+                  <polygon key={i} points={pts} />
+                ))}
+              </clipPath>
+            </defs>
+            <g clipPath={`url(#${clipUv})`}>
+              {calque.empreintes.map((e) => {
+                const c = Math.max(e.taille * nat.w, nat.w * 0.02)
+                return (
+                  <image
+                    key={e.id}
+                    className={`m-empreinte${e.flou ? ' flou' : ''}`}
+                    href={e.url}
+                    x={e.x * nat.w - c / 2}
+                    y={e.y * nat.h - c / 2}
+                    width={c}
+                    height={c}
+                    preserveAspectRatio="xMidYMid meet"
+                  />
+                )
+              })}
+            </g>
+          </svg>
         ) : null}
         {/* Le nom des pièces que le MJ montre : par-dessus l'ombre, comme à
             l'écran de la table — il a choisi de le dire. */}

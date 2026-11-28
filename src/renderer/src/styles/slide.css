@@ -2566,3 +2566,11 @@ text.trait-son.repos.fait {
 .rep-mod.moins {
   color: #c0564d;
 }
+
+/* Les empreintes UV révélées : la lueur bleu-violet de la lampe, floue si le MJ l'a voulu. */
+.empreinte-vue {
+  filter: drop-shadow(0 0 6px rgba(123, 92, 255, 0.95)) drop-shadow(0 0 2px rgba(190, 175, 255, 0.9));
+}
+.empreinte-vue.flou {
+  filter: blur(6px) drop-shadow(0 0 6px rgba(123, 92, 255, 0.95));
+}

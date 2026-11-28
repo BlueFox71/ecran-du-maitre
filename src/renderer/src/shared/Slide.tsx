@@ -1844,6 +1844,38 @@ export function Framed({
   })()
 
   /*
+   * Les empreintes UV que le MJ a révélées : par-dessus l'ombre, comme le nom
+   * des pièces — c'est lui qui a décidé de les montrer, à toute la table. Une
+   * empreinte floue reste floue.
+   */
+  const empreintesVues = ((): JSX.Element | null => {
+    if (!brouillard?.empreintes?.length || !nat || !repere) return null
+    const w = nat.w
+    const h = nat.h
+    return (
+      <div className="brouillard-cadre empreintes-vues" style={{ ...repere.cadre, transform: repere.transform }}>
+        <svg className="brouillard" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none">
+          {brouillard.empreintes.map((e) => {
+            const c = Math.max(e.taille * w, w * 0.02)
+            return (
+              <image
+                key={e.id}
+                className={`empreinte-vue${e.flou ? ' flou' : ''}`}
+                href={e.url}
+                x={e.x * w - c / 2}
+                y={e.y * h - c / 2}
+                width={c}
+                height={c}
+                preserveAspectRatio="xMidYMid meet"
+              />
+            )
+          })}
+        </svg>
+      </div>
+    )
+  })()
+
+  /*
    * Le calque, dessiné pour le MJ seul : les murs, les portes et les fenêtres
    * qu'il a tracés, et d'où vient le soleil ou la lune. Ces traits ne passent
    * que par `traitsMj`, que la fenêtre des joueurs ne reçoit jamais.
@@ -2302,6 +2334,7 @@ export function Framed({
       {ombre}
       {meteoAmbiance}
       {piecesVues}
+      {empreintesVues}
       {traits}
       {/* La case décochée, l'article parti : sa bulle part avec lui. */}
       {survolArticle && traitsMj && articlesMj?.some((a) => a.cle === survolArticle.a.cle) ? (

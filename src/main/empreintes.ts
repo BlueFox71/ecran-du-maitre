@@ -18,6 +18,7 @@ import { pionsPartout } from './db/repos/pions'
 import { listPlaces } from './db/repos/places'
 import { planDe } from './db/repos/echelle'
 import * as objets from './db/repos/objets'
+import * as pochette from './db/repos/pochette'
 import type { Objet } from '@shared/types'
 import { pionSurPlan } from '@shared/chasse'
 import {
@@ -158,7 +159,8 @@ export function duLieu(placeId: number | null): EmpreinteMj[] {
     ...e,
     url: repo.imageDe(e.imageItemId),
     piece: pieceDuPoint(plan, e.x, e.y),
-    enAttente: attente.has(e.id)
+    enAttente: attente.has(e.id),
+    transposee: repo.imageTransposee(e.id) != null
   }))
 }
 
@@ -173,4 +175,24 @@ export function creerLampe(): Objet | null {
     emplacements: ['main-d', 'main-g'],
     effets: [{ id: 'uv', tete: 'Éclaire', detail: '5 m 30°', teinte: TEINTE_UV }]
   })
+}
+
+/** Le numéro de photo d'une empreinte (le prochain de la séance la première fois) et sa pièce. */
+export function numero(id: number): { photo: number; piece: string } | null {
+  const e = repo.getEmpreinte(id)
+  const photo = repo.numeroterPhoto(id)
+  if (!e || photo == null) return null
+  return { photo, piece: pieceDuPoint(e.placeId, e.x, e.y) }
+}
+
+/**
+ * La photo d'une empreinte, déjà écrite dans la bibliothèque, part dans la
+ * pochette : à toute la table, dans l'onglet « Empreintes UV ». Une empreinte
+ * n'y va qu'une fois ; rend `false` si elle y était déjà.
+ */
+export function transposerItem(id: number, itemId: number): boolean {
+  if (!repo.getEmpreinte(id) || repo.imageTransposee(id) != null) return false
+  pochette.donnerATable(itemId, pochette.ongletEmpreintes())
+  repo.marquerTransposee(id, itemId)
+  return true
 }
