@@ -57,6 +57,7 @@ const MODULES: Record<string, string> = {
   ouvertures: 'Portes et fenêtres',
   lumieres: 'Lumières',
   sons: 'Sons',
+  passages: 'Départ et passages',
   annotations: 'Repères',
   objets: 'Objets',
   characters: 'Fiches',
@@ -76,16 +77,16 @@ const MODULES: Record<string, string> = {
 /** Hors de ces modules, quelques canaux suivis un à un, et leur nom. */
 const CANAUX_SUIVIS: Record<string, string> = {
   'pochette:removeOnglet': 'Onglet de la Pochette',
-  /* Les zones de chasse peintes depuis le plan : l'atelier, lui, garde son
+  /* Les zones de chasse peintes depuis le plan : la construction, lui, garde son
      propre historique, local au chantier. */
-  'atelier:mesures': 'Zones de chasse'
+  'construction:mesures': 'Zones de chasse'
 }
 
 /**
  * Des canaux dont chaque échange est un geste entier — un trait de pinceau :
  * deux traits rapprochés restent deux pas, pas une rafale.
  */
-const CANAUX_SANS_RAFALE = new Set(['atelier:mesures'])
+const CANAUX_SANS_RAFALE = new Set(['construction:mesures'])
 
 /**
  * Dans ces modules, les canaux qui relèvent du jeu ou de la séance et non de

@@ -99,6 +99,7 @@ import {
 import { ApercuDuCiel } from '../components/ApercuDuCiel'
 import { SuiteAriane } from '../components/SuiteAriane'
 import { CalqueSons, VoletSons, useSonsDEssai, useZonesSon } from '../components/CalqueSons'
+import { CalquePassages, IconPassage, VoletPassages, usePassages } from '../components/CalquePassages'
 import { CalqueMesures, VoletMesures, useMesures } from '../chasse/CalqueMesures'
 
 /** Ce qu'on est en train de créer à la chaîne, et sous quel contenant. */
@@ -383,7 +384,7 @@ export function Places({
     }
   }
 
-  /* De retour de l'atelier : on retrouve le lieu qu'on construisait — sur son
+  /* De retour de la construction : on retrouve le lieu qu'on construisait — sur son
      plan s'il en a un désormais, sinon choisi dans l'arbre. */
   const aRouvrir = useStore((st) => st.lieuARouvrir)
   useEffect(() => {
@@ -1447,16 +1448,16 @@ function Volet({
   const [choixCarte, setChoixCarte] = useState(false)
   const minuteur = useRef<number | null>(null)
 
-  /* Bâtir son plan à l'atelier : le lieu devient « construit », l'atelier
+  /* Bâtir son plan à la construction : le lieu devient « construit », la construction
      s'ouvre dessus et ramène ici en sortant. */
   const construire = async (): Promise<void> => {
     if (!f) return
     try {
       if (!f.construit) {
-        await window.jdr.atelier.construire(f.id)
+        await window.jdr.construction.construire(f.id)
         await s.refreshPlaces()
       }
-      s.ouvrirAtelier(f.id)
+      s.ouvrirConstruction(f.id)
     } catch (e) {
       s.toast(e instanceof Error ? e.message : String(e), true)
     }
@@ -1636,7 +1637,7 @@ function Volet({
               <span className="btn btn-ghost btn-sm">Voir les murs</span>
             </button>
           ) : f.construit ? (
-            /* Un plan bâti se retouche à l'atelier : son image et ses murs en
+            /* Un plan bâti se retouche à la construction : son image et ses murs en
                dérivent, une autre image les ferait diverger. */
             <button className="choix-carte" onClick={() => void construire()}>
               <span className="vue">
@@ -1648,7 +1649,7 @@ function Volet({
               </span>
               <span className="tx">
                 <b>{carte ? carte.title : 'Plan en construction'}</b>
-                <span className="ou">Construit à l’atelier : sol, murs, portes, objets, éclairage</span>
+                <span className="ou">Plan construit : sol, murs, portes, objets, éclairage</span>
               </span>
               <span className="btn btn-ghost btn-sm">Modifier</span>
             </button>
@@ -2431,6 +2432,11 @@ function FicheLieu({
   /** Les sons posés sur ce plan, et l'outil Son en main. */
   const zs = useZonesSon(p.id)
   const [sonArme, setSonArme] = useState(false)
+  /* Le départ et les passages vivent sur le plan : celui de l'étage pour une pièce découpée. */
+  const [passArme, setPassArme] = useState(false)
+  const planDesPassages = p.zone && p.parentId != null ? p.parentId : p.id
+  const pz = usePassages(planDesPassages)
+  const plansDuJeu = useMemo(() => lesPlans(s.places), [s.places])
   /** L'outil « Zones de chasse » en main : on peint l'EMF et la température, sur un plan bâti seulement. */
   const [mesArme, setMesArme] = useState(false)
   const mes = useMesures(p.id, !!p.construit, mesArme)
@@ -2453,7 +2459,7 @@ function FicheLieu({
    */
   const [lum, setLum] = useState(100)
   /** L'onglet ouvert du volet, quand rien n'est choisi sur le plan. */
-  const [onglet, setOnglet] = useState<'echelle' | 'quiquoi' | 'arrivees' | 'sons' | OngletMurs>('pieces')
+  const [onglet, setOnglet] = useState<'echelle' | 'quiquoi' | 'arrivees' | 'sons' | 'passages' | OngletMurs>('pieces')
   /**
    * Dans « Objets et PNJ » d'un plan qui a ses pièces : celle où l'on range.
    * Une pièce n'a pas d'éditeur à elle, c'est donc d'ici qu'on la garnit.
@@ -3078,7 +3084,7 @@ function FicheLieu({
    * et le point qui la désigne.
    */
   const nommerForme = async (f: Forme, nom: string): Promise<void> => {
-    /* La même règle que dans l'atelier : pièce unique renommée, sinon le lieu
+    /* La même règle que dans la construction : pièce unique renommée, sinon le lieu
        devient étage et la pièce y naît (ou est renommée). Voir ../pieces.ts. */
     if (await nommerPiece(p, s.places, f.pts, f.centre, nom, s.toast)) await onRelire()
   }
@@ -3173,6 +3179,8 @@ function FicheLieu({
     ? 'mesure'
     : sonArme
     ? 'son'
+    : passArme
+    ? 'passage'
     : trace === 'lieu' || mu.pourPiece !== null
       ? 'piece'
       : annote && outil
@@ -3192,6 +3200,7 @@ function FicheLieu({
     else if (outilRail === 'lumiere') setOnglet('lumiere')
     else if (outilRail === 'piece') setOnglet('pieces')
     else if (outilRail === 'son') setOnglet('sons')
+    else if (outilRail === 'passage') setOnglet('passages')
     else if (['mur', 'rideau', 'porte', 'fenetre', 'gomme'].includes(outilRail)) setOnglet('traits')
   }, [outilRail, trace])
 
@@ -3203,9 +3212,11 @@ function FicheLieu({
     mu.setLumChoisie(null)
     setChoisi(null)
     setSonArme(o === 'son')
+    setPassArme(o === 'passage')
+    pz.setChoisi(null)
     setMesArme(o === 'mesure')
     zs.setChoisie(null)
-    if (o === 'son' || o === 'mesure') {
+    if (o === 'son' || o === 'mesure' || o === 'passage') {
       setMurs(false)
       setAnnote(false)
       setOutil(null)
@@ -3259,7 +3270,8 @@ function FicheLieu({
         if (mu.pourPiece !== null) return void mu.setPourPiece(null)
         if (trace === 'lieu' && rect) return void setRect(null)
         if (sonArme && zs.choisie != null) return void zs.setChoisie(null)
-        if (sonArme || mesArme) return void choisirOutil('choisir')
+        if (passArme && pz.choisi != null) return void pz.setChoisi(null)
+        if (sonArme || mesArme || passArme) return void choisirOutil('choisir')
         if (trace === 'lieu' || annote) return void choisirOutil('choisir')
       }
       if (sansOutils) return
@@ -3537,6 +3549,11 @@ function FicheLieu({
             Glisse sur le plan pour peindre · repeindre remplace · clic droit ou <kbd>Échap</kbd> annule le trait ·
             jamais chez les joueurs
           </span>
+        ) : outilRail === 'passage' ? (
+          <span className="note">
+            Clique sur le plan pour poser {pz.pose === 'depart' ? 'le départ' : 'un passage'} · glisse pour déplacer,
+            tire la poignée d’un passage pour agrandir son rond · <kbd>Suppr</kbd> retire · jamais chez les joueurs
+          </span>
         ) : outilRail === 'son' ? (
           <span className="note">
             Clique sur le plan pour poser un son · glisse le cercle pour le déplacer, tire sa poignée pour
@@ -3572,14 +3589,14 @@ function FicheLieu({
         ) : null}
         <div className="spacer" />
         {plan.construit ? (
-          /* Un plan bâti se retouche à l'atelier : son image, ses murs et ses
+          /* Un plan bâti se retouche à la construction : son image, ses murs et ses
              portes en dérivent. Rogner ou remplacer l'image ici les ferait
              diverger. */
           <button
             className="btn"
             disabled={rognage || enTest}
-            title="Ouvrir l’atelier sur ce lieu : sol, murs, portes, déco, éclairage"
-            onClick={() => useStore.getState().ouvrirAtelier(plan.id)}
+            title="Modifier la construction de ce plan : sol, murs, portes, déco, éclairage"
+            onClick={() => useStore.getState().ouvrirConstruction(plan.id)}
           >
             <IconMurs />
             Modifier la construction
@@ -3874,6 +3891,10 @@ function FicheLieu({
                 {sonArme || (calques.mj && !vueJoueursOn && !enTest && zs.zones.length) ? (
                   <CalqueSons z={zs} arme={sonArme && !sansOutils} />
                 ) : null}
+                {/* Le départ et les passages : du MJ seul, comme les sons. */}
+                {passArme || (calques.mj && !vueJoueursOn && !enTest && pz.points.length) ? (
+                  <CalquePassages z={pz} arme={passArme && !sansOutils} plans={plansDuJeu} />
+                ) : null}
                 {/* Les zones de chasse : peintes ici, vues ici seulement, outil en main. */}
                 {mesArme && !sansOutils ? <CalqueMesures z={mes} arme /> : null}
                 {apercuPion && ech ? (
@@ -4057,6 +4078,8 @@ function FicheLieu({
             <VoletMesures z={mes} onFini={() => choisirOutil('choisir')} />
           ) : sonArme ? (
             <VoletSons z={zs} pieces={piecesQq} metres={ech?.metres ?? null} ambiance={ambianceDuLieu} />
+          ) : passArme ? (
+            <VoletPassages z={pz} plan={s.places.find((q) => q.id === planDesPassages) ?? p} plans={plansDuJeu} />
           ) : lampeChoisie ? (
             <div className="pe-choix">
               <BarreLumiere m={mu} />
@@ -4094,7 +4117,8 @@ function FicheLieu({
                     ['traits', 'Traits', mu.liste.length],
                     ['quiquoi', 'Objets et PNJ', null],
                     ['arrivees', 'Ce qui peut arriver', null],
-                    ['sons', 'Sons', zs.zones.length]
+                    ['sons', 'Sons', zs.zones.length],
+                    ['passages', 'Passages', pz.points.length]
                   ] as const
                 ).map(([k, l, n]) => (
                   <button
@@ -4263,7 +4287,22 @@ function FicheLieu({
                   }
                 />
               ) : null}
-              {onglet === 'echelle' || onglet === 'quiquoi' || onglet === 'arrivees' || onglet === 'sons' ? null : (
+              {onglet === 'passages' ? (
+                <VoletPassages
+                  z={pz}
+                  plan={s.places.find((q) => q.id === planDesPassages) ?? p}
+                  plans={plansDuJeu}
+                  onChoisir={
+                    sansOutils
+                      ? undefined
+                      : (id) => {
+                          choisirOutil('passage')
+                          pz.setChoisi(id)
+                        }
+                  }
+                />
+              ) : null}
+              {onglet === 'echelle' || onglet === 'quiquoi' || onglet === 'arrivees' || onglet === 'sons' || onglet === 'passages' ? null : (
               <VoletMurs
                 m={mu}
                 nomDeForme={(f) => (unique ? p.name : (lieuDeLaForme(f)?.name ?? null))}
@@ -4316,6 +4355,7 @@ type OutilRail =
   | 'repere'
   | 'texte'
   | 'son'
+  | 'passage'
   | 'mesure'
 
 const OUTILS_RAIL: { cle: OutilRail; label: string; touche: string; groupe?: string; mj?: boolean; icone: JSX.Element }[] = [
@@ -4330,7 +4370,9 @@ const OUTILS_RAIL: { cle: OutilRail; label: string; touche: string; groupe?: str
   { cle: 'repere', label: 'Repère', touche: 'a', groupe: 'MJ', mj: true, icone: <IconCercle /> },
   { cle: 'texte', label: 'Texte', touche: 't', groupe: 'MJ', mj: true, icone: <IconType /> },
   /* Un son posé : il part quand un pion entre dans son cercle. */
-  { cle: 'son', label: 'Son', touche: 's', groupe: 'MJ', mj: true, icone: <IconNote /> }
+  { cle: 'son', label: 'Son', touche: 's', groupe: 'MJ', mj: true, icone: <IconNote /> },
+  /* Le départ des joueurs et les passages vers un autre plan (l'escalier du sous-sol). */
+  { cle: 'passage', label: 'Passages', touche: 'd', groupe: 'MJ', mj: true, icone: <IconPassage /> }
 ]
 
 /* Les zones de chasse n'ont pas de place dans la barre : on prend leur

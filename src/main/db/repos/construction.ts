@@ -7,7 +7,7 @@
 import { getDb } from '../index'
 import { listMurs } from './murs'
 import { listOuvertures } from './ouvertures'
-import { constructionVide, lireConstruction, type CalqueDerive, type Construction } from '@shared/atelier'
+import { constructionVide, lireConstruction, type CalqueDerive, type Construction } from '@shared/construction'
 import { planDeSynchro } from '@shared/synchro'
 import type { PointMur } from '@shared/types'
 
@@ -74,18 +74,18 @@ export function synchroniserCalque(placeId: number, derive: CalqueDerive): void 
       ((db.prepare(`SELECT MAX(ord) AS m FROM mur WHERE place_id = ?`).get(placeId) as any)?.m ?? -1) + 1
     for (const d of plan.murs.ajouter)
       db.prepare(
-        `INSERT INTO mur (place_id, nature, pts, ord, atelier_id) VALUES (?, ?, ?, ?, ?)`
-      ).run(placeId, d.nature, enJson(d.pts), ord++, d.atelierId)
+        `INSERT INTO mur (place_id, nature, pts, ord, construction_id) VALUES (?, ?, ?, ?, ?)`
+      ).run(placeId, d.nature, enJson(d.pts), ord++, d.constructionId)
 
-    /* Les murs sont posés : on retrouve chacun par son id d'atelier. */
+    /* Les murs sont posés : on retrouve chacun par son id de construction. */
     const murDe = new Map<string, number>()
     for (const r of db
-      .prepare(`SELECT id, atelier_id AS a FROM mur WHERE place_id = ? AND atelier_id IS NOT NULL`)
+      .prepare(`SELECT id, construction_id AS a FROM mur WHERE place_id = ? AND construction_id IS NOT NULL`)
       .all(placeId) as { id: number; a: string }[])
       murDe.set(r.a, r.id)
 
     for (const { id, d } of plan.ouvertures.modifier) {
-      const murId = murDe.get(d.murAtelierId)
+      const murId = murDe.get(d.murConstructionId)
       if (murId == null) continue
       db.prepare(`UPDATE ouverture SET mur_id = ?, nature = ?, d = ?, largeur = ? WHERE id = ?`).run(
         murId,
@@ -96,12 +96,12 @@ export function synchroniserCalque(placeId: number, derive: CalqueDerive): void 
       )
     }
     for (const d of plan.ouvertures.ajouter) {
-      const murId = murDe.get(d.murAtelierId)
+      const murId = murDe.get(d.murConstructionId)
       if (murId == null) continue
       db.prepare(
-        `INSERT INTO ouverture (mur_id, nature, d, largeur, ouverte, verrouillee, atelier_id)
+        `INSERT INTO ouverture (mur_id, nature, d, largeur, ouverte, verrouillee, construction_id)
          VALUES (?, ?, ?, ?, 0, 0, ?)`
-      ).run(murId, d.nature, clamp(d.d), d.largeur, d.atelierId)
+      ).run(murId, d.nature, clamp(d.d), d.largeur, d.constructionId)
     }
   })()
 }

@@ -580,14 +580,14 @@ function PanneauLieu({
         ) : (
           <div className="fdl-plan sans">
             Pas encore de plan
-            {/* Le bâtir plutôt que le chercher : l'atelier part de zéro. */}
+            {/* Le bâtir plutôt que le chercher : la construction part de zéro. */}
             <button
               className="btn btn-sm"
               onClick={async () => {
                 try {
-                  await window.jdr.atelier.construire(p.id)
+                  await window.jdr.construction.construire(p.id)
                   await s.refreshPlaces()
-                  s.ouvrirAtelier(p.id)
+                  s.ouvrirConstruction(p.id)
                 } catch (e) {
                   s.toast(e instanceof Error ? e.message : String(e), true)
                 }

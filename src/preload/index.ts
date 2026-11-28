@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { FenetreChasse, ParoleObjet, Passage, TextePrepare, TexteTarot } from '@shared/parole'
-import type { CarnetVu, GenreCarnet } from '@shared/carnetChasse'
+import type { CarnetVu, GenreCarnet, GrimoireCarnet, OutilIndice } from '@shared/carnetChasse'
 import type { Brut } from '@shared/reglages'
 import type {
   CatalogueObjetWow,
@@ -16,9 +16,10 @@ import type {
 import type { Modif } from '@shared/modifs'
 import type { EvenementSm } from '@shared/santeMentale'
 import type { Cible, Plage } from '@shared/surlignage'
-import type { Cadre, Construction } from '@shared/atelier'
+import type { Cadre, Construction } from '@shared/construction'
 import type { AppareilChasse, OutilChasse } from '@shared/chasse'
-import type { AssetAtelier } from '@shared/atelierAssets'
+import type { AssetConstruction } from '@shared/constructionAssets'
+import type { NaturePoint, PointPassage } from '@shared/passages'
 import type {
   JetSm,
   ChoixReinit,
@@ -481,7 +482,19 @@ const api = {
   },
 
   /** Les pions posés sur l'écran joueurs, lieu par lieu. */
+  /** Le point de départ d'un plan et ses passages vers les autres plans. */
+  passages: {
+    of: (placeId: number | null) => call<PointPassage[]>('passages:of', placeId),
+    add: (input: { placeId: number; nature: NaturePoint; x: number; y: number }) =>
+      call<PointPassage | null>('passages:add', input),
+    update: (id: number, patch: Partial<Pick<PointPassage, 'x' | 'y' | 'rayon' | 'versPlaceId' | 'question'>>) =>
+      call<PointPassage | null>('passages:update', id, patch),
+    remove: (id: number) => call<void>('passages:remove', id)
+  },
   pions: {
+    /** Poser des joueurs au point de départ du plan, rangés autour s'ils sont plusieurs. */
+    auDepart: (placeId: number, characterIds: number[]) =>
+      call<DisplayState>('pions:auDepart', placeId, characterIds),
     presence: () => call<Record<number, PionsDuLieu>>('pions:presence'),
     of: (placeId: number | null) =>
       call<{ pions: Pion[]; size: number }>('pions:of', placeId),
@@ -684,6 +697,15 @@ const api = {
     renommer: (id: number, nom: string) => call<CarnetVu>('carnetChasse:renommer', id, nom),
     retirer: (id: number) => call<CarnetVu>('carnetChasse:retirer', id),
     ordonner: (genre: GenreCarnet, ids: number[]) => call<CarnetVu>('carnetChasse:ordonner', genre, ids),
+    /** Le grimoire du MJ : outils des indices, indices des entités, entités choisies. */
+    grimoire: () => call<GrimoireCarnet>('carnetChasse:grimoire'),
+    poserOutil: (indiceId: number, outil: OutilIndice | null) =>
+      call<GrimoireCarnet>('carnetChasse:outil', indiceId, outil),
+    lier: (entiteId: number, indiceId: number, oui: boolean) =>
+      call<GrimoireCarnet>('carnetChasse:lier', entiteId, indiceId, oui),
+    choisir: (entiteIds: number[]) => call<GrimoireCarnet>('carnetChasse:choisir', entiteIds),
+    poserComportement: (entiteId: number, texte: string) =>
+      call<GrimoireCarnet>('carnetChasse:comportement', entiteId, texte),
     /** Une marque posée sur un téléphone, une ligne changée : relire. */
     onChange: (cb: () => void) => {
       const h = (): void => cb()
@@ -863,34 +885,34 @@ const api = {
   },
 
   /**
-   * L'atelier des lieux : un plan qu'on construit. La construction est la
+   * La construction des lieux : un plan qu'on construit. La construction est la
    * seule source de vérité ; l'image et le calque du lieu en dérivent à
    * chaque enregistrement.
    */
-  atelier: {
+  construction: {
     /** Un nouveau lieu, bâti d'office, avec un terrain vide. */
-    creer: (nom: string, parentId: number | null) => call<Place>('atelier:creer', nom, parentId),
+    creer: (nom: string, parentId: number | null) => call<Place>('construction:creer', nom, parentId),
     /** Bâtir un lieu existant — refusé s'il a déjà une image. */
-    construire: (placeId: number) => call<Place>('atelier:construire', placeId),
+    construire: (placeId: number) => call<Place>('construction:construire', placeId),
     /** Un niveau de plus : le lieu doublé, construction comprise, rangé juste après. */
-    ajouterNiveau: (placeId: number) => call<Place>('atelier:ajouterNiveau', placeId),
-    de: (placeId: number) => call<Construction | null>('atelier:de', placeId),
+    ajouterNiveau: (placeId: number) => call<Place>('construction:ajouterNiveau', placeId),
+    de: (placeId: number) => call<Construction | null>('construction:de', placeId),
     /** Repeindre les zones d'EMF et de température d'un lieu bâti, depuis son plan. */
     mesures: (placeId: number, m: Pick<Construction, 'emf' | 'temperature' | 'ambiante'>) =>
-      call<Pick<Construction, 'emf' | 'temperature' | 'ambiante'>>('atelier:mesures', placeId, m),
+      call<Pick<Construction, 'emf' | 'temperature' | 'ambiante'>>('construction:mesures', placeId, m),
     /**
      * L'image devient la carte, le calque suit. `cadre` : où se place
      * l'ancienne carte dans la nouvelle, si le terrain a grandi.
      */
     enregistrer: (placeId: number, c: Construction, png: Uint8Array, cadre?: Cadre | null) =>
-      call<Place>('atelier:enregistrer', placeId, c, png, cadre ?? null),
-    /** Le pack livré puis les imports du MJ. Image : `jdr://atelier/<source>/<fichier>`. */
-    assets: () => call<AssetAtelier[]>('atelier:assets'),
-    /** L'image est déjà recadrée et raccordée par l'atelier. */
-    importer: (meta: Omit<AssetAtelier, 'id' | 'source' | 'fichier'>, png: Uint8Array) =>
-      call<AssetAtelier>('atelier:importer', meta, png),
+      call<Place>('construction:enregistrer', placeId, c, png, cadre ?? null),
+    /** Le pack livré puis les imports du MJ. Image : `jdr://construction/<source>/<fichier>`. */
+    assets: () => call<AssetConstruction[]>('construction:assets'),
+    /** L'image est déjà recadrée et raccordée par la construction. */
+    importer: (meta: Omit<AssetConstruction, 'id' | 'source' | 'fichier'>, png: Uint8Array) =>
+      call<AssetConstruction>('construction:importer', meta, png),
     /** Seulement un import du MJ (`moi:…`). */
-    retirerAsset: (id: string) => call<void>('atelier:retirerAsset', id)
+    retirerAsset: (id: string) => call<void>('construction:retirerAsset', id)
   },
 
   /**
@@ -931,7 +953,7 @@ const api = {
     update: (
       id: number,
       patch: Partial<
-        Pick<Son, 'nom' | 'emoji' | 'nature' | 'volume' | 'fonduEntree' | 'fonduSortie' | 'touche' | 'planche' | 'vibration'>
+        Pick<Son, 'nom' | 'emoji' | 'nature' | 'volume' | 'fonduEntree' | 'fonduSortie' | 'touche' | 'planche' | 'vibration' | 'imageItemId'>
       >
     ) => call<Son | null>('sons:update', id, patch),
     fichiers: (id: number, itemIds: number[]) => call<Son | null>('sons:fichiers', id, itemIds),
@@ -947,7 +969,7 @@ const api = {
       call<ZoneSon | null>('sons:zoneAdd', input),
     zoneUpdate: (
       id: number,
-      patch: Partial<Pick<ZoneSon, 'sonId' | 'nom' | 'x' | 'y' | 'rayon' | 'quand' | 'par' | 'tempsMort' | 'confirmer' | 'vibrer'>>
+      patch: Partial<Pick<ZoneSon, 'sonId' | 'nom' | 'x' | 'y' | 'rayon' | 'quand' | 'par' | 'tempsMort' | 'confirmer' | 'vibrer' | 'imageItemId'>>
     ) => call<ZoneSon | null>('sons:zoneUpdate', id, patch),
     zoneRemove: (id: number) => call<void>('sons:zoneRemove', id)
   },
@@ -1028,6 +1050,8 @@ const api = {
         cap?: number
         /** null l'efface : elle redevient « Lumière ». */
         nom?: string | null
+        /** L'image d'illustration de sa fiche ; null la retire. */
+        imageItemId?: number | null
       }
     ) => call<Lumiere | null>('lumieres:update', id, patch),
     remove: (id: number) => call<void>('lumieres:remove', id)
@@ -1161,6 +1185,8 @@ const api = {
     /** Tendre le code à la table sur l'écran des joueurs, ou l'en retirer. */
     show: (on: boolean) => call<MobileInfo>('mobile:show', on),
     revoke: (id: number) => call<MobileInfo>('mobile:revoke', id),
+    /** Couper tous les appareils d'un coup. */
+    revokeAll: () => call<MobileInfo>('mobile:revokeAll'),
 
     onInfo: (cb: (i: MobileInfo) => void) => {
       const h = (_: unknown, i: MobileInfo): void => cb(i)
@@ -1178,6 +1204,12 @@ const api = {
       const h = (_: unknown, r: { playerName: string; color: string | null }): void => cb(r)
       ipcRenderer.on('mobile:jetRetire', h)
       return () => void ipcRenderer.removeListener('mobile:jetRetire', h)
+    },
+    /** Un joueur a pris un passage vers un autre plan (ou n'a pas pu). */
+    onPassage: (cb: (p: { nom: string; vers: string; erreur: string | null; couleur: string | null }) => void) => {
+      const h = (_: unknown, p: { nom: string; vers: string; erreur: string | null; couleur: string | null }): void => cb(p)
+      ipcRenderer.on('mobile:passage', h)
+      return () => void ipcRenderer.removeListener('mobile:passage', h)
     },
     /** Qui remue son pion en ce moment. */
     onNudge: (cb: (n: MobileNudge[]) => void) => {

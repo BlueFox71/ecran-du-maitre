@@ -335,7 +335,7 @@ export const IconSoleil = (p: P = {}): JSX.Element =>
     p
   )
 
-/** La pipette de l'atelier : la poire en haut, la bague, le tube qui pique en bas à gauche. */
+/** La pipette de la construction : la poire en haut, la bague, le tube qui pique en bas à gauche. */
 export const IconPipette = (p: P = {}): JSX.Element =>
   box(
     <>

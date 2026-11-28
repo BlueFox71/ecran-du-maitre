@@ -22,9 +22,9 @@ asarUnpack:
 extraResources:
   - from: resources/icon.ico
     to: icon.ico
-  # Le pack d'assets de l'atelier des lieux : lu à l'exécution, comme l'icône.
-  - from: resources/atelier
-    to: atelier
+  # Le pack d'assets de la construction des lieux : lu à l'exécution, comme l'icône.
+  - from: resources/construction
+    to: construction
   # Le jeu World of Warcraft (Arbre de talents, Aventure, éditeur de cartes) :
   # servi par l'Écran lui-même. Ses données restent dans leur dossier du disque.
   - from: resources/wow

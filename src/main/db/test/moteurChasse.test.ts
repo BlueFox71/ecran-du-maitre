@@ -35,7 +35,7 @@ import { addMur } from '../repos/murs'
 import { getConstruction, setConstruction } from '../repos/construction'
 import * as reglages from '../repos/reglages'
 import { gainSon, type AppareilChasse, type OutilChasse } from '@shared/chasse'
-import type { Construction } from '@shared/atelier'
+import type { Construction } from '@shared/construction'
 
 let s: number
 let salle: number
@@ -469,7 +469,7 @@ it('la construction est relue une fois pour plusieurs pas de pion, et de nouveau
   }
   chasse.lecteurTelephones()(anna, salle)
   expect(getConstruction).toHaveBeenCalledTimes(1)
-  /* L'atelier repeint la zone : sans l'oublier, le moteur lirait l'ancienne. */
+  /* La construction repeint la zone : sans l'oublier, le moteur lirait l'ancienne. */
   construire(salle, { emf: [{ id: 't', valeur: 2, rayon: 4, pts: [[5, 5]] }] })
   chasse.plansChanges()
   pas(salle)
@@ -535,7 +535,7 @@ it('ramasser respecte la place du sac, avec le refus de « prendre »', () => {
 })
 
 it('repeindre depuis le plan ne touche que les zones, et le moteur relit', async () => {
-  const { peindreMesures } = await import('../../atelier')
+  const { peindreMesures } = await import('../../planConstruit')
   construire(salle, { sols: [{ id: 's1', assetId: 'parquet', pts: [[1, 1]], rayon: 1 } as never] })
   const e = pose(outil('EMF', 'emf'), salle, 0.5, 0.5)
   expect(de(e)?.valeur).toBe(4)
@@ -550,14 +550,14 @@ it('repeindre depuis le plan ne touche que les zones, et le moteur relit', async
 })
 
 it('Ctrl+Z défait un trait de zone de chasse, un trait à la fois', async () => {
-  const { peindreMesures } = await import('../../atelier')
+  const { peindreMesures } = await import('../../planConstruit')
   const defaire = await import('../../defaire')
   vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
   defaire.installer(getDb())
   construire(salle)
   const t = (id: string, valeur: number) => ({ id, valeur, rayon: 1.5, pts: [[5, 5]] as [number, number][] })
-  defaire.envelopper('atelier:mesures', () => peindreMesures(salle, { emf: [t('a', 2)] }))
-  defaire.envelopper('atelier:mesures', () => peindreMesures(salle, { emf: [t('a', 2), t('b', 3)] }))
+  defaire.envelopper('construction:mesures', () => peindreMesures(salle, { emf: [t('a', 2)] }))
+  defaire.envelopper('construction:mesures', () => peindreMesures(salle, { emf: [t('a', 2), t('b', 3)] }))
   expect(getConstruction(salle)!.emf).toHaveLength(2)
   expect(defaire.defaire()).toBe('Zones de chasse')
   expect(getConstruction(salle)!.emf?.map((x) => x.id)).toEqual(['a'])

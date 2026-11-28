@@ -17,6 +17,16 @@ import { ouvertureLaissePasser, type Mur, type Ouverture, type PointMur } from '
  */
 export const LARGEUR_DEFAUT = 0.05
 
+/**
+ * Jusqu'où un pion est « devant » une porte, en part du plus grand côté du
+ * plan. Un peu plus que le contact : le pion s'arrête au ras du battant, et il
+ * doit déjà pouvoir l'ouvrir — ou le MJ être prévenu — quand il y bute.
+ *
+ * Le poste et le téléphone en jugent avec le même nombre : le bouton
+ * « Ouvrir la porte » ne s'affiche que là où le poste l'acceptera.
+ */
+export const DEVANT_LA_PORTE = 0.035
+
 /** La longueur d'une polyligne, en fractions de la carte. */
 export function longueurDuMur(pts: PointMur[]): number {
   let l = 0

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import type { Construction } from './atelier'
+import type { Construction } from './construction'
 import {
   gainSon,
   grilleTemperatures,
   mesureSous,
   niveauEmfSous,
   pionSurPlan,
+  planVersPion,
   temperatureSous,
   type TraitMesure
 } from './chasse'
@@ -92,6 +93,30 @@ describe('pionSurPlan', () => {
   })
   it('écran plus haut que la carte', () => {
     expect(pionSurPlan({ x: 0.5, y: 0.75 }, 2, 1)).toEqual({ x: 0.5, y: 1 })
+  })
+})
+
+describe('planVersPion', () => {
+  it('défait pionSurPlan, quelles que soient les proportions', () => {
+    for (const [carte, ecran] of [
+      [47 / 30, 16 / 9],
+      [2, 1],
+      [1, 1]
+    ])
+      for (const p of [
+        { x: 0.9, y: 0.16 },
+        { x: 0.1, y: 0.8 }
+      ]) {
+        const q = planVersPion(pionSurPlan(p, carte, ecran), carte, ecran)
+        expect(q.x).toBeCloseTo(p.x)
+        expect(q.y).toBeCloseTo(p.y)
+      }
+  })
+  it('un point de la carte 47 × 30 retombe au bon endroit de l’écran 16:9', () => {
+    /* La réserve du Jardin de Jade : 45 cases sur 47. */
+    const q = planVersPion({ x: 45 / 47, y: 0.5 }, 47 / 30, 16 / 9)
+    expect(pionSurPlan(q, 47 / 30, 16 / 9).x * 47).toBeCloseTo(45)
+    expect(q.x).toBeLessThan(45 / 47)
   })
 })
 

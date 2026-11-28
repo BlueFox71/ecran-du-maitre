@@ -95,7 +95,7 @@ export function BoutonObjets({
   const n = compteObjetsDeScene(s.objets, s.places, placeId)
   return (
     <button
-      className={`btn btn-sm${on ? ' btn-on' : ''}`}
+      className={`btn btn-sm barre-teinte bt-orange${on ? ' btn-on' : ''}`}
       onClick={onClick}
       aria-pressed={on}
       title={

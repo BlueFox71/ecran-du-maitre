@@ -215,7 +215,7 @@ export interface Place {
   apparences: Apparence[]
   /** L'apparence montrée ; `null`, la carte elle-même. */
   apparenceId: number | null
-  /** Le lieu sort de l'atelier : son image et ses murs dérivent de sa construction. */
+  /** Le lieu sort de la construction : son image et ses murs dérivent de sa construction. */
   construit: boolean
   /** Les images et vidéos à montrer ici, dans leur ordre — au Paravent, avec le moment. */
   imageIds: number[]
@@ -273,6 +273,8 @@ export interface Lumiere {
   cap: number
   /** Le nom que le MJ lui a donné ; null : « Lumière », tout simplement. */
   nom: string | null
+  /** L'image d'illustration de sa fiche (un fichier de la bibliothèque), pour le MJ seul. */
+  imageItemId: number | null
 }
 
 /** Les faisceaux proposés d'un clic à une lumière directive. */
@@ -1392,7 +1394,7 @@ export const MUR_NATURES: Record<
 > = {
   mur: { label: 'Mur', quoi: 'arrête le pas et la vue', pas: true, vue: true },
   rideau: { label: 'Rideau', quoi: 'laisse passer, coupe la vue', pas: false, vue: true },
-  /* Les obstacles : l'emprise d'un meuble posé dans l'atelier. Ils arrêtent
+  /* Les obstacles : l'emprise d'un meuble posé dans la construction. Ils arrêtent
      comme des traits — tous ceux qui calculent un pas ou un regard passent
      déjà par cette table — mais ne ferment rien : `pieces.ts` et les
      ouvertures ne retiennent que les murs. Un lit n'est ni une pièce, ni un
@@ -1400,17 +1402,17 @@ export const MUR_NATURES: Record<
   obstacle: { label: 'Meuble', quoi: 'arrête le pas et la vue', pas: true, vue: true },
   'obstacle-bas': { label: 'Meuble bas', quoi: 'arrête le pas, laisse voir', pas: true, vue: false },
   'obstacle-voile': { label: 'Meuble ajouré', quoi: 'laisse passer, cache', pas: false, vue: true },
-  /* Un mur invisible de l'atelier, qui ne bloque rien : il ne sert qu'à
+  /* Un mur invisible de la construction, qui ne bloque rien : il ne sert qu'à
      découper les pièces — la salle et le comptoir, sous un même plafond. */
   limite: { label: 'Limite de pièce', quoi: 'sépare deux pièces, n’arrête rien', pas: false, vue: false }
 }
 
-/** Ce qui referme une pièce : un mur, ou une limite tracée dans l'atelier. */
+/** Ce qui referme une pièce : un mur, ou une limite tracée dans la construction. */
 export function murFermant(m: { nature: NatureMur }): boolean {
   return m.nature === 'mur' || m.nature === 'limite'
 }
 
-/** Ce qu'on trace à la main. Les obstacles ne naissent que de l'atelier. */
+/** Ce qu'on trace à la main. Les obstacles ne naissent que de la construction. */
 export const NATURES_TRACABLES: NatureMur[] = ['mur', 'rideau']
 
 /** La nature de l'emprise d'un meuble, selon ses deux cases ; `null`, il ne bloque rien. */
@@ -1461,12 +1463,12 @@ export interface Mur {
    */
   ouvert: boolean
   /**
-   * Le trait vient de l'atelier : l'id de ce qui l'a fait naître dans la
+   * Le trait vient de la construction : l'id de ce qui l'a fait naître dans la
    * construction (un mur bâti, ou `obj:<id>` pour l'emprise d'un meuble).
-   * Nul ou absent : tracé à la main. Un trait de l'atelier ne se modifie que
-   * dans l'atelier — il serait réécrit au prochain enregistrement.
+   * Nul ou absent : tracé à la main. Un trait de la construction ne se modifie que
+   * dans la construction — il serait réécrit au prochain enregistrement.
    */
-  atelierId?: string | null
+  constructionId?: string | null
 }
 
 /**
@@ -1499,8 +1501,8 @@ export interface Ouverture {
    * « Porte » (`nomDePorte`) ; null : elle s'appelle comme sa nature.
    */
   nom: string | null
-  /** L'ouverture vient de l'atelier (voir `Mur.atelierId`). */
-  atelierId?: string | null
+  /** L'ouverture vient de la construction (voir `Mur.constructionId`). */
+  constructionId?: string | null
 }
 
 /**
@@ -2237,6 +2239,8 @@ export interface Son {
   ord: number
   /** Plusieurs : on en tire un au hasard à chaque fois. */
   fichiers: FichierSon[]
+  /** L'image d'illustration de sa fiche (un fichier de la bibliothèque), pour le MJ seul. */
+  imageItemId: number | null
 }
 
 /** Quand un son posé sur le plan se déclenche. */
@@ -2270,6 +2274,8 @@ export interface ZoneSon {
   vibrer: VibrerZone
   /** « Une seule fois » et déjà joué : gardé en base jusqu'à ce qu'on le réarme. */
   joue: boolean
+  /** L'image d'illustration de sa fiche (un fichier de la bibliothèque), pour le MJ seul. */
+  imageItemId: number | null
 }
 
 /** Où en est un son posé, le temps d'une partie. */

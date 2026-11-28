@@ -9,7 +9,7 @@
  * l'écran : un EMF resté au rez-de-chaussée s'entend des pions qui y sont,
  * même quand la table regarde la cave.
  *
- * La valeur vient des calques peints dans l'atelier (`Construction.emf`,
+ * La valeur vient des calques peints dans la construction (`Construction.emf`,
  * `.temperature`), sauf quand le MJ a pris le contrôle d'un appareil : ce
  * contrôle vit ici, en mémoire, comme la régie du son — rien n'a à survivre à
  * la soirée. Les calques, eux, ne sortent jamais d'ici vers les joueurs : la
@@ -40,7 +40,7 @@ import {
   type AppareilPose,
   type OutilTelephone
 } from '@shared/chasse'
-import type { Construction, PointCase } from '@shared/atelier'
+import type { Construction, PointCase } from '@shared/construction'
 import type { Pion, PointMur } from '@shared/types'
 
 /** Les appareils dont le MJ a pris le contrôle, et la valeur qu'il leur impose. */

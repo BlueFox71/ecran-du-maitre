@@ -3,9 +3,9 @@
  * y fait.
  *
  * C'est de l'ambiance, pas une règle : la teinte ne change rien à ce que les
- * pions voient, la pluie ne cache rien. On la règle dans l'atelier, à l'étape
+ * pions voient, la pluie ne cache rien. On la règle dans la construction, à l'étape
  * de l'éclairage, et elle voyage avec le calque d'ombre pour que la régie, la
- * fenêtre des joueurs et l'atelier peignent la même chose.
+ * fenêtre des joueurs et la construction peignent la même chose.
  */
 
 import type { NatureAstre } from './types'

@@ -2,6 +2,7 @@
 
 import type Database from 'better-sqlite3'
 import { repartirParSeance } from './repartition'
+import { comportementsDepuisLeLivre, lierDepuisLeLivre } from './liensLivre'
 
 /** Ajoute une colonne si la table ne l'a pas encore. */
 function ajouterColonne(db: Database.Database, table: string, colonne: string, definition: string): void {
@@ -2051,7 +2052,7 @@ export const MIGRATIONS: Migration[] = [
   {
     id: 94,
     sql: `
-    /* L'atelier des lieux : un plan qu'on construit au lieu de le retracer.
+    /* La construction des lieux : un plan qu'on construit au lieu de le retracer.
 
        La construction — sols, murs, ouvertures, meubles, en cases — est la
        seule source de verite d'un lieu bati. Son image et son calque en
@@ -2062,10 +2063,10 @@ export const MIGRATIONS: Migration[] = [
       maj      TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
-    /* Ce qui vient de l'atelier s'y retrouve par son id dans la
+    /* Ce qui vient de la construction s'y retrouve par son id dans la
        construction : on met a jour la meme ligne plutot que d'en recreer
        une, et une porte ouverte, verrouillee ou nommee le reste. NULL : un
-       trait trace a la main, que l'atelier ne touche jamais. */
+       trait trace a la main, que la construction ne touche jamais. */
     ALTER TABLE mur       ADD COLUMN atelier_id TEXT;
     ALTER TABLE ouverture ADD COLUMN atelier_id TEXT;
     `
@@ -2179,5 +2180,91 @@ export const MIGRATIONS: Migration[] = [
     /* Voir la 97 : l'autre moitié, chez qui n'avait que l'une des deux. */
     sql: ``,
     run: colonnesCroisees
+  },
+  {
+    id: 102,
+    sql: `
+    /* Le grimoire du MJ, à côté du carnet : l'outil qu'un indice désigne, les
+       indices qu'une entité laisse, et les entités choisies pour une séance
+       dans « Outils de chasse ». Rien de tout ça ne part vers les téléphones.
+       Les indices de départ reçoivent leur outil d'office. */
+    ALTER TABLE carnet_element ADD COLUMN outil TEXT;
+    UPDATE carnet_element SET outil = CASE nom
+        WHEN 'EMF élevé' THEN 'emf'
+        WHEN 'Températures glaciales' THEN 'thermometre'
+        WHEN 'Spirit Box' THEN 'spirit'
+        WHEN 'Planche Ouija' THEN 'planche'
+        WHEN 'Écriture automatique' THEN 'livre'
+      END
+     WHERE genre = 'indice';
+    CREATE TABLE carnet_lien (
+      entite_id INTEGER NOT NULL REFERENCES carnet_element(id) ON DELETE CASCADE,
+      indice_id INTEGER NOT NULL REFERENCES carnet_element(id) ON DELETE CASCADE,
+      PRIMARY KEY (entite_id, indice_id)
+    );
+    CREATE TABLE carnet_choisie (
+      session_id INTEGER NOT NULL REFERENCES game_session(id) ON DELETE CASCADE,
+      entite_id  INTEGER NOT NULL REFERENCES carnet_element(id) ON DELETE CASCADE,
+      PRIMARY KEY (session_id, entite_id)
+    );
+    `
+  },
+  {
+    id: 103,
+    /* Les indices de chaque entité, tels que le livre des fantômes les donne
+       (voir LIENS_DEPART) — pour les entités qui n'en ont encore aucun. */
+    sql: ``,
+    run: lierDepuisLeLivre
+  },
+  {
+    id: 104,
+    /* Le comportement de chaque entité, une note du MJ — rien ne part vers
+       les téléphones. Rempli d'après le livre là où il est encore vide. */
+    sql: `ALTER TABLE carnet_element ADD COLUMN comportement TEXT;`,
+    run: comportementsDepuisLeLivre
+  },
+  {
+    id: 105,
+    sauvegarde: true,
+    /* Le mot « atelier » quitte l'outil : ce qui vient de la construction
+       d'un plan s'y retrouve désormais par `construction_id`. */
+    sql: `
+    ALTER TABLE mur       RENAME COLUMN atelier_id TO construction_id;
+    ALTER TABLE ouverture RENAME COLUMN atelier_id TO construction_id;
+    `
+  },
+  {
+    id: 106,
+    /* Le point de départ d'un plan (un seul), et ses passages vers d'autres
+       plans : l'escalier caché qui mène au sous-sol. En fractions de la carte,
+       comme les pions ; le rond en part de sa largeur, comme un son posé. */
+    sql: `
+    CREATE TABLE passage (
+      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      place_id      INTEGER NOT NULL REFERENCES place(id) ON DELETE CASCADE,
+      nature        TEXT    NOT NULL CHECK (nature IN ('depart', 'passage')),
+      x             REAL    NOT NULL,
+      y             REAL    NOT NULL,
+      rayon         REAL    NOT NULL DEFAULT 0.04,
+      vers_place_id INTEGER REFERENCES place(id) ON DELETE SET NULL,
+      question      TEXT    NOT NULL DEFAULT ''
+    );
+    CREATE INDEX idx_passage_place ON passage(place_id);
+    `
+  },
+  {
+    id: 107,
+    /* Une image d'illustration sur la fiche d'une lumière et d'un son posé :
+       pour le MJ seul, qui reconnaît d'un coup d'œil le lustre ou la radio.
+       Prise dans la bibliothèque ; le fichier parti, la fiche la perd. */
+    sql: `
+    ALTER TABLE lumiere  ADD COLUMN image_item_id INTEGER REFERENCES item(id) ON DELETE SET NULL;
+    ALTER TABLE son_zone ADD COLUMN image_item_id INTEGER REFERENCES item(id) ON DELETE SET NULL;
+    `
+  },
+  {
+    id: 108,
+    /* La même image d'illustration, sur la fiche d'un son de la sonothèque. */
+    sql: `ALTER TABLE son ADD COLUMN image_item_id INTEGER REFERENCES item(id) ON DELETE SET NULL;`
   }
 ]

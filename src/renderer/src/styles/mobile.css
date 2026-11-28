@@ -907,6 +907,61 @@ img {
   color: var(--text);
   font-size: 12px;
 }
+/* Ouvrir ou fermer la porte devant son pion : en bas du plan, sous le pouce. */
+.m-porte-btn {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  padding: 9px 18px;
+  border-radius: 99px;
+  border: 1px solid var(--brass-line);
+  background: rgba(10, 16, 19, 0.9);
+  color: var(--brass-ink);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  animation: m-parait 0.2s ease;
+}
+.m-porte-btn:disabled {
+  opacity: 0.6;
+}
+/* « Descendre ? » : en haut du plan, pour ne pas se poser sur le bouton de porte. */
+.m-passage {
+  position: absolute;
+  z-index: 7;
+  left: 50%;
+  top: 10px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 16px;
+  border-radius: 99px;
+  border: 1px solid var(--brass-line);
+  background: rgba(10, 16, 19, 0.92);
+  color: var(--brass-ink);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  animation: m-parait 0.2s ease;
+}
+.m-passage button {
+  padding: 7px 16px;
+  border-radius: 99px;
+  border: 1px solid var(--brass-line);
+  background: var(--brass-ink);
+  color: #10181b;
+  font: inherit;
+}
+.m-passage button.non {
+  background: transparent;
+  color: var(--brass-ink);
+}
+.m-passage button:disabled {
+  opacity: 0.6;
+}
 .m-plan-fond {
   position: absolute;
   inset: 0;

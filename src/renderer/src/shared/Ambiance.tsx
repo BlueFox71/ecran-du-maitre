@@ -3,7 +3,7 @@
  * temps qu'il fait, animé.
  *
  * Les deux couches remplissent leur parent — le cadre de l'image dans la
- * scène, le terrain dans l'atelier — et ne captent jamais la souris. La
+ * scène, le terrain dans la construction — et ne captent jamais la souris. La
  * teinte se pose juste sur l'image, sous l'ombre ; le temps par-dessus tout.
  */
 import { useEffect, useRef } from 'react'

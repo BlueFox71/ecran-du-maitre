@@ -29,9 +29,9 @@ import * as annotations from '../db/repos/annotations'
 import * as surlignage from '../db/repos/surlignage'
 import * as objets from '../db/repos/objets'
 import * as murs from '../db/repos/murs'
-import * as atelier from '../atelier'
-import * as atelierAssets from '../atelierAssets'
-import type { Cadre } from '@shared/atelier'
+import * as planConstruit from '../planConstruit'
+import * as constructionAssets from '../constructionAssets'
+import type { Cadre } from '@shared/construction'
 import { modifOuvertureAutorisee, murVerrouille } from '@shared/synchro'
 import * as reglages from '../db/repos/reglages'
 import * as rolls from '../db/repos/rolls'
@@ -43,11 +43,13 @@ import * as tarot from '../db/repos/tarot'
 import * as carnetChasse from '../db/repos/carnetChasse'
 import * as parole from '../parole'
 import type { TextePrepare } from '@shared/parole'
-import type { CarnetVu, GenreCarnet } from '@shared/carnetChasse'
+import type { CarnetVu, GenreCarnet, OutilIndice } from '@shared/carnetChasse'
 import * as prepa from '../preparation'
 import * as regieSon from '../sons'
 import * as chasse from '../chasse'
 import * as sons from '../db/repos/sons'
+import * as passages from '../db/repos/passages'
+import { poserAuDepart } from '../passages'
 import * as defaire from '../defaire'
 import * as fsLib from '../library'
 import { MARQUE } from '@shared/dossierDeLApp'
@@ -115,7 +117,7 @@ export function registerIpc(): void {
       /* Ce qui touche un lieu — murs, portes, terrain, image, échelle, un pas
          défait — fait relire leurs plans aux outils de chasse : avant le geste
          (il recalcule souvent lui-même), et après. */
-      const lieuTouche = /^(atelier|murs|ouvertures|places|defaire|seance):/.test(channel)
+      const lieuTouche = /^(construction|murs|ouvertures|places|defaire|seance):/.test(channel)
       if (lieuTouche) chasse.plansChanges()
       const r = defaire.envelopper(channel, () => fn(...(args as A)))
       if (lieuTouche) chasse.plansChanges()
@@ -499,10 +501,10 @@ export function registerIpc(): void {
     const slide = slideOf(neuve)
     if (slide) display.carteRemplacee(id, ancienne, slide)
   }
-  /* Un lieu bâti se modifie dans l'atelier : son image n'est qu'un tirage de
+  /* Un lieu bâti se modifie dans la construction : son image n'est qu'un tirage de
      sa construction, la retoucher ici la ferait diverger de ses murs. */
   const refuserSiConstruit = (id: number): void => {
-    if (places.getPlace(id)?.construit) throw new Error('Ce plan se modifie dans l’atelier')
+    if (places.getPlace(id)?.construit) throw new Error('Ce plan se modifie avec « Modifier la construction »')
   }
   on('places:upsert', (input: any) => {
     if (input?.id && input.mapItemId !== undefined) {
@@ -732,6 +734,24 @@ export function registerIpc(): void {
     carnetChasse.ordonner(genre, ids)
     return carnetApres()
   })
+  /* Le grimoire du MJ : rien n'en part vers les téléphones, donc pas de diffusion. */
+  on('carnetChasse:grimoire', () => carnetChasse.grimoire())
+  on('carnetChasse:outil', (indiceId: number, outil: OutilIndice | null) => {
+    carnetChasse.poserOutil(indiceId, outil)
+    return carnetChasse.grimoire()
+  })
+  on('carnetChasse:lier', (entiteId: number, indiceId: number, oui: boolean) => {
+    carnetChasse.lier(entiteId, indiceId, oui)
+    return carnetChasse.grimoire()
+  })
+  on('carnetChasse:comportement', (entiteId: number, texte: string) => {
+    carnetChasse.poserComportement(entiteId, texte)
+    return carnetChasse.grimoire()
+  })
+  on('carnetChasse:choisir', (entiteIds: number[]) => {
+    carnetChasse.choisir(Array.isArray(entiteIds) ? entiteIds.map(Number) : [])
+    return carnetChasse.grimoire()
+  })
   on('objets:copy', (id: number) => eclaireAutrement(objets.copyObjet(id)))
   on('objets:remove', (id: number) => eclaireAutrement(objets.removeObjet(id)))
   on('objets:poser', (input: any) => eclaireAutrement(objets.poser(input)))
@@ -833,9 +853,9 @@ export function registerIpc(): void {
     chasse.recalculer(false)
     return m
   })
-  /* Ce qui vient de l'atelier ne se retouche que dans l'atelier : sinon le
+  /* Ce qui vient de la construction ne se retouche que dans la construction : sinon le
      prochain enregistrement l'écraserait sans prévenir. */
-  const VERROU = 'Ce mur vient de l’atelier : il se modifie dans l’atelier'
+  const VERROU = 'Ce mur vient de la construction du plan : il se modifie avec « Modifier la construction »'
   on('murs:update', (id: number, patch: any) => {
     const cur = murs.getMur(id)
     if (cur && murVerrouille(cur)) throw new Error(VERROU)
@@ -858,25 +878,25 @@ export function registerIpc(): void {
     chasse.recalculer(false)
   })
 
-  /* ---------------- l'atelier des lieux ---------------- */
-  on('atelier:creer', (nom: string, parentId: number | null) => atelier.creer(nom, parentId))
-  on('atelier:construire', (placeId: number) => atelier.construire(placeId))
-  on('atelier:ajouterNiveau', (placeId: number) => atelier.ajouterNiveau(placeId))
-  on('atelier:de', (placeId: number) => atelier.de(placeId))
-  on('atelier:mesures', (placeId: number, m: atelier.Mesures) => {
-    const r = atelier.peindreMesures(placeId, m)
+  /* ---------------- la construction des lieux ---------------- */
+  on('construction:creer', (nom: string, parentId: number | null) => planConstruit.creer(nom, parentId))
+  on('construction:construire', (placeId: number) => planConstruit.construire(placeId))
+  on('construction:ajouterNiveau', (placeId: number) => planConstruit.ajouterNiveau(placeId))
+  on('construction:de', (placeId: number) => planConstruit.de(placeId))
+  on('construction:mesures', (placeId: number, m: planConstruit.Mesures) => {
+    const r = planConstruit.peindreMesures(placeId, m)
     /* Les plans gardés en mémoire portent l'ancienne construction. */
     chasse.plansChanges()
     chasse.recalculer()
     return r
   })
-  on('atelier:assets', () => atelierAssets.tousLesAssets())
-  on('atelier:importer', (meta: any, png: Uint8Array) => atelierAssets.importer(meta, png))
-  on('atelier:retirerAsset', (id: string) => atelierAssets.retirer(id))
+  on('construction:assets', () => constructionAssets.tousLesAssets())
+  on('construction:importer', (meta: any, png: Uint8Array) => constructionAssets.importer(meta, png))
+  on('construction:retirerAsset', (id: string) => constructionAssets.retirer(id))
   on(
-    'atelier:enregistrer',
+    'construction:enregistrer',
     (placeId: number, c: unknown, png: Uint8Array, cadre?: Cadre | null) => {
-      const r = atelier.enregistrer(placeId, c, png, cadre)
+      const r = planConstruit.enregistrer(placeId, c, png, cadre)
       if (r.ancienne) carteChangee(placeId, r.ancienne, r.neuve)
       else if (placeId === display.getState().placeId) display.refreshPions()
       piecesSuivent(placeId)
@@ -895,7 +915,7 @@ export function registerIpc(): void {
   on('ouvertures:update', (id: number, patch: any) => {
     const cur = ouvertures.getOuverture(id)
     if (cur && !modifOuvertureAutorisee(cur, patch ?? {}))
-      throw new Error('Cette ouverture vient de l’atelier : on l’y déplace, ici on l’ouvre ou on la verrouille')
+      throw new Error('Cette ouverture vient de la construction du plan : on l’y déplace, ici on l’ouvre ou on la verrouille')
     const o = ouvertures.updateOuverture(id, patch)
     /* Une porte ouverte laisse passer le son des EMF, et leur lecture. */
     chasse.recalculer(false)
@@ -905,8 +925,8 @@ export function registerIpc(): void {
     return o
   })
   on('ouvertures:remove', (id: number) => {
-    if (ouvertures.getOuverture(id)?.atelierId)
-      throw new Error('Cette ouverture vient de l’atelier : elle s’efface dans l’atelier')
+    if (ouvertures.getOuverture(id)?.constructionId)
+      throw new Error('Cette ouverture vient de la construction du plan : elle s’efface avec « Modifier la construction »')
     ouvertures.removeOuverture(id)
     chasse.recalculer(false)
     mobile.revoirDemandesPorte()
@@ -964,6 +984,15 @@ export function registerIpc(): void {
     const z = sons.updateZone(id, patch ?? {})
     regieSon.zoneChangee(id)
     return z
+  })
+  /* Le point de départ d'un plan et ses passages vers les autres plans. */
+  on('passages:of', (placeId: number | null) => passages.listPoints(placeId))
+  on('passages:add', (input: any) => passages.addPoint(input))
+  on('passages:update', (id: number, patch: any) => passages.updatePoint(id, patch ?? {}))
+  on('passages:remove', (id: number) => passages.removePoint(id))
+  on('pions:auDepart', (placeId: number, characterIds: number[]) => {
+    poserAuDepart(placeId, characterIds)
+    return display.refreshPions()
   })
   on('sons:zoneRemove', (id: number) => {
     sons.removeZone(id)
@@ -1300,6 +1329,10 @@ export function registerIpc(): void {
   )
   on('mobile:revoke', (id: number) => {
     mobile.revokeDevice(id)
+    return mobile.info()
+  })
+  on('mobile:revokeAll', () => {
+    mobile.revokeAllDevices()
     return mobile.info()
   })
 
@@ -1779,10 +1812,12 @@ export function registerIpc(): void {
   on('pions:marcher', (id: number, x: number, y: number) => {
     const p = pions.getPion(id)
     if (!p) return null
-    const arrive = mobile.retenuParLesMurs(p.placeId, p, {
-      x: Math.max(0, Math.min(1, x)),
-      y: Math.max(0, Math.min(1, y))
-    })
+    /* Les murs vivent sur la carte, le pion à l'écran : on traduit, on marche, on range. */
+    const vers = mobile.pionVersPlan(p.placeId, { x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) })
+    const arrive = mobile.planVersPionDuLieu(
+      p.placeId,
+      mobile.retenuParLesMurs(p.placeId, mobile.pionVersPlan(p.placeId, p), vers)
+    )
     pions.movePion(id, arrive.x, arrive.y)
     display.refreshPions()
     return arrive

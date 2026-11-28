@@ -21,11 +21,11 @@ Le travail est coupé en deux chantiers :
 
 ### 2. Le MJ cartographie le lieu
 
-- **Où :** dans l'**atelier**, à l'étape **Objets** (décision de l'utilisateur). Les zones n'existent donc que sur les plans construits à l'atelier ; un lieu qui n'est qu'une image n'a pas de zones (ses appareils lisent 0 et la température ambiante). On les prépare avant la séance, comme le reste du plan.
+- **Où :** dans l'**construction**, à l'étape **Objets** (décision de l'utilisateur). Les zones n'existent donc que sur les plans construits à la construction ; un lieu qui n'est qu'une image n'a pas de zones (ses appareils lisent 0 et la température ambiante). On les prépare avant la séance, comme le reste du plan.
 - Deux **calques** invisibles des joueurs :
   - **EMF** : on peint des zones de niveau **1 à 5**. Hors de toute zone : **niveau 0**, aucun son.
-  - **Température** : on peint des zones en °C ; hors zone, l'appareil lit la **température ambiante**, un réglage par plan (un niveau de l'atelier), par défaut 18 °C (valeur et emplacement du réglage, à côté des calques dans l'étape Objets : choix de Claude). Une cave froide ou une cuisine chaude se font en peignant une zone, pas avec un réglage par pièce.
-- **On colorie le plan entier**, librement, sans tenir compte des pièces (décision de l'utilisateur) : c'est un coloriage, pas un tracé de zones. Chaque endroit du plan a **une seule valeur** ; repeindre par-dessus remplace (comme un coloriage). Outil : un **pinceau** à rayon réglable, mesuré en cases, sur le modèle du sol peint de l'atelier (`SolPeint`, `src/shared/atelier.ts`), et une gomme qui remet à 0 / à l'ambiante (choix de Claude).
+  - **Température** : on peint des zones en °C ; hors zone, l'appareil lit la **température ambiante**, un réglage par plan (un niveau de la construction), par défaut 18 °C (valeur et emplacement du réglage, à côté des calques dans l'étape Objets : choix de Claude). Une cave froide ou une cuisine chaude se font en peignant une zone, pas avec un réglage par pièce.
+- **On colorie le plan entier**, librement, sans tenir compte des pièces (décision de l'utilisateur) : c'est un coloriage, pas un tracé de zones. Chaque endroit du plan a **une seule valeur** ; repeindre par-dessus remplace (comme un coloriage). Outil : un **pinceau** à rayon réglable, mesuré en cases, sur le modèle du sol peint de la construction (`SolPeint`, `src/shared/construction.ts`), et une gomme qui remet à 0 / à l'ambiante (choix de Claude).
 - Les calques font partie de la construction du plan et s'enregistrent avec elle dans la base de la campagne.
 
 ### 3. Ce que mesure un appareil
@@ -93,7 +93,7 @@ Le travail est coupé en deux chantiers :
 
 ## Laissé au constructeur
 
-- Le stockage des calques dans la construction (traits de pinceau comme le sol, grille…) et la conversion entre cases de l'atelier et position des pions/objets sur le plan.
+- Le stockage des calques dans la construction (traits de pinceau comme le sol, grille…) et la conversion entre cases de la construction et position des pions/objets sur le plan.
 - Qui peut éteindre un appareil posé (*choix de Claude par défaut : il faut le ramasser d'abord*).
 - Où vivent les commandes MJ (plan, Simulation Objets) — tant qu'elles sont à un geste.
 - Le rythme de mise à jour des valeurs vers les téléphones et le PC.

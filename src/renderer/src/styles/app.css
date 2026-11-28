@@ -9298,58 +9298,84 @@ input[type='range']::-webkit-slider-thumb {
 }
 
 /* ---- les carnets des chasseurs, dans l'onglet Portables ----
-   Lecture seule : qui a entouré, qui a barré. Les pastilles reprennent la
-   forme de celles du téléphone, pleines. */
-.cj {
+   Lecture seule : qui a entouré, qui a barré. Des pastilles en nuage ; les
+   bulles des joueurs reprennent la forme de celles du téléphone, pleines. */
+.crn {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 10px;
   margin: 14px 0;
 }
-.cj-genre {
-  margin-top: 4px;
+.crn-groupe {
+  display: grid;
+  gap: 6px;
+}
+.crn-genre {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
   font-size: 10.5px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--text-faint);
 }
-.cj-liste {
+.crn-genre-cpt {
+  font-family: 'IBM Plex Mono', monospace;
+  letter-spacing: 0;
+  color: var(--text-faint);
+  opacity: 0.8;
+}
+.crn-nuage {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  gap: 2px;
-}
-.cj-ligne {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-width: 0;
-  padding: 3px 6px;
-  border-radius: 4px;
-  font-size: 12.5px;
-  color: var(--text);
-}
-.cj-ligne:nth-child(odd) {
-  background: var(--sunk);
-}
-.cj-ligne.vide .cj-nom {
-  color: var(--text-faint);
-}
-.cj-nom {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.cj-qui {
-  flex: none;
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 3px;
-  max-width: 50%;
+  gap: 5px;
 }
-.cj-pastille {
+.crn-pas {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+  padding: 2px 9px;
+  border-radius: 99px;
+  border: 1px solid var(--line-soft);
+  background: var(--sunk);
+  font-size: 12px;
+  color: var(--text-faint);
+  transition:
+    border-color 0.15s,
+    background 0.15s,
+    color 0.15s;
+}
+/* Une bulle de joueur au bout : la pastille rentre un peu à droite. */
+.crn-pas:has(.crn-qui) {
+  padding-right: 3px;
+}
+.crn-pas.est-entoure {
+  color: var(--brass-ink);
+  border-color: var(--brass);
+  background: var(--brass-wash);
+}
+.crn-pas.est-barre {
+  color: var(--text-faint);
+  border-style: dashed;
+  background: none;
+}
+.crn-pas.est-barre .crn-nom {
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in oklab, var(--text-faint) 70%, transparent);
+  opacity: 0.7;
+}
+.crn-qui {
+  display: inline-flex;
+}
+/* Les bulles se chevauchent un peu, comme des jetons posés sur la carte. */
+.crn-qui > * + * {
+  margin-left: -4px;
+}
+.crn-bulle {
   position: relative;
   width: 18px;
   height: 18px;
@@ -9359,22 +9385,26 @@ input[type='range']::-webkit-slider-thumb {
   font-size: 8.5px;
   font-weight: 700;
   color: var(--pion-ring, var(--text-faint));
+  background: var(--surface);
+  box-shadow: 0 0 0 1.5px var(--surface);
 }
-.cj-pastille.entoure {
+.crn-bulle.est-entoure {
   border: 2px solid var(--pion-ring, var(--line));
 }
-.cj-pastille.barre {
-  background: var(--pion-fill, var(--neutral-wash));
+/* Barré : un cercle en tirets et un trait fin, qui laisse lire les initiales. */
+.crn-bulle.est-barre {
+  border: 1.5px dashed color-mix(in oklab, var(--pion-ring, var(--line)) 70%, transparent);
+  background: var(--surface);
 }
-.cj-pastille.barre::after {
+.crn-bulle.est-barre::after {
   content: '';
   position: absolute;
-  left: 1px;
-  right: 1px;
-  top: 8px;
-  height: 2px;
-  background: var(--pion-ring, var(--text-faint));
-  transform: rotate(-30deg);
+  left: -1px;
+  right: -1px;
+  top: 50%;
+  height: 1px;
+  background: color-mix(in oklab, var(--pion-ring, var(--text-faint)) 80%, transparent);
+  transform: rotate(-35deg);
 }
 
 /* ---- les listes du carnet, dans les paramètres ---- */
@@ -12299,7 +12329,7 @@ input[type='range']::-webkit-slider-thumb {
   stroke-width: 5.5;
   stroke-dasharray: 1 10;
 }
-/* La limite de pièce de l'atelier : un mur invisible qui n'arrête rien. */
+/* La limite de pièce de la construction : un mur invisible qui n'arrête rien. */
 .mur.n-limite {
   --c: #6eb4eb;
 }
@@ -12307,7 +12337,7 @@ input[type='range']::-webkit-slider-thumb {
   stroke-width: 2.5;
   stroke-dasharray: 8 6;
 }
-/* L'emprise d'un meuble de l'atelier : fine, en tirets, couleur bois. */
+/* L'emprise d'un meuble de la construction : fine, en tirets, couleur bois. */
 .mur.n-obstacle,
 .mur.n-obstacle-bas,
 .mur.n-obstacle-voile {
@@ -23591,6 +23621,96 @@ button.fdc-vig:hover {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
 }
 
+/* ---- le départ et les passages d'un plan : MJ seul ---- */
+.psg-calque {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.psg-calque.arme {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: crosshair;
+}
+.psg-calque svg {
+  display: block;
+}
+.psg-calque.arme .psg-point {
+  pointer-events: all;
+  cursor: move;
+}
+.psg-calque:not(.arme) .psg-point,
+.psg-calque:not(.arme) .psg-etiquette {
+  opacity: 0.6;
+}
+.psg-point .disque {
+  fill: color-mix(in srgb, var(--brass) 14%, transparent);
+  stroke: var(--brass);
+  stroke-width: 1.8;
+  stroke-dasharray: 3 4;
+}
+.psg-point.orphelin .disque {
+  stroke: var(--text-faint);
+  fill: color-mix(in srgb, var(--text-faint) 10%, transparent);
+}
+.psg-point.on .disque {
+  stroke-dasharray: none;
+  stroke-width: 2.5;
+}
+.psg-point .pastille {
+  fill: var(--surface);
+  stroke: var(--brass);
+  stroke-width: 2;
+}
+.psg-point.on .pastille {
+  stroke-width: 3;
+}
+.psg-point .drapeau {
+  fill: var(--brass);
+  stroke: var(--brass);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+.psg-point .poignee {
+  fill: var(--brass);
+  stroke: var(--surface);
+  stroke-width: 2;
+  cursor: ew-resize;
+}
+.psg-etiquette {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 1.5;
+  padding: 0 8px;
+  border-radius: 99px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--brass);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+.psg-ligne {
+  display: grid;
+  gap: 1px;
+  text-align: left;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.psg-ligne:hover {
+  border-color: var(--brass-line);
+}
+.psg-ligne span {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
 /* ---- le volet d'un son posé ---- */
 .snd-volet {
   display: grid;
@@ -26679,7 +26799,7 @@ body.surligneur-actif [data-cible] {
 }
 
 /* ============================================================
-   L'atelier des lieux
+   La construction des lieux
    ============================================================ */
 
 .at-ligne {
@@ -26921,11 +27041,11 @@ body.surligneur-actif [data-cible] {
   font-size: 11.5px;
 }
 
-/* Un trait de l'atelier, dans l'éditeur de plan : on le voit, on ne le saisit pas. */
-.mur.atelier .trait {
+/* Un trait de la construction, dans l'éditeur de plan : on le voit, on ne le saisit pas. */
+.mur.construction .trait {
   opacity: 0.75;
 }
-.murs-layer.edit .mur.atelier {
+.murs-layer.edit .mur.construction {
   cursor: not-allowed;
 }
 
@@ -26935,7 +27055,7 @@ body.surligneur-actif [data-cible] {
   pointer-events: none;
 }
 
-/* L'ambiance de l'atelier : la météo tient dans le terrain. */
+/* L'ambiance de la construction : la météo tient dans le terrain. */
 .at-meteo {
   position: absolute;
   inset: 0;
@@ -27005,7 +27125,7 @@ body.surligneur-actif [data-cible] {
   text-align: center;
 }
 
-/* Le nom du lieu dans la barre de l'atelier : on clique pour le changer. */
+/* Le nom du lieu dans la barre de la construction : on clique pour le changer. */
 button.at-titre {
   padding: 2px 6px;
   border: 1px solid transparent;
@@ -27356,7 +27476,7 @@ button.at-titre:hover {
   cursor: pointer;
 }
 
-/* Le sélecteur de niveau de l'atelier : ‹ 2 › */
+/* Le sélecteur de niveau de la construction : ‹ 2 › */
 .at-niveaux {
   display: inline-flex;
   align-items: center;
@@ -27369,7 +27489,7 @@ button.at-titre:hover {
   font-variant-numeric: tabular-nums;
 }
 
-/* Un lieu construit dans la liste de l'atelier, et sa corbeille, posée
+/* Un lieu construit dans la liste de la construction, et sa corbeille, posée
    dans la tuile, à droite. */
 
 /* Le voile de chargement du chantier : tant que la dernière image n'est pas là. */
@@ -28676,7 +28796,7 @@ button.at-titre:hover {
   cursor: pointer;
 }
 
-/* Le filtre World of Warcraft de l'atelier : l'icône du jeu, en couleurs. */
+/* Le filtre World of Warcraft de la construction : l'icône du jeu, en couleurs. */
 .at-filtre-wow {
   display: inline-flex;
   align-items: center;
@@ -28689,4 +28809,331 @@ button.at-titre:hover {
 }
 .at-filtre-wow[aria-pressed='true'] img {
   filter: none;
+}
+
+/* ---------------- Outils de chasse : les entités de la séance ---------------- */
+.simu-entites {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.simu-entites-titre {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.simu-entites-liste {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.simu-entites-liste .tag {
+  cursor: pointer;
+  font-size: 11px;
+  padding: 3px 8px;
+}
+/* Sous le nom de l'outil, les entités qu'il révèle. */
+.simu-menu-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+}
+.simu-tag-titre {
+  margin-left: 8px;
+  vertical-align: middle;
+}
+
+/* ---------------- Paramètres › Carnet : le grimoire du MJ ---------------- */
+.cn-bloc {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cn-outil {
+  flex: none;
+  padding: 3px 6px;
+  border: 1px solid var(--line-soft);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+.cn-indices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0 0 6px 8px;
+}
+.cn-indices .tag {
+  cursor: pointer;
+}
+.cn-comportement {
+  margin: 0 0 10px 8px;
+  padding: 5px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.45;
+  resize: vertical;
+  field-sizing: content;
+  min-height: 2.6em;
+}
+.cn-comportement:focus {
+  border-color: var(--brass);
+  outline: none;
+}
+
+/* ---- « Entités », dans la barre du Paravent ---- */
+.ent-pop {
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+}
+.ent-fiche {
+  display: grid;
+  gap: 5px;
+}
+.ent-nom {
+  font-size: 13.5px;
+  color: var(--brass-ink);
+}
+.ent-comportement {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text);
+}
+.ent-indices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ent-vide {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+/* ---- La luminosité, dans sa bulle sous le soleil ---- */
+.stage-bar .aff-pop .lum input[type='range'] {
+  width: auto;
+  flex: 1;
+  min-width: 0;
+}
+.stage-bar .aff-pop .lum {
+  display: flex;
+}
+/* Le soleil s'allume quand l'image visée a été corrigée. */
+.btn.lum-corrigee {
+  color: var(--brass);
+}
+
+/* L'ambiance, montée dans la barre du Paravent : son menu s'ouvre vers le bas. */
+.cd-haut {
+  flex: none;
+}
+.cd-haut .spx-menu.cd-amb-menu {
+  top: calc(100% + 6px);
+  bottom: auto;
+}
+.cd-haut .cd-amb-nom {
+  max-width: 170px;
+}
+.cd-haut {
+  gap: 4px;
+}
+.cd-haut .cd-amb-nom {
+  max-width: 140px;
+}
+.cd-haut input[type='range'] {
+  width: 64px;
+}
+/* L'ambiance en violet : son nom, ses deux boutons et son volume se
+   détachent des autres gestes de la barre. */
+.cd-haut {
+  --amb: var(--amethyste);
+}
+.cd-haut > svg,
+.cd-haut .cd-amb-nom {
+  color: var(--amb);
+}
+.cd-haut .cd-amb-nom:hover,
+.cd-haut .cd-amb-nom[aria-expanded='true'] {
+  color: var(--amb);
+  border-color: color-mix(in oklab, var(--amb) 45%, transparent);
+  background: var(--amethyste-wash);
+}
+.cd-haut .cd-amb-fl {
+  color: color-mix(in oklab, var(--amb) 70%, transparent);
+}
+.cd-haut > .btn {
+  color: var(--amb);
+  border-color: color-mix(in oklab, var(--amb) 45%, transparent);
+}
+.cd-haut > .btn:not(:disabled):hover {
+  background: var(--amethyste-wash);
+  border-color: var(--amb);
+}
+.cd-haut input[type='range']::-webkit-slider-thumb {
+  background: var(--amb);
+}
+.cd-haut input[type='range']::-webkit-slider-runnable-track {
+  background: color-mix(in oklab, var(--amb) 35%, var(--line));
+}
+
+/* ---- La barre du Paravent en couleurs : une teinte par geste ----
+   Hors de cette barre (Régie…), les mêmes boutons gardent leur gris. */
+.bt-jade { --t: var(--jade); --tw: var(--jade-wash); }
+.bt-orange { --t: var(--orange); --tw: var(--orange-wash); }
+.bt-amethyste { --t: var(--amethyste); --tw: var(--amethyste-wash); }
+.bt-azur { --t: var(--azur); --tw: var(--azur-wash); }
+.bt-brass { --t: var(--brass); --tw: var(--brass-wash); }
+.bt-prune { --t: var(--prune); --tw: var(--prune-wash); }
+.bt-ardoise { --t: var(--ardoise); --tw: var(--ardoise-wash); }
+.pu-bar .btn.barre-teinte {
+  color: var(--t);
+  border-color: color-mix(in oklab, var(--t) 40%, var(--line));
+}
+.pu-bar .btn.barre-teinte:not(:disabled):hover {
+  border-color: var(--t);
+}
+.pu-bar .btn.barre-teinte.btn-on {
+  color: var(--t);
+  border-color: var(--t);
+  background: var(--tw);
+}
+
+/* Vider les appareils : au bout du titre, discret — un geste rare. */
+.pt-titre .pt-vider {
+  margin-left: auto;
+  align-self: center;
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+.pt-titre .pt-vider:hover {
+  color: var(--blood);
+}
+
+/* ============================================================
+   L'image d'illustration d'une fiche — une lumière, un son posé
+   ============================================================ */
+.illu-fiche {
+  position: relative;
+  display: inline-flex;
+}
+.illu-vignette {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px dashed var(--brass-line);
+  border-radius: 6px;
+  background: var(--raised);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.illu-vignette:hover {
+  border-color: var(--brass);
+  color: var(--brass);
+}
+.illu-fiche.a-image .illu-vignette {
+  border-style: solid;
+  border-color: var(--line);
+  background: var(--surface);
+}
+.illu-vignette img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.illu-vignette svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+/* Dans la barre d'une lampe : une vignette à la hauteur des boutons. */
+.illu-ligne .illu-vignette {
+  height: 34px;
+  min-width: 34px;
+  padding-inline: 8px;
+}
+.illu-ligne.a-image .illu-vignette {
+  width: 46px;
+  padding: 0;
+}
+/* Dans la fiche d'un son : l'image en largeur. */
+.illu-bloc {
+  display: flex;
+}
+.illu-bloc .illu-vignette {
+  flex: 1;
+  min-height: 38px;
+}
+.illu-bloc.a-image .illu-vignette {
+  height: 150px;
+}
+.illu-retirer {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.illu-bloc .illu-retirer {
+  top: 6px;
+  right: 6px;
+  width: 22px;
+  height: 22px;
+}
+.illu-retirer svg {
+  width: 11px;
+  height: 11px;
+}
+.illu-fiche:hover .illu-retirer,
+.illu-retirer:focus-visible {
+  display: inline-flex;
+}
+.illu-retirer:hover {
+  color: var(--danger, #b3261e);
+  border-color: currentColor;
+}
+/* La même barre posée dans un volet étroit (fiche du lieu, éclairage de la
+   construction) : l'image y prend toute la largeur, comme dans la fiche d'un son. */
+.pe-choix > .illu-ligne,
+.at-lampe .illu-ligne {
+  display: flex;
+  flex-basis: 100%;
+}
+.pe-choix > .illu-ligne .illu-vignette,
+.at-lampe .illu-ligne .illu-vignette {
+  flex: 1;
+  height: auto;
+  min-height: 34px;
+}
+.pe-choix > .illu-ligne.a-image .illu-vignette,
+.at-lampe .illu-ligne.a-image .illu-vignette {
+  width: auto;
+  height: 130px;
 }

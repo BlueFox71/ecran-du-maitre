@@ -12,7 +12,9 @@
  * joueurs ont en main ou ont posés ; en prendre le contrôle change ce que
  * lisent leurs téléphones et ce qu'affiche la table.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { entitesParOutil } from '@shared/carnetChasse'
+import { useGrimoire } from '../chasse/grimoire'
 import { Emf } from './Emf'
 import { AppareilsDuParavent } from '../components/AppareilsDuParavent'
 import { Livre } from '../chasse/Livre'
@@ -82,6 +84,15 @@ function objetEnregistre(): IdObjet {
 
 export function SimulationObjets(): JSX.Element {
   const [choisi, setChoisi] = useState<IdObjet>(objetEnregistre)
+  const [{ elements, grimoire }, appliquer] = useGrimoire()
+  const entites = elements.filter((e) => e.genre === 'entite')
+  const parOutil = useMemo(() => entitesParOutil(elements, grimoire), [elements, grimoire])
+  const basculerEntite = (id: number): void => {
+    const deja = grimoire.choisies.includes(id)
+    appliquer(
+      window.jdr.carnetChasse.choisir(deja ? grimoire.choisies.filter((c) => c !== id) : [...grimoire.choisies, id])
+    )
+  }
 
   useEffect(() => {
     try {
@@ -116,6 +127,24 @@ export function SimulationObjets(): JSX.Element {
       {/* Les appareils en jeu, avec les mêmes commandes que dans le panneau
           Objets du Paravent : la main sur l'EMF et le thermomètre, les textes
           de la spirit box et du livre, la goutte de la planche, le tarot. */}
+      {/* Les entités de la séance : chaque outil dit ensuite lesquelles il
+          révèle, d'après le grimoire des Paramètres › Carnet. */}
+      {entites.length ? (
+        <div className="simu-entites" role="group" aria-label="Entités de la séance">
+          <span className="simu-entites-titre">Entités</span>
+          <div className="simu-entites-liste">
+            {entites.map((e) => {
+              const on = grimoire.choisies.includes(e.id)
+              return (
+                <button key={e.id} className={`tag${on ? ' on' : ''}`} aria-pressed={on} onClick={() => basculerEntite(e.id)}>
+                  {e.nom}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      ) : null}
+
       <div className="simu-appareils">
         <AppareilsDuParavent apercuIci />
       </div>
@@ -143,6 +172,15 @@ export function SimulationObjets(): JSX.Element {
               </span>
             )}
             <span>{o.nom}</span>
+            {parOutil[o.id].length ? (
+              <span className="simu-menu-tags">
+                {parOutil[o.id].map((e) => (
+                  <span key={e.id} className="tag c-brass">
+                    {e.nom}
+                  </span>
+                ))}
+              </span>
+            ) : null}
           </button>
         ))}
       </nav>
@@ -150,7 +188,14 @@ export function SimulationObjets(): JSX.Element {
       {OBJETS.map((o) => (
         <article key={o.id} className={`simu-case simu-${o.id}`} hidden={o.id !== choisi}>
           <header>
-            <h3>{o.nom}</h3>
+            <h3>
+              {o.nom}
+              {parOutil[o.id].map((e) => (
+                <span key={e.id} className="tag c-brass simu-tag-titre">
+                  {e.nom}
+                </span>
+              ))}
+            </h3>
             <p>{o.aide}</p>
           </header>
           {contenu[o.id]}

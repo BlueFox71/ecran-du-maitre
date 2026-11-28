@@ -299,7 +299,7 @@ simple dans `Annexes\`. Le MJ les ajoute ensuite à sa liste d’annexes dans le
 
 ## 12. Ce que tu ne peux pas faire par fichier
 
-Il faut le logiciel pour : créer un lieu et son plan (murs, portes, lumières, atelier),
+Il faut le logiciel pour : créer un lieu et son plan (murs, portes, lumières, construction),
 créer un objet et le poser, mettre un document dans la pochette, rattacher objets, PNJ et
 moments aux cartes d’un lieu, régler les portraits et les couleurs, placer les pions, poser
 les sons. Pour tout ça, **prépare et décris** : le MJ le fait dans le logiciel.

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Un objet peut être un EMF ou un thermomètre : les joueurs le portent, s'en servent depuis l'onglet Objets du téléphone, le posent et le ramassent sur le plan ; il mesure les zones peintes dans l'atelier, le MJ peut en prendre le contrôle, et le PC fait entendre chaque EMF selon la distance au pion le plus proche.
+**Goal:** Un objet peut être un EMF ou un thermomètre : les joueurs le portent, s'en servent depuis l'onglet Objets du téléphone, le posent et le ramassent sur le plan ; il mesure les zones peintes dans la construction, le MJ peut en prendre le contrôle, et le PC fait entendre chaque EMF selon la distance au pion le plus proche.
 
 **Architecture:** La logique pure (lecture des calques, atténuation, repères) vit dans `src/shared/chasse.ts`. Le processus principal tient un moteur en mémoire (`src/main/chasse.ts`) qui calcule, pour chaque exemplaire d'objet-outil, sa position, sa valeur (zones ou contrôle du MJ) et son gain sonore, et le diffuse au MJ (IPC `chasse:state`), aux téléphones (état SSE) et à l'écran de la table (`DisplayState`). Les clients ne reçoivent que la valeur cible ; l'animation vivante (fluctuations, rafales, glissement de température) reste locale, avec `emf.ts` / `temperature.ts` existants.
 
@@ -75,8 +75,8 @@
 ### Task 2: Les calques dans la construction
 
 **Files:**
-- Modify: `src/shared/atelier.ts` (`Construction` ~l.118, `lireConstruction` ~l.522)
-- Test: `src/shared/atelier.test.ts`
+- Modify: `src/shared/construction.ts` (`Construction` ~l.118, `lireConstruction` ~l.522)
+- Test: `src/shared/construction.test.ts`
 
 **Interfaces:**
 - Consumes: `TraitMesure` (Task 1).
@@ -84,13 +84,13 @@
 
 - [ ] **Step 1: Failing test** `lireConstruction garde les calques de mesure` : un brut avec `emf: [{id:'a', valeur: 4, rayon: 1, pts: [[2,2]]}, {id:'g', valeur: null, rayon: 1, pts: [[2,2]]}]`, `temperature: [{id:'t', valeur: -5, rayon: 2, pts: [[1,1]]}]`, `ambiante: 12` ressort à l'identique ; un trait EMF à `valeur: 9` est borné à 5, à `0` est écarté ; un trait sans `pts` ou `rayon ≤ 0` est écarté ; température bornée à [-20, 35] ; `ambiante` absente ou non finie → absente ; une construction sans ces champs n'en gagne pas.
 
-- [ ] **Step 2: Run** `npm test -- src/shared/atelier.test.ts` — Expected: FAIL.
+- [ ] **Step 2: Run** `npm test -- src/shared/construction.test.ts` — Expected: FAIL.
 
 - [ ] **Step 3: Étendre `Construction` et `lireConstruction`** (mêmes gardes que `sols` : `texte(id)`, `points(pts, 1)`, `fini(rayon) && rayon > 0` ; EMF arrondi à l'entier 1–5).
 
 - [ ] **Step 4: Run** — Expected: PASS.
 
-- [ ] **Step 5: Commit** `feat(atelier): calques EMF et température dans la construction`.
+- [ ] **Step 5: Commit** `feat(construction): calques EMF et température dans la construction`.
 
 ---
 
@@ -173,7 +173,7 @@ Règles (du spec) :
 
 - [ ] **Step 3: Implement `src/main/chasse.ts`** (état en mémoire : `Map<placementId, valeur>` pour le contrôle, dernier état diffusé pour la comparaison) ; `ecouterPions` devient une liste d'écouteurs (le sons existant continue de marcher).
 
-- [ ] **Step 4: Brancher les recalculs** : `chasse.brancher()` au démarrage (là où `sons.brancher()` est appelé) ; `chasse.recalculer()` après chaque geste d'objet venu du téléphone (`equiper`, `allumer`, `prendre`, `remettre` dans `mobile.ts` ~l.1385–1502), après l'IPC qui modifie objets/exemplaires côté MJ (chercher les `versMj('objets:changes'` et les handlers IPC d'objets dans `src/main/ipc/index.ts`), après `atelier.enregistrer`.
+- [ ] **Step 4: Brancher les recalculs** : `chasse.brancher()` au démarrage (là où `sons.brancher()` est appelé) ; `chasse.recalculer()` après chaque geste d'objet venu du téléphone (`equiper`, `allumer`, `prendre`, `remettre` dans `mobile.ts` ~l.1385–1502), après l'IPC qui modifie objets/exemplaires côté MJ (chercher les `versMj('objets:changes'` et les handlers IPC d'objets dans `src/main/ipc/index.ts`), après `construction.enregistrer`.
 
 - [ ] **Step 5: Run** `npm test` — Expected: tout PASS.
 
@@ -241,21 +241,21 @@ Règles (du spec) :
 
 ---
 
-### Task 8: Peindre les calques dans l'atelier (étape Objets)
+### Task 8: Peindre les calques dans la construction (étape Objets)
 
 **Files:**
-- Create: `src/renderer/src/mj/atelier/etapes/Mesures.tsx` — le pinceau des calques, monté par l'étape Objets
-- Modify: `src/renderer/src/mj/atelier/etapes/Deco.tsx` (un sélecteur en tête de panneau : **Objets · EMF · Température**), `src/renderer/src/mj/atelier/rendu.ts` (dessin du calque actif par-dessus la construction, dans l'atelier seulement)
+- Create: `src/renderer/src/mj/construction/etapes/Mesures.tsx` — le pinceau des calques, monté par l'étape Objets
+- Modify: `src/renderer/src/mj/construction/etapes/Deco.tsx` (un sélecteur en tête de panneau : **Objets · EMF · Température**), `src/renderer/src/mj/construction/rendu.ts` (dessin du calque actif par-dessus la construction, dans la construction seulement)
 
 **Interfaces:**
-- Consumes: `TraitMesure`, `Construction.emf/temperature/ambiante` (Task 2) ; `PropsEtape` (`src/renderer/src/mj/modules/Atelier.tsx:39`) ; le geste d'aérosol de `src/renderer/src/mj/atelier/etapes/Sol.tsx:103-120` (un point tous les quarts de rayon, trait validé au relâcher).
+- Consumes: `TraitMesure`, `Construction.emf/temperature/ambiante` (Task 2) ; `PropsEtape` (`src/renderer/src/mj/modules/Construction.tsx:39`) ; le geste d'aérosol de `src/renderer/src/mj/construction/etapes/Sol.tsx:103-120` (un point tous les quarts de rayon, trait validé au relâcher).
 - Produces: `EtapeMesures(props: PropsEtape & { calque: 'emf' | 'temperature' }): JSX.Element`.
 
 - [ ] **Step 1:** Mode EMF : cinq pastilles 1–5 aux couleurs de `LEDS_EMF`, Gomme, taille du pinceau (comme le sol). Chaque trait relâché s'ajoute à `c.emf` (`valeur` choisie, ou `null` pour la gomme) via `co.modifier`.
 - [ ] **Step 2:** Mode Température : un champ de valeur en °C (−20 à 35, pas de 1), Gomme, taille du pinceau, et le réglage **Température ambiante** (`c.ambiante`, 18 par défaut) avec une phrase d'aide : « Hors des zones peintes, le thermomètre lit cette température. »
 - [ ] **Step 3:** Rendu : dans le mode actif seulement, chaque trait dessiné en disques semi-transparents de sa couleur (EMF : couleur du niveau ; température : bleu → rouge), dans l'ordre (le dernier par-dessus) ; la gomme découpe (`destination-out`). Rien n'en sort dans l'image enregistrée du plan.
 - [ ] **Step 4: Vérifier** `npm run dev` sur la séance de référence « La scierie » : peindre, gommer, enregistrer, rouvrir — les calques sont retrouvés et n'apparaissent pas sur l'image du plan.
-- [ ] **Step 5: Commit** `feat(atelier): peindre les zones EMF et température`.
+- [ ] **Step 5: Commit** `feat(construction): peindre les zones EMF et température`.
 
 ---
 

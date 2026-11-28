@@ -47,7 +47,7 @@ export type ViewId =
   | 'editor'
   | 'places'
   | 'plans'
-  | 'atelier'
+  | 'construction'
   | 'objets'
   /** L'EMF du chasseur de fantômes, sous les Objets. */
   | 'emf'
@@ -200,16 +200,16 @@ interface State {
 
   /** Document ouvert dans l'éditeur. */
   editingItemId: number | null
-  /** Le lieu ouvert dans l'atelier (toujours un lieu bâti). */
-  atelierLieuId: number | null
-  /** La page d'où l'on est venu à l'atelier : on y revient en sortant. */
-  atelierRetour: 'places' | 'plans'
-  /** Le lieu à rouvrir en revenant de l'atelier ; Lieux ou Plans le prennent puis l'effacent. */
+  /** Le lieu ouvert dans la construction (toujours un lieu bâti). */
+  constructionLieuId: number | null
+  /** La page d'où l'on est venu à la construction : on y revient en sortant. */
+  constructionRetour: 'places' | 'plans'
+  /** Le lieu à rouvrir en revenant de la construction ; Lieux ou Plans le prennent puis l'effacent. */
   lieuARouvrir: number | null
 
   setView: (v: ViewId) => void
-  /** Ouvre l'atelier sur un lieu bâti ; `null` en sort, vers la page d'où l'on venait. */
-  ouvrirAtelier: (placeId: number | null) => void
+  /** Ouvre la construction sur un lieu bâti ; `null` en sort, vers la page d'où l'on venait. */
+  ouvrirConstruction: (placeId: number | null) => void
   /** Lieux ou Plans a repris le lieu à rouvrir. */
   lieuRouvert: () => void
   setTransition: (t: Transition) => void
@@ -356,21 +356,21 @@ export const useStore = create<State>((set, get) => ({
   rollStats: { total: 0, judged: 0, success: 0, fumble: 0, rate: 0 },
 
   editingItemId: null,
-  atelierLieuId: null,
-  atelierRetour: 'plans',
+  constructionLieuId: null,
+  constructionRetour: 'plans',
   lieuARouvrir: null,
 
   setView: (v) => set({ view: v }),
-  /* L'atelier n'a plus de page à lui : il s'ouvre sur un lieu depuis Lieux
+  /* La construction n'a plus de page à lui : il s'ouvre sur un lieu depuis Lieux
      ou Plans, et y ramène, sur ce même lieu. */
-  ouvrirAtelier: (placeId) =>
+  ouvrirConstruction: (placeId) =>
     set((s) =>
       placeId === null
-        ? { view: s.atelierRetour, atelierLieuId: null, lieuARouvrir: s.atelierLieuId }
+        ? { view: s.constructionRetour, constructionLieuId: null, lieuARouvrir: s.constructionLieuId }
         : {
-            view: 'atelier',
-            atelierLieuId: placeId,
-            atelierRetour: s.view === 'places' ? 'places' : s.view === 'atelier' ? s.atelierRetour : 'plans'
+            view: 'construction',
+            constructionLieuId: placeId,
+            constructionRetour: s.view === 'places' ? 'places' : s.view === 'construction' ? s.constructionRetour : 'plans'
           }
     ),
   lieuRouvert: () => set({ lieuARouvrir: null }),

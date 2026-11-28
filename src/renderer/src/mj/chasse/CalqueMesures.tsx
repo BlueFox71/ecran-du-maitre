@@ -4,13 +4,13 @@
  *
  * On colorie le plan entier, librement, sans tenir compte des pièces ;
  * repeindre par-dessus remplace. Les traits vivent dans la construction du
- * lieu bâti, mesurés en cases de l'atelier (`Construction.emf`,
+ * lieu bâti, mesurés en cases de la construction (`Construction.emf`,
  * `.temperature`) : c'est là que le moteur des outils les lit. Ils ne se
  * dessinent que sur ce calque, pour le MJ : ni l'image du plan, ni l'écran
  * des joueurs ne les montrent.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { nouvelId, type Construction, type PointCase } from '@shared/atelier'
+import { nouvelId, type Construction, type PointCase } from '@shared/construction'
 import {
   AMBIANTE_DEFAUT,
   TEMPERATURE_MAX,
@@ -205,7 +205,7 @@ export function useMesures(placeId: number, bati: boolean, arme: boolean) {
   useEffect(() => {
     if (!bati) return setC(null)
     let vivant = true
-    void window.jdr.atelier.de(placeId).then((x) => {
+    void window.jdr.construction.de(placeId).then((x) => {
       if (!vivant) return
       setC(
         x
@@ -228,7 +228,7 @@ export function useMesures(placeId: number, bati: boolean, arme: boolean) {
   const ecrire = useCallback(
     async (m: Mesures): Promise<void> => {
       setC((x) => (x ? { ...x, m } : x))
-      const r = await window.jdr.atelier.mesures(placeId, m)
+      const r = await window.jdr.construction.mesures(placeId, m)
       setC((x) => (x && x.placeId === placeId ? { ...x, m: r } : x))
     },
     [placeId]
@@ -329,7 +329,7 @@ export function CalqueMesures({ z, arme }: { z: MesuresDuPlan; arme: boolean }):
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.clearRect(0, 0, cv.width, cv.height)
     if (!w || !h) return
-    /* Le repère en cases, comme dans l'atelier. */
+    /* Le repère en cases, comme dans la construction. */
     const kx = (w * dpr) / z.largeur
     const ky = (h * dpr) / z.hauteur
     ctx.setTransform(kx, 0, 0, ky, 0, 0)

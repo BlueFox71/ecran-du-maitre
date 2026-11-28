@@ -2,10 +2,15 @@
  * Le carnet des chasseurs, côté réglages : les indices et les entités que les
  * joueurs entourent ou barrent sur leur téléphone. On les écrit ici, on les
  * renomme, on les range ; ils partent aussitôt sur les téléphones. Rien ne se
- * déduit : c'est le livre des fantômes qui fait le travail.
+ * déduit côté joueurs : c'est le livre des fantômes qui fait le travail.
+ *
+ * Le MJ, lui, peut noter ici son grimoire — l'outil qui révèle chaque indice,
+ * les indices de chaque entité. Il ne quitte pas le poste ; il sert aux tags
+ * de l'écran « Outils de chasse ».
  */
 import { useEffect, useState } from 'react'
-import type { CarnetVu, ElementCarnet, GenreCarnet } from '@shared/carnetChasse'
+import { OUTILS_INDICE, estOutilIndice, type CarnetVu, type ElementCarnet, type GenreCarnet } from '@shared/carnetChasse'
+import { useGrimoire } from '../../../chasse/grimoire'
 import type { Reglage } from '../registre'
 
 /** Les lignes du carnet, relues à chaque changement — d'ici, d'un téléphone ou d'un Ctrl+Z (le serveur prévient). */
@@ -50,11 +55,50 @@ function NomEnPlace({ el, onRenommer }: { el: ElementCarnet; onRenommer: (nom: s
   )
 }
 
+/**
+ * Le comportement d'une entité : une note du MJ, qui part quand on quitte le
+ * champ. Échap rend le texte d'avant.
+ */
+function ComportementEnPlace({
+  nom,
+  texte,
+  onPoser
+}: {
+  nom: string
+  texte: string
+  onPoser: (t: string) => void
+}): JSX.Element {
+  const [v, setV] = useState(texte)
+  useEffect(() => setV(texte), [texte])
+  return (
+    <textarea
+      className="cn-comportement"
+      value={v}
+      rows={2}
+      placeholder="Son comportement : ce qu’elle fait, ce qui l’énerve, ce qui l’arrête…"
+      aria-label={`Comportement de ${nom}`}
+      onChange={(e) => setV(e.target.value)}
+      onBlur={() => {
+        if (v.trim() !== texte.trim()) onPoser(v)
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') setV(texte)
+      }}
+    />
+  )
+}
+
 function Liste({ genre }: { genre: GenreCarnet }): JSX.Element {
   const [carnet, setCarnet] = useCarnet()
+  const [{ grimoire }, appliquer] = useGrimoire()
   const [neuf, setNeuf] = useState('')
   const api = window.jdr.carnetChasse
   const lignes = (carnet?.elements ?? []).filter((e) => e.genre === genre)
+  const indices = (carnet?.elements ?? []).filter((e) => e.genre === 'indice')
+  const outilDe = new Map(grimoire.outils.map((o) => [o.indiceId, o.outil]))
+  const comportementDe = new Map(grimoire.comportements.map((c) => [c.entiteId, c.texte]))
+  const lie = (entiteId: number, indiceId: number): boolean =>
+    grimoire.liens.some((l) => l.entiteId === entiteId && l.indiceId === indiceId)
 
   const deplacer = (i: number, de: -1 | 1): void => {
     const ids = lignes.map((e) => e.id)
@@ -72,8 +116,28 @@ function Liste({ genre }: { genre: GenreCarnet }): JSX.Element {
   return (
     <div className="cn-liste">
       {lignes.map((el, i) => (
-        <div key={el.id} className="cn-ligne">
+        <div key={el.id} className="cn-bloc">
+        <div className="cn-ligne">
           <NomEnPlace el={el} onRenommer={(nom) => void api.renommer(el.id, nom).then(setCarnet)} />
+          {genre === 'indice' ? (
+            <select
+              className="cn-outil"
+              value={outilDe.get(el.id) ?? ''}
+              aria-label={`Outil qui révèle ${el.nom}`}
+              title="L’outil de chasse qui révèle cet indice"
+              onChange={(e) => {
+                const v = e.target.value
+                appliquer(api.poserOutil(el.id, estOutilIndice(v) ? v : null))
+              }}
+            >
+              <option value="">Aucun outil</option>
+              {OUTILS_INDICE.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.nom}
+                </option>
+              ))}
+            </select>
+          ) : null}
           <button
             className="btn btn-sm btn-ghost"
             disabled={i === 0}
@@ -100,6 +164,31 @@ function Liste({ genre }: { genre: GenreCarnet }): JSX.Element {
           >
             ✕
           </button>
+        </div>
+        {genre === 'entite' && indices.length ? (
+          <div className="cn-indices" role="group" aria-label={`Indices que laisse ${el.nom}`}>
+            {indices.map((ind) => {
+              const on = lie(el.id, ind.id)
+              return (
+                <button
+                  key={ind.id}
+                  className={`tag${on ? ' on' : ''}`}
+                  aria-pressed={on}
+                  onClick={() => appliquer(api.lier(el.id, ind.id, !on))}
+                >
+                  {ind.nom}
+                </button>
+              )
+            })}
+          </div>
+        ) : null}
+        {genre === 'entite' ? (
+          <ComportementEnPlace
+            nom={el.nom}
+            texte={comportementDe.get(el.id) ?? ''}
+            onPoser={(t) => appliquer(api.poserComportement(el.id, t))}
+          />
+        ) : null}
         </div>
       ))}
       {!lignes.length ? (
@@ -129,8 +218,8 @@ export const reglages: Reglage[] = [
     id: 'carnet.indices',
     rubrique: 'carnet',
     nom: 'Indices',
-    aide: 'Ce que les joueurs constatent avec leurs outils, à entourer ou à barrer.',
-    mots: ['indice', 'preuve', 'emf', 'spirit box', 'phasmo'],
+    aide: 'Ce que les joueurs constatent avec leurs outils, à entourer ou à barrer. L’outil rattaché à un indice fait apparaître, dans Outils de chasse, les entités qui le laissent.',
+    mots: ['indice', 'preuve', 'emf', 'spirit box', 'phasmo', 'outil', 'thermomètre', 'planche', 'livre', 'tarot'],
     pleine: true,
     Cmd: function Indices() {
       return <Liste genre="indice" />
@@ -140,8 +229,8 @@ export const reglages: Reglage[] = [
     id: 'carnet.entites',
     rubrique: 'carnet',
     nom: 'Entités',
-    aide: 'Les types d’entités du livre des fantômes, à entourer ou à barrer.',
-    mots: ['entité', 'fantôme', 'type', 'démon', 'phasmo'],
+    aide: 'Les types d’entités du livre des fantômes, à entourer ou à barrer. Sous chacune, coche les indices qu’elle laisse et note son comportement — les joueurs n’en voient rien.',
+    mots: ['entité', 'fantôme', 'type', 'démon', 'phasmo', 'indice', 'associer', 'lien', 'comportement'],
     pleine: true,
     Cmd: function Entites() {
       return <Liste genre="entite" />

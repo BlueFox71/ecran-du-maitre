@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { constructionVide, type Construction } from './atelier'
+import { constructionVide, type Construction } from './construction'
 import { calqueDEssai, lueurDeLampe } from './essai'
 import type { CalqueBrouillard } from './types'
 

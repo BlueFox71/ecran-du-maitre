@@ -29,11 +29,15 @@ import { copieReduite, vignettesDir } from './vault'
 import { plageDemandee } from './plage'
 import * as chars from './db/repos/characters'
 import * as players from './db/repos/players'
-import { listPionsVus, movePion, tournerPion } from './db/repos/pions'
+import { addPion, listPionsVus, movePion, tournerPion } from './db/repos/pions'
+import { listPoints } from './db/repos/passages'
+import { getPlace } from './db/repos/places'
+import { passageSous, pointDArrivee, questionDuPassage } from '@shared/passages'
+import { pionSurPlan, planVersPion } from '@shared/chasse'
 import { calqueDe } from './db/repos/murs'
 import { echelleDe, planDe } from './db/repos/echelle'
 import { barrieres, cheminContraint, distanceAuSegment, RAYON_PION, type Pt } from '@shared/murs'
-import { bordsOuverture } from '@shared/ouvertures'
+import { bordsOuverture, DEVANT_LA_PORTE } from '@shared/ouvertures'
 import { classerAdresses } from '@shared/adresses'
 import { porteFranchissable, type DemandePorte, type Ouverture, type PointMur } from '@shared/types'
 import * as ouvertures from './db/repos/ouvertures'
@@ -234,6 +238,14 @@ function supprimerAppareil(id: number): boolean {
 
 export function revokeDevice(id: number): void {
   if (supprimerAppareil(id)) prevenirMj()
+}
+
+/** Couper tous les appareils de la campagne : chacun devra rescanner. */
+export function revokeAllDevices(): void {
+  const ids = info().devices.map((d) => d.id)
+  let un = false
+  for (const id of ids) un = supprimerAppareil(id) || un
+  if (un) prevenirMj()
 }
 
 /** Le jeton présenté par un téléphone, s'il vaut encore quelque chose. */
@@ -474,13 +486,6 @@ const nudges = (): MobileNudge[] =>
    ============================================================ */
 
 /**
- * Jusqu'où un pion est « devant » une porte, en part du plus grand côté du
- * plan. Un peu plus que le contact : le pion s'arrête au ras du battant, et la
- * question doit déjà être posée quand il y bute.
- */
-const DEVANT_LA_PORTE = 0.035
-
-/**
  * Une demande par joueur, au plus — son pion n'est devant qu'une porte à la
  * fois. `refusee` : le MJ a dit non, on ne repose pas la question tant que le
  * pion ne s'est pas éloigné de cette porte-là.
@@ -494,17 +499,26 @@ const listeDemandesPorte = (): DemandePorte[] =>
 
 const prevenirPortes = (): void => versMj('mobile:portes', listeDemandesPorte())
 
-/** La porte fermée la plus proche du pion, s'il est devant. */
-function porteDevant(placeId: number, pion: { x: number; y: number }): Ouverture | null {
+/**
+ * La porte la plus proche du pion parmi celles que `garder` retient, s'il est
+ * devant. `marge` élargit un peu la portée : le téléphone juge au plus juste,
+ * le poste ne doit pas lui refuser un geste pour un pas d'écart.
+ */
+function porteDevant(
+  placeId: number,
+  pion: { x: number; y: number },
+  garder: (o: Ouverture) => boolean,
+  marge = 1
+): Ouverture | null {
   const cal = calqueDe(placeId)
   if (!cal.ouvertures.length) return null
   const { w, h } = repereDuPlan(placeId)
   const murs = new Map(cal.murs.map((m) => [m.id, m]))
   const p = { x: pion.x * w, y: pion.y * h }
-  const portee = Math.max(w, h) * DEVANT_LA_PORTE
+  const portee = Math.max(w, h) * DEVANT_LA_PORTE * marge
   let meilleure: { o: Ouverture; d: number } | null = null
   for (const o of cal.ouvertures) {
-    if (o.nature !== 'porte' || porteFranchissable(o)) continue
+    if (o.nature !== 'porte' || !garder(o)) continue
     const m = murs.get(o.murId)
     if (!m) continue
     const { a, b } = bordsOuverture(m, o)
@@ -514,14 +528,18 @@ function porteDevant(placeId: number, pion: { x: number; y: number }): Ouverture
   return meilleure?.o ?? null
 }
 
-/** Le pion d'un joueur vient de bouger : est-il arrivé devant une porte close ? */
+/**
+ * Le pion d'un joueur vient de bouger : est-il arrivé devant une porte
+ * verrouillée ? Les autres, il les pousse lui-même depuis son téléphone
+ * (`/api/porte`) : le MJ n'est dérangé que pour celles qui lui résistent.
+ */
 function surveillerPorte(
   placeId: number,
   joueur: { id: number; color: string | null },
   perso: { name: string },
   pion: { x: number; y: number }
 ): void {
-  const o = porteDevant(placeId, pion)
+  const o = porteDevant(placeId, pion, (o) => o.verrouillee)
   const avant = demandesPorte.get(joueur.id)
   if (!o) {
     if (avant) {
@@ -554,23 +572,60 @@ export function repondrePorte(playerId: number, ouvrir: boolean): void {
   if (ouvrir) {
     ouvertures.updateOuverture(d.ouvertureId, { ouverte: true, verrouillee: false })
     demandesPorte.delete(playerId)
-    chasse.plansChanges()
-    chasse.recalculer(false)
-    display.calqueABouge()
-    revoirDemandesPorte()
+    porteABouge()
   } else d.refusee = true
   prevenirPortes()
 }
 
+/** Une porte s'est ouverte ou fermée : la chasse, la table et les téléphones relisent. */
+function porteABouge(): void {
+  chasse.plansChanges()
+  chasse.recalculer(false)
+  display.calqueABouge()
+  revoirDemandesPorte()
+}
+
 /**
- * Une porte s'est ouverte ailleurs — à la Régie, ou par la réponse à un autre
- * joueur : les demandes qui l'attendaient n'ont plus d'objet.
+ * Le joueur ouvre ou referme une porte devant son pion. Seulement une porte
+ * que le MJ n'a pas verrouillée — celles-là passent par lui — et seulement
+ * sur le lieu à l'écran, avec son pion devant : le téléphone ne pousse pas
+ * une porte à l'autre bout de la maison.
+ */
+function basculerPorte(res: ServerResponse, url: URL, corps: any): void {
+  const ap = exige(res, url)
+  if (!ap) return
+  const joueur = players.getPlayer(ap.playerId)
+  const perso = joueur?.characterId != null ? chars.getCharacter(joueur.characterId) : null
+  if (!perso) return json(res, 409, { erreur: 'Aucun personnage ne t’est attribué.' })
+
+  const d = display.getState()
+  if (d.frozen) return json(res, 409, { erreur: 'gele' })
+  if (d.placeId == null) return json(res, 409, { erreur: 'Aucun lieu à l’écran.' })
+  const mien = listPionsVus(d.placeId).find((p) => p.characterId === perso.id)
+  if (!mien) return json(res, 409, { erreur: 'Ton pion n’est pas sur ce lieu.' })
+
+  const id = Number(corps.ouvertureId)
+  const ouvrir = corps.ouvrir === true
+  const o = porteDevant(d.placeId, pionVersPlan(d.placeId, mien), (o) => o.id === id, 1.25)
+  if (!o) return json(res, 409, { erreur: 'Ton pion n’est plus devant cette porte.' })
+  if (o.verrouillee) return json(res, 403, { erreur: 'Porte verrouillée : le maître du jeu est prévenu.' })
+  if (o.ouverte !== ouvrir) {
+    ouvertures.updateOuverture(o.id, { ouverte: ouvrir })
+    porteABouge()
+  }
+  json(res, 200, { ok: true })
+}
+
+/**
+ * Une porte a bougé ailleurs — à la Régie, ou par la réponse à un autre
+ * joueur : les demandes qui l'attendaient n'ont plus d'objet. Une porte que le
+ * MJ vient de déverrouiller non plus : le joueur l'ouvre désormais lui-même.
  */
 export function revoirDemandesPorte(): void {
   let change = false
   for (const [id, d] of demandesPorte) {
     const o = ouvertures.getOuverture(d.ouvertureId)
-    if (!o || porteFranchissable(o)) {
+    if (!o || porteFranchissable(o) || !o.verrouillee) {
       demandesPorte.delete(id)
       change = true
     } else if (o.verrouillee !== d.verrouillee || (o.nom?.trim() || 'Porte') !== d.porte) {
@@ -584,6 +639,94 @@ export function revoirDemandesPorte(): void {
 
 /** Ce que le MJ doit trancher, à l'instant — relu à l'ouverture de sa fenêtre. */
 export const demandesDePorte = (): DemandePorte[] => listeDemandesPorte()
+
+/* ============================================================
+   « Descendre ? » — les passages d'un plan à l'autre
+   ============================================================ */
+
+/**
+ * Le passage où se tient le pion de chaque joueur, s'il en a un sous lui. La
+ * question ne se pose qu'en **entrant** dans le rond : celui qui a dit non, ou
+ * qui vient d'arriver par l'escalier, ne la revoit qu'après s'en être éloigné.
+ */
+const dansLePassage = new Map<number, number>()
+/** La question posée au joueur, en attente de son oui ou de son non. */
+const passagesOfferts = new Map<number, number>()
+
+/** Le pion d'un joueur vient de bouger sur le plan `placeId` : arrive-t-il sur un passage ? */
+function surveillerPassage(placeId: number, playerId: number, pion: { x: number; y: number }): void {
+  const plan = planDe(placeId)
+  const { w, h } = repereDuPlan(plan)
+  const p = passageSous(listPoints(plan), pion, h / w)
+  const avant = passagesOfferts.get(playerId)
+  if (!p) {
+    dansLePassage.delete(playerId)
+    if (avant != null) passagesOfferts.delete(playerId)
+    return
+  }
+  if (dansLePassage.get(playerId) === p.id) return
+  dansLePassage.set(playerId, p.id)
+  passagesOfferts.set(playerId, p.id)
+  /* Le pion qui marche diffuse déjà ; la question part avec lui. */
+}
+
+/** La question à montrer à ce joueur, s'il en a une. */
+function passageOffert(playerId: number, placeId: number | null): { id: number; question: string } | null {
+  const id = passagesOfferts.get(playerId)
+  if (id == null || placeId == null) return null
+  const p = listPoints(planDe(placeId)).find((x) => x.id === id)
+  if (!p || p.versPlaceId == null) return null
+  const ici = getPlace(p.placeId)?.name ?? ''
+  const la = getPlace(p.versPlaceId)?.name ?? ''
+  return { id: p.id, question: questionDuPassage(p, ici, la) }
+}
+
+/**
+ * Sa réponse. Oui : son pion quitte ce plan pour l'autre, sur le passage qui
+ * en revient (sinon au point de départ), sans attendre le MJ — qui est
+ * seulement prévenu. Le plan à l'écran ne change pas : le joueur reste dans le
+ * noir tant que le MJ n'a pas mis l'autre plan à l'écran.
+ */
+function repondrePassage(res: ServerResponse, url: URL, corps: any): void {
+  const ap = exige(res, url)
+  if (!ap) return
+  const joueur = players.getPlayer(ap.playerId)
+  const perso = joueur?.characterId != null ? chars.getCharacter(joueur.characterId) : null
+  if (!perso) return json(res, 409, { erreur: 'Aucun personnage ne t’est attribué.' })
+  const id = Number(corps.id)
+  if (passagesOfferts.get(ap.playerId) !== id) return json(res, 409, { erreur: 'Tu n’es plus sur ce passage.' })
+  passagesOfferts.delete(ap.playerId)
+  if (corps.oui !== true) {
+    broadcast()
+    return json(res, 200, { ok: true })
+  }
+
+  const d = display.getState()
+  if (d.frozen) return json(res, 409, { erreur: 'gele' })
+  const p = d.placeId != null ? listPoints(planDe(d.placeId)).find((x) => x.id === id) : undefined
+  const mien = d.placeId != null ? listPionsVus(d.placeId).find((x) => x.characterId === perso.id) : undefined
+  if (!p || p.versPlaceId == null || !mien) return json(res, 409, { erreur: 'Ton pion n’est plus sur ce passage.' })
+  const vers = getPlace(p.versPlaceId)
+  const arrivee = vers ? pointDArrivee(listPoints(vers.id), p.placeId) : null
+  if (!vers || !arrivee) {
+    versMj('mobile:passage', {
+      nom: perso.name,
+      vers: vers?.name ?? 'un plan disparu',
+      erreur: `${vers?.name ?? 'Ce plan'} n’a ni point de départ ni passage de retour : ${perso.name} reste où il est.`,
+      couleur: null
+    })
+    return json(res, 409, { erreur: 'Le maître du jeu n’a pas encore préparé l’arrivée : demande-lui.' })
+  }
+
+  addPion({ placeId: vers.id, characterId: perso.id, ...planVersPionDuLieu(vers.id, arrivee) })
+  /* Arrivé sur l'escalier qui remonte : pas de « Monter ? » tant qu'il n'en est pas sorti. */
+  if (arrivee.passageId != null) dansLePassage.set(ap.playerId, arrivee.passageId)
+  else dansLePassage.delete(ap.playerId)
+  versMj('mobile:passage', { nom: perso.name, vers: vers.name, erreur: null, couleur: joueur?.color ?? null })
+  display.refreshPions()
+  broadcast()
+  json(res, 200, { ok: true })
+}
 
 /* ============================================================
    Ce que les téléphones apprennent du PC
@@ -836,8 +979,8 @@ function etatJoueur(
         label: p.label,
         initials: p.initials,
         color: p.color,
-        x: p.x,
-        y: p.y,
+        /* En fractions de la carte : c'est elle seule que le téléphone montre. */
+        ...pionVersPlan(placeId!, p),
         /* Le cap : sans lui le téléphone ne saurait pas dessiner les regards,
            et l'ombre qu'il montrerait ne serait pas celle de la table. */
         rotation: p.rotation,
@@ -880,6 +1023,8 @@ function etatJoueur(
           }))
         }
       : null,
+    /* Arrivé sur un passage : « Descendre ? », oui ou non. */
+    passage: joueur ? passageOffert(joueur.id, placeId) : null,
     /* Le pion qui joue porte un halo sur le plan du téléphone aussi. */
     pionEnJeuId: d.frozen ? null : (d.tour?.pionEnJeuId ?? null),
     /* Le MJ a invité à préparer son personnage : la règle, et où il en est. */
@@ -986,6 +1131,24 @@ export function repereDuPlan(placeId: number): { w: number; h: number } {
   return l.w && l.h ? { w: l.w, h: l.h } : { w: 1000, h: 1000 }
 }
 
+/**
+ * Les deux repères d'un pion. Il est **rangé** en fractions de l'écran des
+ * joueurs (voir `display.ratioEcran`) ; le téléphone, lui, montre la carte
+ * seule et parle en fractions de la carte — comme les murs, les portes et les
+ * passages. On traduit à la frontière, dans les deux sens : sans cela, sur un
+ * plan qui n'a pas les proportions de l'écran, le pion n'est pas au même
+ * endroit à la table et dans la main du joueur.
+ */
+export function pionVersPlan(placeId: number, p: { x: number; y: number }): { x: number; y: number } {
+  const { w, h } = repereDuPlan(placeId)
+  return pionSurPlan(p, w / h, display.ratioEcran())
+}
+export function planVersPionDuLieu(placeId: number, p: { x: number; y: number }): { x: number; y: number } {
+  const { w, h } = repereDuPlan(placeId)
+  const q = planVersPion(p, w / h, display.ratioEcran())
+  return { x: Math.max(0, Math.min(1, q.x)), y: Math.max(0, Math.min(1, q.y)) }
+}
+
 function portraitDe(itemId: number | null): string | null {
   if (itemId == null) return null
   const r = getDb().prepare(`SELECT rel_path FROM item WHERE id = ?`).get(itemId) as
@@ -1066,6 +1229,8 @@ function router(req: IncomingMessage, res: ServerResponse): void {
        diffusion un envoi neuf vers chaque téléphone. */
     if (chemin === '/api/heure') return json(res, 200, { t: Date.now() })
     if (chemin === '/api/pion') return void lireJson(req, res, (b) => pion(res, url, b))
+    if (chemin === '/api/porte') return void lireJson(req, res, (b) => basculerPorte(res, url, b))
+    if (chemin === '/api/passage') return void lireJson(req, res, (b) => repondrePassage(res, url, b))
     if (chemin === '/api/ping') return void lireJson(req, res, (b) => ping(res, url, b))
     if (chemin === '/api/couleur') return void lireJson(req, res, (b) => couleur(res, url, b))
     if (chemin === '/api/pochette/lu') return void lireJson(req, res, (b) => pocheLu(res, url, b))
@@ -1870,9 +2035,12 @@ function pion(res: ServerResponse, url: URL, corps: any): void {
           .map(([qx, qy]) => ({ x: borne(qx), y: borne(qy) }))
       : []
     chemin.push({ x: borne(x), y: borne(y) })
-    const arrive = retenuParLesMurs(d.placeId, mien, chemin)
-    movePion(mien.id, arrive.x, arrive.y)
+    /* Le pas se juge sur la carte, avec les murs ; il se range à l'écran. */
+    const arrive = retenuParLesMurs(d.placeId, pionVersPlan(d.placeId, mien), chemin)
+    const range = planVersPionDuLieu(d.placeId, arrive)
+    movePion(mien.id, range.x, range.y)
     surveillerPorte(d.placeId, joueur!, perso, arrive)
+    surveillerPassage(d.placeId, ap.playerId, arrive)
   }
 
   if (!veutMarcher && !veutTourner) return json(res, 400, { erreur: 'Rien à faire.' })
@@ -1946,8 +2114,10 @@ function ping(res: ServerResponse, url: URL, corps: any): void {
     playerName: joueur.name
   }
 
-  display.sendPing(onde)
-  versMj('mobile:ping', onde)
+  /* La table et le poste du MJ rangent leurs points à l'écran, comme les pions. */
+  const aLEcran = d.placeId != null ? { ...onde, ...planVersPionDuLieu(d.placeId, onde) } : onde
+  display.sendPing(aLEcran)
+  versMj('mobile:ping', aLEcran)
   /* Les autres téléphones la voient aussi : celui qui montre a souvent le nez
      sur son écran, pas sur celui de la table. */
   diffuserPing(onde)

@@ -8,6 +8,8 @@ import { AllurePions } from '../components/AllurePions'
 import { DetailPion } from '../components/DetailPion'
 import { VueSm } from '../santeMentale/VueSm'
 import { BoutonAffichage, useTraitsMj } from '../components/Affichage'
+import { BoutonEntites } from '../components/BoutonEntites'
+import { BulleBouton } from '../components/BulleBouton'
 import { ARTICLES_SITUES, FicheCompacte } from '../components/FicheDuLieu'
 import { BoutonSurligneur, EffacerSurlignage, Surlignable, Surligneur } from '../surligneur'
 import { cible, type Cible } from '@shared/surlignage'
@@ -31,7 +33,7 @@ import { IconPhone, Portables } from '../components/Portables'
 import { TexteCourt } from '../components/TexteCourt'
 import { MotsSecrets } from '../components/MotsSecrets'
 import { CarnetsJoueurs } from '../components/CarnetsJoueurs'
-import { ConsoleDirect } from '../components/ConsoleDirect'
+import { AmbianceDirect } from '../components/ConsoleDirect'
 import { BoutonAttente } from '../components/Attente'
 import { Galerie } from '../components/Galerie'
 import {
@@ -61,7 +63,7 @@ import {
   IconVerrou,
   IconClose,
   IconDoc,
-  IconExpand,
+  IconSoleil,
   IconImage,
   IconPlace,
   IconPorte,
@@ -69,7 +71,6 @@ import {
   IconEye,
   IconCercle,
   IconRetour,
-  IconRotate,
   IconSearch,
   IconNote,
   IconTimeline,
@@ -135,12 +136,13 @@ export function Pupitre(): JSX.Element {
      documents annexes : règles maison, tables, fiches qu'on garde sous la main
      toute la partie —, soit le dossier de la campagne, soit les portables. Ces
      deux derniers prennent toute la colonne : ils n'ont rien à lire à côté. */
-  const [cote, setCote] = useRetenu<'chrono' | 'lieux' | 'annexes' | 'portables' | 'sons'>(
+  const [cote, setCote] = useRetenu<'chrono' | 'lieux' | 'annexes' | 'portables'>(
     'cote',
     'lieux'
   )
-  const plein = cote === 'portables' || cote === 'sons'
-  /* Un onglet retenu qui n'existe plus (l'ancien « Dossier ») : retour aux lieux, le premier. */
+  const plein = cote === 'portables'
+  /* Un onglet retenu qui n'existe plus (l'ancien « Dossier », les Sons partis
+     dans la barre de la scène) : retour aux lieux, le premier. */
   useEffect(() => {
     if (!COTES.some((c) => c.id === cote)) setCote('lieux')
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -482,21 +484,6 @@ export function Pupitre(): JSX.Element {
       ? porteurVu
       : null
 
-  /* Le décalage repart de zéro : une image couchée n'entre plus dans son cadre
-     de la même façon, et un ancien décalage y laisserait voir du vide.
-     L'agrandissement, lui, se garde. */
-  const pivoter = (): void => {
-    if (!vise) return
-    const rot = (((vise.frame.rot ?? 0) + 90) % 360) as 0 | 90 | 180 | 270
-    void window.jdr.display.frame(vise.cell, {
-      zoom: vise.frame.zoom,
-      ox: 0,
-      oy: 0,
-      rot,
-      lum: vise.frame.lum
-    })
-  }
-
   /** Corrige la luminosité de l'image visée, sans toucher à son cadrage. */
   const poseLum = (pct: number): void => {
     if (!vise) return
@@ -651,6 +638,34 @@ export function Pupitre(): JSX.Element {
   )
 
   const placedChars = new Set(edit.pions.map((p) => p.characterId).filter(Boolean))
+
+  /* Le point de départ du plan à l'écran : « Au départ » y pose un joueur,
+     « Tout le groupe au départ » les y range tous. Relu à chaque plan, et à
+     chaque retour du mode plan (on vient peut-être de le poser). */
+  const lieuEdit = s.places.find((p) => p.id === editPlaceId) ?? null
+  const planEdit = lieuEdit?.zone && lieuEdit.parentId != null ? lieuEdit.parentId : editPlaceId
+  const [departIci, setDepartIci] = useState(false)
+  useEffect(() => {
+    if (planEdit == null) return setDepartIci(false)
+    let vivant = true
+    void window.jdr.passages.of(planEdit).then((l) => vivant && setDepartIci(l.some((p) => p.nature === 'depart')))
+    return () => {
+      vivant = false
+    }
+  }, [planEdit, s.view])
+  const leGroupe = reservePions.filter((c) => c.kind !== 'pnj')
+  const auDepart = async (ids: number[]): Promise<void> => {
+    if (editPlaceId == null || !ids.length) return
+    try {
+      await window.jdr.pions.auDepart(editPlaceId, ids)
+      await refreshPresence()
+      await refreshEdit()
+    } catch (e) {
+      s.toast(e instanceof Error ? e.message : String(e), true)
+    }
+  }
+  const choisiAuDepart =
+    choisi?.characterId != null ? (s.characters.find((c) => c.id === choisi.characterId) ?? null) : null
 
   /* ---------------- la matière de ce moment ---------------- */
 
@@ -939,14 +954,11 @@ export function Pupitre(): JSX.Element {
                       ? `${s.places.length} lieux`
                       : cote === 'annexes'
                         ? `${s.annexes.length} documents`
-                        : cote === 'sons'
-                            ? 'touches 1 à 9 · « . » : silence'
-                            : `${s.mobile?.devices.length ?? 0} appareils`}
+                        : `${s.mobile?.devices.length ?? 0} appareils`}
                 </span>
               </div>
             </div>
-            {/* Les sons tiennent la hauteur en trois étages : seul le dernier défile. */}
-            <div className={`pane-body${cote === 'sons' ? ' spx-corps' : ''}`}>
+            <div className="pane-body">
               {cote === 'portables' ? (
                 <>
                   <Portables />
@@ -956,8 +968,6 @@ export function Pupitre(): JSX.Element {
                       d'ici, rattachés au moment en cours. */}
                   <MotsSecrets key={beat?.id ?? 0} beatId={beat?.id ?? null} />
                 </>
-              ) : cote === 'sons' ? (
-                <PanneauSons />
               ) : cote === 'lieux' ? (
                 <div className="fil">
                   <label className="lieux-filtre pu-filtre">
@@ -1399,7 +1409,7 @@ export function Pupitre(): JSX.Element {
           {/* ---- la barre de la régie ---- */}
           <div className="pu-bar stage-bar">
             <button
-              className={`btn btn-sm${voirScene ? ' btn-on' : ''}`}
+              className={`btn btn-sm barre-teinte bt-jade${voirScene ? ' btn-on' : ''}`}
               onClick={basculerScene}
               aria-pressed={voirScene}
               title={
@@ -1421,7 +1431,7 @@ export function Pupitre(): JSX.Element {
             {/* Les sons sous la main sans quitter le fil : le même panneau que
                 l'onglet Sons, en tiroir sur la carte. */}
             <button
-              className={`btn btn-sm${panneau === 'sons' ? ' btn-on' : ''}`}
+              className={`btn btn-sm barre-teinte bt-amethyste${panneau === 'sons' ? ' btn-on' : ''}`}
               onClick={() => basculerPanneau('sons')}
               aria-pressed={panneau === 'sons'}
               title={
@@ -1433,86 +1443,75 @@ export function Pupitre(): JSX.Element {
               <IconNote />
               Sons
             </button>
+            {/* L'ambiance du direct, à côté des sons : la bande du bas n'est plus. */}
+            <AmbianceDirect />
             <BoutonTours />
             <span className="sep" />
-            {/* Sans libellé, comme les dispositions voisines : la barre passait
-                à la ligne dès qu'on lui ajoutait un mot. */}
-            <button
-              className="btn btn-sm pivot"
-              disabled={!pivotable}
-              onClick={pivoter}
-              aria-label="Pivoter d’un quart de tour"
-              title={
+            {/* La luminosité, rangée derrière un soleil : la barre passait à la
+                ligne. Le soleil s'allume quand l'image visée est corrigée. */}
+            <BulleBouton
+              className={`btn-ico barre-teinte bt-brass${lum !== 100 ? ' lum-corrigee' : ''}`}
+              etiquette="Luminosité de l’image"
+              titre={
                 pivotable
-                  ? 'Pivoter d’un quart de tour — sur l’image visée ; double-clic sur l’image pour la remettre droite'
-                  : 'Rien à pivoter sur ce visuel'
+                  ? `Luminosité de l’image visée — ${lum} %`
+                  : 'Luminosité : rien à corriger sur ce visuel'
               }
+              largeur={340}
+              bouton={<IconSoleil />}
             >
-              <IconRotate />
-            </button>
-
-            {/* La luminosité appartient à l'image, pas à l'écran : une carte
-                scannée trop sombre s'éclaircit ici, et la correction la suit
-                partout — au moniteur, chez les joueurs, et si on la bascule. */}
-            <label
-              className={`lum${pivotable ? '' : ' off'}`}
-              title={
-                pivotable
-                  ? 'Éclaircit ou assombrit l’image visée — de 30 % à 250 %'
-                  : 'Rien à corriger sur ce visuel'
-              }
-            >
-              <span className="eyebrow">Luminosité</span>
-              <input
-                type="range"
-                min={LUM_MIN * 100}
-                max={LUM_MAX * 100}
-                step={5}
-                value={lum}
-                disabled={!pivotable}
-                onChange={(e) => poseLum(Number(e.target.value))}
-              />
-              <Valeur
-                className={`val num${lum !== 100 ? ' corrige' : ''}`}
-                value={lum}
-                min={LUM_MIN * 100}
-                max={LUM_MAX * 100}
-                step={5}
-                unite=" %"
-                disabled={!pivotable}
-                label="Luminosité de l’image"
-                onChange={poseLum}
-              />
-              <button
-                type="button"
-                className="btn btn-sm lum-neutre"
-                disabled={!pivotable || lum === 100}
-                onClick={() => poseLum(100)}
-                aria-label="Remettre la luminosité à 100 %"
-                title="Revenir à l’image d’origine — 100 %"
+              {/* La luminosité appartient à l'image, pas à l'écran : une carte
+                  scannée trop sombre s'éclaircit ici, et la correction la suit
+                  partout — au moniteur, chez les joueurs, et si on la bascule. */}
+              <label
+                className={`lum${pivotable ? '' : ' off'}`}
+                title={
+                  pivotable
+                    ? 'Éclaircit ou assombrit l’image visée — de 30 % à 250 %'
+                    : 'Rien à corriger sur ce visuel'
+                }
               >
-                <IconRetour />
-              </button>
-            </label>
+                <span className="eyebrow">Luminosité</span>
+                <input
+                  type="range"
+                  min={LUM_MIN * 100}
+                  max={LUM_MAX * 100}
+                  step={5}
+                  value={lum}
+                  disabled={!pivotable}
+                  onChange={(e) => poseLum(Number(e.target.value))}
+                />
+                <Valeur
+                  className={`val num${lum !== 100 ? ' corrige' : ''}`}
+                  value={lum}
+                  min={LUM_MIN * 100}
+                  max={LUM_MAX * 100}
+                  step={5}
+                  unite=" %"
+                  disabled={!pivotable}
+                  label="Luminosité de l’image"
+                  onChange={poseLum}
+                />
+                <button
+                  type="button"
+                  className="btn btn-sm lum-neutre"
+                  disabled={!pivotable || lum === 100}
+                  onClick={() => poseLum(100)}
+                  aria-label="Remettre la luminosité à 100 %"
+                  title="Revenir à l’image d’origine — 100 %"
+                >
+                  <IconRetour />
+                </button>
+              </label>
+            </BulleBouton>
 
             {avecApparences ? <SelecteurApparence porteur={avecApparences} /> : null}
 
-            {/* Comme en Régie : ouvrir l'écran des joueurs sans quitter la scène. */}
             <div className="spacer" />
-            {/* Sans libellé : la barre passait à la ligne dès qu'on lui
-                ajoutait un mot. L'info-bulle dit ce qu'il fait et où. */}
-            <button
-              className={`btn btn-sm btn-ico${display?.playerOpen ? ' btn-on' : ''}`}
-              aria-label={display?.playerOpen ? 'Fermer l’écran joueurs' : 'Projeter l’écran joueurs'}
-              onClick={() => void window.jdr.display.togglePlayer()}
-              title={`${display?.playerOpen ? 'Fermer' : 'Projeter'} l’écran joueurs — ${
-                sortie ? `${sortie.label} · ${sortie.width}×${sortie.height}` : 'sortie automatique'
-              } · F5`}
-            >
-              <IconExpand />
-            </button>
-            {/* Toutes les cases de ce qui se montre, à droite de Projeter. */}
-            <BoutonAffichage />
+            {/* Les entités de la séance, leur comportement et leurs indices. */}
+            <BoutonEntites />
+            {/* Toutes les cases de ce qui se montre, au bout de la barre. */}
+            <BoutonAffichage className="barre-teinte bt-ardoise" />
           </div>
 
           {/* ---- les tours : à qui de jouer ---- */}
@@ -1789,6 +1788,39 @@ export function Pupitre(): JSX.Element {
               </button>
             </div>
 
+            {editPlaceId != null ? (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={!departIci || !leGroupe.length}
+                  title={
+                    departIci
+                      ? 'Poser tous les joueurs au point de départ de ce plan, rangés en cercle autour'
+                      : 'Ce plan n’a pas de point de départ : pose-le en mode plan, outil Passages'
+                  }
+                  onClick={() => void auDepart(leGroupe.map((c) => c.id))}
+                >
+                  Tout le groupe au départ
+                </button>
+                {choisiAuDepart ? (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={!departIci}
+                    title={
+                      departIci
+                        ? `Poser ${choisiAuDepart.name} au point de départ de ce plan`
+                        : 'Ce plan n’a pas de point de départ : pose-le en mode plan, outil Passages'
+                    }
+                    onClick={() => void auDepart([choisiAuDepart.id])}
+                  >
+                    {choisiAuDepart.name} au départ
+                  </button>
+                ) : null}
+              </>
+            ) : null}
+
             {s.reglages.sm.actif ? (
               <button
                 type="button"
@@ -1885,7 +1917,6 @@ export function Pupitre(): JSX.Element {
             </div>
           ) : null}
 
-          <ConsoleDirect />
         </section>
       </div>
 
@@ -1987,8 +2018,7 @@ const COTES = [
   { id: 'lieux', nom: 'Lieux', aide: 'ce que voient les joueurs, qui est où, et les plans à afficher', Icone: IconPlace },
   { id: 'chrono', nom: 'Chronologie', aide: 'le fil de la séance', Icone: IconTimeline },
   { id: 'annexes', nom: 'Annexes', aide: 'les documents gardés sous la main', Icone: IconDoc },
-  { id: 'portables', nom: 'Portables', aide: 'fiches, jets et pions depuis le téléphone', Icone: IconPhone },
-  { id: 'sons', nom: 'Sons', aide: 'ambiance, nappes, bruitages et sons posés sur le plan', Icone: IconNote }
+  { id: 'portables', nom: 'Portables', aide: 'fiches, jets et pions depuis le téléphone', Icone: IconPhone }
 ] as const
 
 /**

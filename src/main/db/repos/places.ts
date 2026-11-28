@@ -1,6 +1,6 @@
 import { activeCampaignId, activeSessionId, getDb } from '../index'
 import { copierLigne } from '../copie'
-import { nomDuNiveauSuivant } from '@shared/atelier'
+import { nomDuNiveauSuivant } from '@shared/construction'
 import { ambianceVide, lireAmbiance, type Ambiance } from '@shared/ambiance'
 import { copierFiche } from './ficheLieu'
 import { fixerInitial } from './objets'
@@ -698,7 +698,7 @@ export function duplicatePlace(id: number): number {
 /**
  * Un niveau de plus : le lieu doublé, rangé juste après lui chez le même
  * contenant et dans la même séance, sous le nom « … · niveau N ». Le double
- * part avec tout ce que tient le lieu — construction de l'atelier comprise —
+ * part avec tout ce que tient le lieu — construction de la construction comprise —
  * pour qu'on n'ait plus qu'à retoucher l'étage. Rend l'identifiant du double.
  */
 export function dupliquerEnNiveau(id: number): number {
@@ -794,7 +794,7 @@ export function copierLieu(
         copierLigne('ouverture', o, { mur_id: mur, ...(suite ? {} : { ouverte: 0 }) })
     }
     /* Un lieu bâti part avec sa construction : sans elle, ses murs de
-       l'atelier seraient verrouillés et plus rien ne pourrait les retoucher. */
+       la construction seraient verrouillés et plus rien ne pourrait les retoucher. */
     db.prepare(`INSERT OR IGNORE INTO construction (place_id, data) SELECT ?, data FROM construction WHERE place_id = ?`).run(neuf, p.id)
     for (const l of ids(`SELECT id FROM lumiere WHERE place_id = ?`, p.id))
       copierLigne('lumiere', l, { place_id: neuf })
@@ -891,6 +891,10 @@ export function recalerApresRognage(
       ).run({ cx: c.x, cy: c.y, cw: c.w, ch: c.h, id: p.id })
       db.prepare(
         `UPDATE son_zone SET x = (x - @cx) / @cw, y = (y - @cy) / @ch, rayon = rayon / @cw
+          WHERE place_id = @id`
+      ).run({ cx: c.x, cy: c.y, cw: c.w, ch: c.h, id: p.id })
+      db.prepare(
+        `UPDATE passage SET x = (x - @cx) / @cw, y = (y - @cy) / @ch, rayon = rayon / @cw
           WHERE place_id = @id`
       ).run({ cx: c.x, cy: c.y, cw: c.w, ch: c.h, id: p.id })
       for (const t of ['pion', 'annotation'])

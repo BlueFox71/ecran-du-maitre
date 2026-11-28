@@ -12,7 +12,7 @@
  * réduite (voir `PLAFONDS_COPIES`) : les interfaces n'en savent rien.
  */
 import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs'
-import { cheminAsset } from './atelierAssets'
+import { cheminAsset } from './constructionAssets'
 import { extname, join } from 'node:path'
 import { Readable } from 'node:stream'
 import { pathToFileURL } from 'node:url'
@@ -189,8 +189,8 @@ export function registerMediaProtocol(): void {
       return servir(abs)
     }
 
-    /* Les assets de l'atelier : `jdr://atelier/<pack|moi>/<fichier>`. */
-    if (url.hostname === 'atelier') {
+    /* Les assets de la construction : `jdr://construction/<pack|moi>/<fichier>`. */
+    if (url.hostname === 'construction') {
       const [source, ...reste] = nom.split('/')
       const abs = cheminAsset(source, reste.join('/'))
       if (!abs || !existsSync(abs)) return new Response('Introuvable', { status: 404 })

@@ -16,6 +16,7 @@ import { BarreSon } from '../components/BarreSon'
 import { LieuxDuSon, type UsageSon } from '../components/LieuxDuSon'
 import { ImportSons } from '../components/ImportSons'
 import { ChoixDansArbre } from '../components/ChoixDansArbre'
+import { IllustrationFiche } from '../components/IllustrationFiche'
 import { Valeur } from '../components/Valeur'
 import { COURSE, positionDe, texteVolume, volumeDe } from '../volume'
 import {
@@ -787,6 +788,13 @@ function ReglageSon({
             Reprendre le nom du fichier « {nomFichier} »
           </button>
         ) : null}
+
+        <IllustrationFiche
+          allure="bloc"
+          imageItemId={son.imageItemId}
+          nom={son.nom}
+          onChanger={(id) => void regler({ imageItemId: id })}
+        />
 
         <div className="field">
           <label>Nature</label>

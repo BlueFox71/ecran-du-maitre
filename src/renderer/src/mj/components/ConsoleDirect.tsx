@@ -2,96 +2,53 @@ import { useState } from 'react'
 import { useStore } from '../store'
 import { emojiDe, useSons } from '../sons'
 import { useEchap } from '../echap'
-import { Valeur } from './Valeur'
 import { COURSE, positionDe, texteVolume, volumeDe } from '../volume'
-import { IconAudio, IconEyeOff, IconStop } from './Icons'
+import { IconAudio, IconLecture, IconPause, IconStop } from './Icons'
 
 /**
- * La console du direct : la même bande au pied du Paravent et de la Régie
- * (17 octobre 2026, choix de Jules sur maquette).
- *
- * À gauche le geste d'urgence — le Voile —, toujours au même endroit ; puis
- * l'ambiance. Il n'y a plus de bascule : le Paravent n'a qu'un visuel, et ce
- * qu'on y montre part tout de suite, dans la manière réglée dans les
- * paramètres (Écran des joueurs).
- *
- * Elle mesure sa propre largeur (requête de conteneur `cd`) : sur un portable,
- * les transitions passent en liste et l'ambiance perd son nom, mais aucun
- * geste ne disparaît.
+ * L'ambiance du direct, dans la barre du Paravent (27/11/2026) : la bande
+ * qui la portait au pied de la page — avec le Voile, parti lui aussi — n'est
+ * plus. Le nom s'ouvre sur toutes les ambiances de la sonothèque ; puis
+ * reprendre ou mettre en pause, couper, le volume.
  */
-export function ConsoleDirect(): JSX.Element {
-  const s = useStore()
-  const display = s.display
-  const frozen = display?.frozen ?? false
-  const dark = (display?.slide ?? { type: 'black' }).type === 'black'
-  const audio = display?.audio
+export function AmbianceDirect(): JSX.Element {
+  const audio = useStore((x) => x.display?.audio)
 
   return (
-    <div className="cd">
-      {/* La bande intérieure porte la mise en ligne : un conteneur ne peut pas
-          se restyler selon sa propre largeur, ses enfants si. */}
-      <div className="cd-in">
-        <div className="cd-grp">
-          <button
-            className={`btn btn-sm${dark ? ' cd-voile' : ''}`}
-            onClick={() => void window.jdr.display.blackout()}
-            disabled={frozen}
-            title={
-              dark
-                ? 'Remet aux joueurs l’image qu’ils voyaient avant le voile. Ctrl+B'
-                : 'Coupe l’image des joueurs d’un coup — leur écran devient noir. Le même bouton la rétablit. Ctrl+B, ou Ctrl+Alt+B même quand l’application n’a pas le focus'
-            }
-          >
-            <IconEyeOff />
-            {dark ? 'Rétablir' : 'Voile'}
-          </button>
-        </div>
-
-        <span className="cd-sep" />
-
-        <div className="cd-amb">
-          <IconAudio />
-          <ChoixAmbiance nom={audio?.title ?? null} sonId={audio?.sonId ?? null} />
-          <button
-            className="btn btn-sm"
-            disabled={!audio?.itemId}
-            onClick={() => void window.jdr.display.audio({ playing: !audio?.playing })}
-          >
-            {audio?.playing ? 'Pause' : 'Reprendre'}
-          </button>
-          <button
-            className="btn btn-sm btn-ico"
-            disabled={!audio?.itemId}
-            onClick={() =>
-              void window.jdr.display.audio({ itemId: null, url: null, title: null, playing: false, sonId: null })
-            }
-            aria-label="Couper l’ambiance"
-            title="Couper l’ambiance"
-          >
-            <IconStop />
-          </button>
-          <input
-            type="range"
-            min={0}
-            max={COURSE}
-            step={1}
-            value={positionDe(audio?.volume ?? 0.35)}
-            aria-label="Volume de l’ambiance"
-            onChange={(e) => void window.jdr.display.audio({ volume: volumeDe(Number(e.target.value)) })}
-          />
-          <Valeur
-            className="val num"
-            value={(audio?.volume ?? 0.35) * 100}
-            min={0}
-            max={100}
-            step={0.5}
-            decimales={1}
-            affiche={texteVolume}
-            label="Volume de l’ambiance"
-            onChange={(v) => void window.jdr.display.audio({ volume: v / 100 })}
-          />
-        </div>
-      </div>
+    <div className="cd-amb cd-haut">
+      <IconAudio />
+      <ChoixAmbiance nom={audio?.title ?? null} sonId={audio?.sonId ?? null} />
+      <button
+        className="btn btn-sm btn-ico"
+        disabled={!audio?.itemId}
+        onClick={() => void window.jdr.display.audio({ playing: !audio?.playing })}
+        aria-label={audio?.playing ? 'Mettre l’ambiance en pause' : 'Reprendre l’ambiance'}
+        title={audio?.playing ? 'Pause' : 'Reprendre'}
+      >
+        {audio?.playing ? <IconPause /> : <IconLecture />}
+      </button>
+      <button
+        className="btn btn-sm btn-ico"
+        disabled={!audio?.itemId}
+        onClick={() =>
+          void window.jdr.display.audio({ itemId: null, url: null, title: null, playing: false, sonId: null })
+        }
+        aria-label="Couper l’ambiance"
+        title="Couper l’ambiance"
+      >
+        <IconStop />
+      </button>
+      <input
+        type="range"
+        min={0}
+        max={COURSE}
+        step={1}
+        value={positionDe(audio?.volume ?? 0.35)}
+        aria-label="Volume de l’ambiance"
+        /* Le chiffre ne tient plus dans la barre : il passe à l'info-bulle. */
+        title={`Volume de l’ambiance — ${texteVolume((audio?.volume ?? 0.35) * 100)}`}
+        onChange={(e) => void window.jdr.display.audio({ volume: volumeDe(Number(e.target.value)) })}
+      />
     </div>
   )
 }

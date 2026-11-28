@@ -3,11 +3,19 @@
  * indice et chaque entité, qui l'a entouré et qui l'a barré. Le MJ regarde
  * seulement — savoir si la table est sur la bonne piste, sans rien y écrire.
  *
- * Les pastilles ont la forme de celles du téléphone, mais pleines : ici rien
- * n'est « à moi », chaque marque compte autant.
+ * Des pastilles plutôt qu'une colonne de lignes (27/11/2026) : les 28 noms
+ * tiennent en quelques rangées. Une pastille que personne n'a touchée reste
+ * en retrait ; entourée par quelqu'un, elle s'allume ; barrée par tous ceux
+ * qui l'ont marquée, elle s'éteint. Les bulles aux couleurs des joueurs disent
+ * qui a fait quoi.
  */
 import { useEffect, useState } from 'react'
-import type { CarnetVu, ElementCarnet } from '@shared/carnetChasse'
+import type { CarnetVu, ElementCarnet, MarqueCarnet } from '@shared/carnetChasse'
+
+type Etat = 'vide' | 'entoure' | 'barre'
+
+const etatDe = (marques: MarqueCarnet[]): Etat =>
+  !marques.length ? 'vide' : marques.some((m) => m.etat === 'entoure') ? 'entoure' : 'barre'
 
 export function CarnetsJoueurs(): JSX.Element | null {
   const [carnet, setCarnet] = useState<CarnetVu | null>(null)
@@ -27,51 +35,68 @@ export function CarnetsJoueurs(): JSX.Element | null {
 
   if (!carnet || !carnet.elements.length) return null
 
-  const ligne = (el: ElementCarnet): JSX.Element => {
-    const marques = carnet.marques.filter((m) => m.elementId === el.id)
+  const marquesDe = (id: number): MarqueCarnet[] => carnet.marques.filter((m) => m.elementId === id)
+
+  const pastille = (el: ElementCarnet): JSX.Element => {
+    const marques = marquesDe(el.id)
+    const etat = etatDe(marques)
+    const dit = marques
+      .map((m) => {
+        const j = carnet.joueurs.find((p) => p.characterId === m.characterId)
+        return `${j?.nom ?? '?'} : ${m.etat === 'entoure' ? 'entouré' : 'barré'}`
+      })
+      .join('\n')
     return (
-      <li key={el.id} className={`cj-ligne${marques.length ? '' : ' vide'}`}>
-        <span className="cj-nom">{el.nom}</span>
-        <span className="cj-qui">
-          {marques.map((m) => {
-            const j = carnet.joueurs.find((p) => p.characterId === m.characterId)
-            return (
-              <span
-                key={m.characterId}
-                className={`cj-pastille c-${j?.color ?? 'neutral'} ${m.etat}`}
-                title={`${j?.nom ?? '?'} : ${m.etat === 'entoure' ? 'entouré' : 'barré'}`}
-              >
-                {j?.initiales ?? '?'}
-              </span>
-            )
-          })}
-        </span>
+      <li key={el.id} className={`crn-pas est-${etat}`} title={dit || 'Personne ne l’a marqué'}>
+        <span className="crn-nom">{el.nom}</span>
+        {marques.length ? (
+          <span className="crn-qui">
+            {marques.map((m) => {
+              const j = carnet.joueurs.find((p) => p.characterId === m.characterId)
+              return (
+                <span key={m.characterId} className={`crn-bulle c-${j?.color ?? 'neutral'} est-${m.etat}`}>
+                  {j?.initiales ?? '?'}
+                </span>
+              )
+            })}
+          </span>
+        ) : null}
       </li>
     )
   }
 
-  const indices = carnet.elements.filter((e) => e.genre === 'indice')
-  const entites = carnet.elements.filter((e) => e.genre === 'entite')
+  const groupe = (titre: string, els: ElementCarnet[]): JSX.Element | null => {
+    if (!els.length) return null
+    const touches = els.filter((e) => marquesDe(e.id).length).length
+    return (
+      <div className="crn-groupe">
+        <span className="crn-genre">
+          {titre}
+          <span className="crn-genre-cpt">{touches ? `${touches} / ${els.length}` : els.length}</span>
+        </span>
+        <ul className="crn-nuage">{els.map(pastille)}</ul>
+      </div>
+    )
+  }
+
+  const etats = carnet.elements.map((e) => etatDe(marquesDe(e.id)))
+  const entoures = etats.filter((e) => e === 'entoure').length
+  const barres = etats.filter((e) => e === 'barre').length
+
   return (
-    <div className="cj">
+    <section className="crn">
       <div className="pt-titre">
         <span className="eyebrow">Carnets</span>
         <span className="pt-cpt">
-          {carnet.marques.length ? `${carnet.marques.length} marques` : 'rien de marqué'}
+          {entoures || barres
+            ? [entoures ? `${entoures} entouré${entoures > 1 ? 's' : ''}` : '', barres ? `${barres} barré${barres > 1 ? 's' : ''}` : '']
+                .filter(Boolean)
+                .join(' · ')
+            : 'rien de marqué'}
         </span>
       </div>
-      {indices.length ? (
-        <>
-          <span className="cj-genre">Indices</span>
-          <ul className="cj-liste">{indices.map(ligne)}</ul>
-        </>
-      ) : null}
-      {entites.length ? (
-        <>
-          <span className="cj-genre">Entités</span>
-          <ul className="cj-liste">{entites.map(ligne)}</ul>
-        </>
-      ) : null}
-    </div>
+      {groupe('Indices', carnet.elements.filter((e) => e.genre === 'indice'))}
+      {groupe('Entités', carnet.elements.filter((e) => e.genre === 'entite'))}
+    </section>
   )
 }

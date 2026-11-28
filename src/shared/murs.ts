@@ -36,7 +36,7 @@ export interface Barriere {
   a: Pt
   b: Pt
   /**
-   * Le côté d'un objet (un meuble de l'atelier, contour fermé) : le centre de
+   * Le côté d'un objet (un meuble de la construction, contour fermé) : le centre de
    * son contour. Le regard traverse alors les faces tournées vers lui et ne
    * bute que sur celles du fond — on voit l'étagère en entier, c'est ce qui
    * est derrière qui reste caché.
@@ -100,7 +100,7 @@ export function barrieres(
   for (const m of murs) {
     if (quoi === 'pieces') {
       /* Un seuil reste un seuil : pour découper en pièces, on ne perce rien.
-         Seul un mur découpe : un meuble de l'atelier arrête le pas mais ne
+         Seul un mur découpe : un meuble de la construction arrête le pas mais ne
          fait pas d'une chambre deux pièces. */
       if (murFermant(m)) out.push(...segmentsDuMur(m, enPx))
       continue

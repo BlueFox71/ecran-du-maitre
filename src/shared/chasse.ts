@@ -1,9 +1,9 @@
 /**
  * Les outils de chasse (EMF, thermomètre…) : ce que mesure un appareil porté
- * sur un téléphone, d'après les calques peints dans l'atelier, et comment on
+ * sur un téléphone, d'après les calques peints dans la construction, et comment on
  * l'entend de loin. Logique pure, partagée entre le main et le renderer.
  */
-import type { Construction, PointCase } from './atelier'
+import type { Construction, PointCase } from './construction'
 
 /**
  * Les outils de chasse. Les deux premiers **mesurent** (le lieu leur donne une
@@ -214,5 +214,20 @@ export function pionSurPlan(
 ): { x: number; y: number } {
   const x = ratioEcran > ratioCarte ? (p.x - 0.5) * (ratioEcran / ratioCarte) + 0.5 : p.x
   const y = ratioEcran < ratioCarte ? (p.y - 0.5) * (ratioCarte / ratioEcran) + 0.5 : p.y
+  return { x, y }
+}
+
+/**
+ * Le chemin inverse de `pionSurPlan` : un point de la carte (ce que le
+ * téléphone montre et envoie, ce que le mode plan pose) ramené dans le cadre
+ * de l'écran des joueurs, où les pions sont rangés.
+ */
+export function planVersPion(
+  p: { x: number; y: number },
+  ratioCarte: number,
+  ratioEcran: number
+): { x: number; y: number } {
+  const x = ratioEcran > ratioCarte ? (p.x - 0.5) / (ratioEcran / ratioCarte) + 0.5 : p.x
+  const y = ratioEcran < ratioCarte ? (p.y - 0.5) / (ratioCarte / ratioEcran) + 0.5 : p.y
   return { x, y }
 }

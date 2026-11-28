@@ -101,3 +101,72 @@ it('le carnet vu ne montre que les présents, et un absent ne marque pas', () =>
   expect(vu.joueurs[0].initiales).toBe('A')
   expect(vu.joueurs[0].color).toBeTruthy()
 })
+
+it('le grimoire : outils d’office, liens, entités choisies par séance', () => {
+  carnet.poserListesDeDepart()
+  const id = (nom: string): number => carnet.elements().find((e) => e.nom === nom)!.id
+  const g0 = carnet.grimoire()
+  expect(g0.outils).toContainEqual({ indiceId: id('EMF élevé'), outil: 'emf' })
+  expect(g0.outils.some((o) => o.indiceId === id('Empreintes UV'))).toBe(false)
+
+  expect(carnet.poserOutil(id('Empreintes UV'), 'tarot')).toBe(true)
+  expect(carnet.poserOutil(id('Banshee'), 'emf')).toBe(false)
+  expect(carnet.lier(id('Banshee'), id('Spirit Box'), true)).toBe(true)
+  expect(carnet.lier(id('Spirit Box'), id('Banshee'), true)).toBe(false)
+  carnet.lier(id('Banshee'), id('Spirit Box'), true)
+
+  const s1 = seance('S1')
+  const s2 = seance('S2')
+  activer(s1)
+  carnet.choisir([id('Banshee'), id('Banshee'), id('EMF élevé')])
+  expect(carnet.grimoire().choisies).toEqual([id('Banshee')])
+  activer(s2)
+  expect(carnet.grimoire().choisies).toEqual([])
+  activer(s1)
+
+  const g = carnet.grimoire()
+  const sb = id('Spirit Box')
+  expect(g.liens).toContainEqual({ entiteId: id('Banshee'), indiceId: sb })
+  expect(g.outils).toContainEqual({ indiceId: id('Empreintes UV'), outil: 'tarot' })
+  carnet.lier(id('Banshee'), sb, false)
+  expect(carnet.grimoire().liens).not.toContainEqual({ entiteId: id('Banshee'), indiceId: sb })
+
+  /* Retirer l'indice emporte ses liens. */
+  carnet.retirerElement(sb)
+  expect(carnet.grimoire().liens.some((l) => l.indiceId === sb)).toBe(false)
+})
+
+it('un indice du livre retapé à la main retrouve son outil', () => {
+  const e = carnet.ajouterElement('indice', ' Planche Ouija ')!
+  expect(carnet.grimoire().outils).toEqual([{ indiceId: e.id, outil: 'planche' }])
+})
+
+it('les listes de départ posent les indices de chaque entité, d’après le livre', () => {
+  carnet.poserListesDeDepart()
+  const nom = new Map(carnet.elements().map((e) => [e.id, e.nom]))
+  const id = (n: string): number => carnet.elements().find((e) => e.nom === n)!.id
+  const indicesDe = (entite: string): string[] =>
+    carnet
+      .grimoire()
+      .liens.filter((l) => l.entiteId === id(entite))
+      .map((l) => nom.get(l.indiceId)!)
+      .sort()
+  /* « Voix et murmures » n'est pas un indice de départ : il est ignoré. */
+  expect(indicesDe('Banshee')).toEqual(['Traces dans le sel'])
+  expect(indicesDe('Revenant')).toEqual(['EMF élevé', 'Planche Ouija', 'Spirit Box'])
+})
+
+it('le comportement d’une entité : d’après le livre au départ, puis celui du MJ', () => {
+  carnet.poserListesDeDepart()
+  const id = (n: string): number => carnet.elements().find((e) => e.nom === n)!.id
+  const de = (n: string): string | undefined =>
+    carnet.grimoire().comportements.find((c) => c.entiteId === id(n))?.texte
+  expect(de('Hantu')).toMatch(/froid/)
+  expect(carnet.poserComportement(id('Hantu'), '  Frileux.  ')).toBe(true)
+  expect(de('Hantu')).toBe('Frileux.')
+  carnet.poserComportement(id('Hantu'), '   ')
+  expect(de('Hantu')).toBeUndefined()
+  expect(carnet.poserComportement(id('EMF élevé'), 'non')).toBe(false)
+  /* Le carnet des téléphones n'en porte rien. */
+  expect(JSON.stringify(carnet.vu())).not.toMatch(/froid/)
+})

@@ -26,7 +26,7 @@ import { Pochette } from './modules/Pochette'
 import { Library } from './modules/Library'
 import { Editor } from './modules/Editor'
 import { Places, lesPlans } from './modules/Places'
-import { Atelier } from './modules/Atelier'
+import { ConstructionDuPlan } from './modules/Construction'
 import { Objets } from './modules/Objets'
 import { SimulationObjets } from './modules/SimulationObjets'
 import { Timeline } from './modules/Timeline'
@@ -153,9 +153,9 @@ export function App(): JSX.Element {
 
       /* Ctrl+Z, Ctrl+Y (ou Ctrl+Maj+Z) : la préparation se défait et se refait.
          Dans un champ ou un texte, ils restent ceux du texte. */
-      /* L'atelier a son propre historique, local au chantier : son Ctrl+Z ne
+      /* La construction a son propre historique, local au chantier : son Ctrl+Z ne
          doit pas défaire en même temps un geste fait ailleurs dans la base. */
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && !inField && useStore.getState().view !== 'atelier') {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !inField && useStore.getState().view !== 'construction') {
         const k = e.key.toLowerCase()
         if (k === 'z' && !e.shiftKey) {
           e.preventDefault()
@@ -271,7 +271,7 @@ export function App(): JSX.Element {
             <NavItem id="places" label="Lieux" count={s.places.length} icon={<IconPlace />} />
             {/* Les seuls lieux qui ont un plan : on les feuillette d'un plan à l'autre. */}
             <div className="nav-sous">
-              {/* L'atelier n'a plus d'entrée : un plan se construit depuis le volet
+              {/* La construction n'a plus d'entrée : un plan se construit depuis le volet
                   d'un lieu, ou se retouche depuis son plan. */}
               <NavItem id="plans" label="Plans" count={nbPlans} icon={<IconCadrage />} />
             </div>
@@ -387,7 +387,7 @@ export function App(): JSX.Element {
               {s.view === 'editor' && <Editor />}
               {s.view === 'places' && <Places />}
               {s.view === 'plans' && <Places plans />}
-              {s.view === 'atelier' && <Atelier />}
+              {s.view === 'construction' && <ConstructionDuPlan />}
               {s.view === 'objets' && <Objets />}
               {s.view === 'emf' && s.reglages.regles !== 'wow' && <SimulationObjets />}
               {s.view === 'sons' && <Sonotheque />}
@@ -576,9 +576,9 @@ function subtitle(s: ReturnType<typeof useStore.getState>): string {
       const n = lesPlans(s.places).length
       return `${n} plan${n > 1 ? 's' : ''}`
     }
-    case 'atelier': {
-      const n = s.places.filter((p) => p.construit).length
-      return `${n} lieu${n > 1 ? 'x' : ''} construit${n > 1 ? 's' : ''}`
+    case 'construction': {
+      const lieu = s.places.find((p) => p.id === s.constructionLieuId)
+      return lieu && !lieu.mapItemId ? 'plan pas encore enregistré' : 'construction du plan'
     }
     case 'emf':
       return 'Le matériel du chasseur de fantômes : EMF, thermomètre, Spirit Box, planche, tarot, livre d’écriture'

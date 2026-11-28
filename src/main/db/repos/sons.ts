@@ -34,6 +34,12 @@ const parmi = <T extends string>(v: unknown, liste: T[], defaut: T): T =>
 /** Une touche du Paravent : un chiffre de 1 à 9, et rien d'autre. */
 const toucheSure = (v: unknown): string | null =>
   typeof v === 'string' && /^[1-9]$/.test(v) ? v : null
+/** Une image de la bibliothèque, ou rien : un id qui ne mène à aucun fichier ne s'écrit pas. */
+const imageSure = (v: unknown): number | null => {
+  const n = Number(v)
+  if (v == null || !Number.isInteger(n)) return null
+  return getDb().prepare(`SELECT id FROM item WHERE id = ?`).get(n) ? n : null
+}
 const motifSur = (v: unknown): MotifVibration | null =>
   typeof v === 'string' && v in MOTIFS_VIBRATION ? (v as MotifVibration) : null
 
@@ -82,7 +88,8 @@ function toSon(r: any, fichiers: FichierSon[]): Son {
     planche: r.planche ?? '',
     vibration: motifSur(r.vibration),
     ord: r.ord,
-    fichiers
+    fichiers,
+    imageItemId: r.image_item_id ?? null
   }
 }
 
@@ -152,7 +159,7 @@ export function addSon(input: {
 export function updateSon(
   id: number,
   patch: Partial<
-    Pick<Son, 'nom' | 'emoji' | 'nature' | 'volume' | 'fonduEntree' | 'fonduSortie' | 'touche' | 'planche' | 'vibration'>
+    Pick<Son, 'nom' | 'emoji' | 'nature' | 'volume' | 'fonduEntree' | 'fonduSortie' | 'touche' | 'planche' | 'vibration' | 'imageItemId'>
   >
 ): Son | null {
   const av = getSon(id)
@@ -168,7 +175,7 @@ export function updateSon(
     db.prepare(
       `UPDATE son SET nom = @nom, emoji = @emoji, nature = @nature, volume = @volume,
               fondu_entree = @fe, fondu_sortie = @fs, touche = @touche, planche = @planche,
-              vibration = @vibration
+              vibration = @vibration, image_item_id = @image
         WHERE id = @id`
     ).run({
       id,
@@ -180,7 +187,8 @@ export function updateSon(
       fs: patch.fonduSortie === undefined ? av.fonduSortie : borne(patch.fonduSortie, 0, 30, av.fonduSortie),
       touche,
       planche: patch.planche === undefined ? av.planche : String(patch.planche).trim(),
-      vibration: patch.vibration === undefined ? av.vibration : motifSur(patch.vibration)
+      vibration: patch.vibration === undefined ? av.vibration : motifSur(patch.vibration),
+      image: patch.imageItemId === undefined ? av.imageItemId : imageSure(patch.imageItemId)
     })
   })()
   return getSon(id)
@@ -248,7 +256,8 @@ function toZone(r: any): ZoneSon {
     tempsMort: borne(r.temps_mort, 0, 600, 10),
     confirmer: !!r.confirmer,
     vibrer: parmi(r.vibrer, VIBRERS, 'lui'),
-    joue: !!r.joue
+    joue: !!r.joue,
+    imageItemId: r.image_item_id ?? null
   }
 }
 
@@ -310,14 +319,15 @@ export function addZone(input: { placeId: number; x: number; y: number; sonId?: 
 
 export function updateZone(
   id: number,
-  patch: Partial<Pick<ZoneSon, 'sonId' | 'nom' | 'x' | 'y' | 'rayon' | 'quand' | 'par' | 'tempsMort' | 'confirmer' | 'vibrer'>>
+  patch: Partial<Pick<ZoneSon, 'sonId' | 'nom' | 'x' | 'y' | 'rayon' | 'quand' | 'par' | 'tempsMort' | 'confirmer' | 'vibrer' | 'imageItemId'>>
 ): ZoneSon | null {
   const av = getZone(id)
   if (!av) return null
   getDb()
     .prepare(
       `UPDATE son_zone SET son_id = @sonId, nom = @nom, x = @x, y = @y, rayon = @rayon,
-              quand = @quand, par = @par, temps_mort = @tm, confirmer = @conf, vibrer = @vibrer
+              quand = @quand, par = @par, temps_mort = @tm, confirmer = @conf, vibrer = @vibrer,
+              image_item_id = @image
         WHERE id = @id`
     )
     .run({
@@ -331,7 +341,8 @@ export function updateZone(
       par: patch.par === undefined ? av.par : parmi(patch.par, PARS, av.par),
       tm: patch.tempsMort === undefined ? av.tempsMort : borne(patch.tempsMort, 0, 600, av.tempsMort),
       conf: (patch.confirmer === undefined ? av.confirmer : patch.confirmer) ? 1 : 0,
-      vibrer: patch.vibrer === undefined ? av.vibrer : parmi(patch.vibrer, VIBRERS, av.vibrer)
+      vibrer: patch.vibrer === undefined ? av.vibrer : parmi(patch.vibrer, VIBRERS, av.vibrer),
+      image: patch.imageItemId === undefined ? av.imageItemId : imageSure(patch.imageItemId)
     })
   return getZone(id)
 }

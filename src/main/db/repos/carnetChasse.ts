@@ -8,18 +8,23 @@
  */
 import { activeCampaignId, activeSessionId, getDb } from '../index'
 import * as reglages from './reglages'
+import { comportementsDepuisLeLivre, lierDepuisLeLivre } from '../liensLivre'
 import { listJoueurs } from './characters'
 import { initialsOf } from './pions'
 import { colorFor } from '@shared/types'
 import { lireCampagne } from '@shared/reglages'
 import {
   ENTITES_DEPART,
+  estOutilIndice,
   INDICES_DEPART,
+  OUTIL_DEPART,
   type CarnetVu,
   type ElementCarnet,
   type EtatMarque,
   type GenreCarnet,
-  type MarqueCarnet
+  type GrimoireCarnet,
+  type MarqueCarnet,
+  type OutilIndice
 } from '@shared/carnetChasse'
 
 /** Les lignes de la campagne : les indices, puis les entités, chacun dans son ordre. */
@@ -42,12 +47,97 @@ export function ajouterElement(genre: GenreCarnet, nom: string): ElementCarnet |
     ((db.prepare(`SELECT MAX(ord) AS m FROM carnet_element WHERE campaign_id = ? AND genre = ?`).get(cid, genre) as {
       m: number | null
     }).m ?? -1) + 1
+  /* Un indice du livre retrouve son outil d'office, même retapé à la main. */
+  const outil = genre === 'indice' ? OUTIL_DEPART[n] ?? null : null
   const id = Number(
     db
-      .prepare(`INSERT INTO carnet_element (campaign_id, genre, nom, ord) VALUES (?, ?, ?, ?)`)
-      .run(cid, genre, n, ord).lastInsertRowid
+      .prepare(`INSERT INTO carnet_element (campaign_id, genre, nom, ord, outil) VALUES (?, ?, ?, ?, ?)`)
+      .run(cid, genre, n, ord, outil).lastInsertRowid
   )
   return { id, genre, nom: n }
+}
+
+/* ---------------- le grimoire du MJ ---------------- */
+
+/** Une ligne de la campagne, de ce genre-là. */
+const estDuGenre = (id: number, genre: GenreCarnet): boolean =>
+  !!getDb()
+    .prepare(`SELECT 1 FROM carnet_element WHERE id = ? AND campaign_id = ? AND genre = ?`)
+    .get(id, activeCampaignId(), genre)
+
+/** Ce que le MJ seul connaît du carnet — voir `GrimoireCarnet`. */
+export function grimoire(): GrimoireCarnet {
+  const db = getDb()
+  const cid = activeCampaignId()
+  return {
+    outils: (
+      db
+        .prepare(
+          `SELECT id AS indiceId, outil FROM carnet_element
+            WHERE campaign_id = ? AND genre = 'indice' AND outil IS NOT NULL ORDER BY ord, id`
+        )
+        .all(cid) as { indiceId: number; outil: string }[]
+    ).filter((o): o is { indiceId: number; outil: OutilIndice } => estOutilIndice(o.outil)),
+    liens: db
+      .prepare(
+        `SELECT l.entite_id AS entiteId, l.indice_id AS indiceId
+           FROM carnet_lien l JOIN carnet_element e ON e.id = l.entite_id
+          WHERE e.campaign_id = ? ORDER BY l.entite_id, l.indice_id`
+      )
+      .all(cid) as { entiteId: number; indiceId: number }[],
+    choisies: (
+      db
+        .prepare(
+          `SELECT c.entite_id AS id FROM carnet_choisie c JOIN carnet_element e ON e.id = c.entite_id
+            WHERE c.session_id = ? AND e.campaign_id = ? ORDER BY e.ord, e.id`
+        )
+        .all(activeSessionId(), cid) as { id: number }[]
+    ).map((r) => r.id),
+    comportements: db
+      .prepare(
+        `SELECT id AS entiteId, comportement AS texte FROM carnet_element
+          WHERE campaign_id = ? AND genre = 'entite' AND comportement IS NOT NULL AND comportement != ''
+          ORDER BY ord, id`
+      )
+      .all(cid) as { entiteId: number; texte: string }[]
+  }
+}
+
+/** Le comportement d'une entité ; vide, il s'efface. */
+export function poserComportement(entiteId: number, texte: string): boolean {
+  if (!estDuGenre(entiteId, 'entite')) return false
+  const t = String(texte ?? '').trim()
+  getDb().prepare(`UPDATE carnet_element SET comportement = ? WHERE id = ?`).run(t || null, entiteId)
+  return true
+}
+
+/** L'outil qu'un indice désigne, ou aucun (`null`). */
+export function poserOutil(indiceId: number, outil: OutilIndice | null): boolean {
+  if (!estDuGenre(indiceId, 'indice') || (outil !== null && !estOutilIndice(outil))) return false
+  getDb().prepare(`UPDATE carnet_element SET outil = ? WHERE id = ?`).run(outil, indiceId)
+  return true
+}
+
+/** Une entité laisse cet indice (`oui`), ou plus. */
+export function lier(entiteId: number, indiceId: number, oui: boolean): boolean {
+  if (!estDuGenre(entiteId, 'entite') || !estDuGenre(indiceId, 'indice')) return false
+  const db = getDb()
+  if (oui)
+    db.prepare(`INSERT OR IGNORE INTO carnet_lien (entite_id, indice_id) VALUES (?, ?)`).run(entiteId, indiceId)
+  else db.prepare(`DELETE FROM carnet_lien WHERE entite_id = ? AND indice_id = ?`).run(entiteId, indiceId)
+  return true
+}
+
+/** Les entités choisies pour la séance active : exactement celles-là. */
+export function choisir(entiteIds: number[]): void {
+  const db = getDb()
+  const sid = activeSessionId()
+  const ids = [...new Set(entiteIds)].filter((id) => estDuGenre(id, 'entite'))
+  db.transaction(() => {
+    db.prepare(`DELETE FROM carnet_choisie WHERE session_id = ?`).run(sid)
+    const ins = db.prepare(`INSERT INTO carnet_choisie (session_id, entite_id) VALUES (?, ?)`)
+    for (const id of ids) ins.run(sid, id)
+  })()
 }
 
 /** Renommer garde les marques : c'est la même ligne. Un nom vide ne change rien. */
@@ -89,9 +179,12 @@ export function poserListesDeDepart(): boolean {
   db.transaction(() => {
     for (const nom of INDICES_DEPART) ajouterElement('indice', nom)
     for (const nom of ENTITES_DEPART) ajouterElement('entite', nom)
+    lierDepuisLeLivre(db)
+    comportementsDepuisLeLivre(db)
   })()
   return true
 }
+
 
 /** Les marques de la séance active, de tous les personnages. */
 export function marquesDeLaSeance(): MarqueCarnet[] {

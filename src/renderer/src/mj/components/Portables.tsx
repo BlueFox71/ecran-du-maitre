@@ -114,6 +114,21 @@ export function Portables(): JSX.Element {
               ? 'aucun'
               : `${info.devices.length} appairé${info.devices.length > 1 ? 's' : ''}`}
           </span>
+          {info.devices.length ? (
+            <button
+              className="btn btn-ghost btn-sm pt-vider"
+              title="Couper tous les appareils : chacun devra rescanner le code"
+              onClick={async () => {
+                const n = info.devices.length
+                if (!confirm(`Vider les ${n > 1 ? `${n} appareils` : 'appareils'} ? Chacun devra rescanner le code.`))
+                  return
+                s.setMobile(await window.jdr.mobile.revokeAll())
+              }}
+            >
+              <IconTrash />
+              Vider les appareils
+            </button>
+          ) : null}
         </div>
 
         {info.devices.length === 0 ? (
@@ -217,8 +232,8 @@ export function Annonces(): JSX.Element | null {
 /**
  * « Alexis est devant la Porte de la cave. » — Ouvrir, ou la laisser fermée.
  *
- * Le pion poussé depuis un téléphone bute contre une porte close : c'est au MJ
- * de dire si elle cède. La question suit le MJ partout, comme les dés, et
+ * Le pion poussé depuis un téléphone bute contre une porte verrouillée : c'est
+ * au MJ de dire si elle cède. Les autres, le joueur les ouvre lui-même. La question suit le MJ partout, comme les dés, et
  * s'efface d'elle-même quand le pion s'éloigne ou que la porte s'ouvre.
  */
 export function DemandesDePorte(): JSX.Element | null {
@@ -344,6 +359,19 @@ export function EcouteDesPortables(): null {
           6000
         )
         void s.refreshRolls()
+      }),
+      /* Un joueur a pris un passage : il est déjà de l'autre côté, le MJ est
+         seulement prévenu — un peu plus longtemps, il a peut-être à changer de plan. */
+      api.onPassage((p) => {
+        if (p.erreur) return s.toast(p.erreur, true)
+        const id = ++suite
+        useStore.setState((e) => ({
+          mobileRolls: [...e.mobileRolls, { id, nom: p.nom, texte: `passe à « ${p.vers} »`, couleur: p.couleur }]
+        }))
+        setTimeout(
+          () => useStore.setState((e) => ({ mobileRolls: e.mobileRolls.filter((x) => x.id !== id) })),
+          8000
+        )
       }),
       /* Un jet retiré par son joueur : le journal se relit, et le MJ le sait. */
       api.onJetRetire((r) => {

@@ -69,6 +69,7 @@ import {
   type Pt
 } from '@shared/murs'
 import { BoutonEquerre } from './BoutonEquerre'
+import { IllustrationFiche } from './IllustrationFiche'
 import { Valeur } from './Valeur'
 import {
   CLAIR_DE_TORCHE,
@@ -242,6 +243,8 @@ export function useMurs(placeId: number): {
       ouverture?: number
       cap?: number
       nom?: string | null
+      /** L'image d'illustration de sa fiche ; null la retire. */
+      imageItemId?: number | null
     }
   ) => Promise<void>
   /** La même lampe, un peu plus loin : on règle une fois, on sème ensuite. */
@@ -684,6 +687,7 @@ export function useMurs(placeId: number): {
       ouverture?: number
       cap?: number
       nom?: string | null
+      imageItemId?: number | null
     }
   ): Promise<void> => {
     await window.jdr.lumieres.update(id, patch)
@@ -715,6 +719,7 @@ export function useMurs(placeId: number): {
       })
       /* Une bougie soufflée se duplique soufflée : on copie la lampe, pas son état d'usine. */
       if (c && !av.allumee) await window.jdr.lumieres.update(c.id, { allumee: false })
+      if (c && av.imageItemId != null) await window.jdr.lumieres.update(c.id, { imageItemId: av.imageItemId })
       return c
     })
     if (!copie) return
@@ -1192,6 +1197,12 @@ export function BarreLumiere({ m }: { m: ReturnType<typeof useMurs> }): JSX.Elem
         nom={lampe.nom ?? ''}
         placeholder="Lustre du salon…"
         onNom={(nom) => regler({ nom: nom || null })}
+      />
+      <IllustrationFiche
+        allure="ligne"
+        imageItemId={lampe.imageItemId}
+        nom={lampe.nom ?? 'cette lumière'}
+        onChanger={(id) => regler({ imageItemId: id })}
       />
 
       {/* Tout autour, ou un faisceau : la lampe de chevet ou la torche. */}
@@ -3412,12 +3423,12 @@ export function CalqueMurs({
           key={m.id}
           className={
             `mur n-${m.nature}` +
-            (m.atelierId ? ' atelier' : '') +
+            (m.constructionId ? ' construction' : '') +
             (choisi === m.id ? ' on' : '') +
             (pourPiece?.includes(m.id) ? ' designe' : '')
           }
         >
-          {m.atelierId ? <title>Vient de l’atelier : il se modifie dans l’atelier</title> : null}
+          {m.constructionId ? <title>Vient de la construction du plan : il se modifie avec « Modifier la construction »</title> : null}
           <path d={d} className="halo" />
           <path d={d} className="trait" />
           {choisi === m.id ? <path d={d} className="liseré" /> : null}
@@ -4367,7 +4378,7 @@ export function VoletMurs({
               {m.ouvertures.length ? ` · ${m.ouvertures.length} ouvertures` : ''}
             </span>
             <div className="murs-legende">
-              {/* Les meubles de l'atelier n'ont de ligne que s'il y en a : on ne
+              {/* Les meubles de la construction n'ont de ligne que s'il y en a : on ne
                   les trace pas d'ici, la légende n'a pas à les promettre. */}
               {(Object.keys(MUR_NATURES) as NatureMur[])
                 .filter((n) => NATURES_TRACABLES.includes(n) || compte(n) > 0)

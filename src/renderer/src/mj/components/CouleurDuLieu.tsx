@@ -2,12 +2,12 @@
  * La couleur générale de la carte et le temps qu'il y fait, réglés depuis la
  * régie, juste sous le soleil et la lune.
  *
- * C'est le même réglage que l'étape « Éclairage » de l'atelier : il s'écrit
+ * C'est le même réglage que l'étape « Éclairage » de la construction : il s'écrit
  * dans le lieu et part aussitôt sur l'écran des joueurs.
  */
 import { METEOS, type Ambiance } from '@shared/ambiance'
 
-/** Les couleurs d'un clic : les mêmes teintes que les moments de l'atelier. */
+/** Les couleurs d'un clic : les mêmes teintes que les moments de la construction. */
 const COULEURS: { label: string; teinte: string; force: number; titre: string }[] = [
   { label: 'Dorée', teinte: '#f2b35e', force: 0.3, titre: 'Le soleil levant' },
   { label: 'Orangée', teinte: '#c8643c', force: 0.4, titre: 'Le soleil couchant' },

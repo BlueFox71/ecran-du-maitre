@@ -13,6 +13,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useStore } from '../store'
 import { arreterApercu, ecouter, emojiDe, useSons, volumeApercu } from '../sons'
 import { BarreSon } from './BarreSon'
+import { IllustrationFiche } from './IllustrationFiche'
 import { Curseur } from '../modules/Sonotheque'
 import { IconEye, IconEyeOff, IconLecture, IconNote, IconPlus, IconStop, IconTrash, IconVibre } from './Icons'
 import { dansForme } from '@shared/pieces'
@@ -746,6 +747,13 @@ export function VoletSons({
           onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
         />
       </header>
+
+      <IllustrationFiche
+        allure="bloc"
+        imageItemId={zone.imageItemId}
+        nom={zone.nom || son?.nom || 'ce son'}
+        onChanger={(id) => regler({ imageItemId: id })}
+      />
 
       <div className="field">
         <label htmlFor="snd-z-son">Son</label>

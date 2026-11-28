@@ -37,7 +37,9 @@ const PAGES: Record<Exclude<ViewId, 'editor'>, Maillon[]> = {
   notes: [{ label: 'Matière' }, { label: 'Bloc-notes' }],
   places: [{ label: 'Matière' }, { label: 'Lieux' }],
   plans: [{ label: 'Matière' }, { label: 'Lieux', view: 'places' }, { label: 'Plans' }],
-  atelier: [{ label: 'Matière' }, { label: 'Lieux', view: 'places' }, { label: 'Atelier' }],
+  /* La construction d'un plan n'est pas une page à part : son chemin est
+     celui du plan, réécrit dans `chemin` avec les contenants du lieu. */
+  construction: [{ label: 'Matière' }, { label: 'Lieux', view: 'places' }, { label: 'Plans', view: 'plans' }],
   objets: [{ label: 'Matière' }, { label: 'Objets' }],
   emf: [{ label: 'Matière' }, { label: 'Objets', view: 'objets' }, { label: 'Outils de chasse' }],
   sons: [{ label: 'Matière' }, { label: 'Sons' }],
@@ -53,6 +55,16 @@ function chemin(
   s: ReturnType<typeof useStore.getState>,
   docDuMoment: number | null
 ): Maillon[] {
+  if (s.view === 'construction') {
+    const lieu = s.places.find((p) => p.id === s.constructionLieuId)
+    const contenants: Maillon[] = []
+    let q = lieu ? s.places.find((x) => x.id === lieu.parentId) : undefined
+    while (q && !contenants.some((m) => m.label === q!.name)) {
+      contenants.unshift({ label: q.name })
+      q = s.places.find((x) => x.id === q!.parentId)
+    }
+    return [...PAGES.construction, ...contenants, { label: lieu?.name ?? 'Plan' }]
+  }
   if (s.view !== 'editor') return PAGES[s.view]
   /* L'Éditeur n'a pas d'entrée au rail : on le range sous la page d'où l'on
      vient — la Chronologie pour le texte d'un moment, la Bibliothèque sinon. */

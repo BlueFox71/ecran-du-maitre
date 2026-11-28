@@ -2,7 +2,7 @@
  * Baptiser une pièce : une forme fermée par les murs d'un plan devient un
  * lieu, rangé sous ce plan, avec son contour et le point qui la désigne.
  *
- * Le plan d'un lieu et l'atelier passent par ici : une pièce nommée dans
+ * Le plan d'un lieu et la construction passent par ici : une pièce nommée dans
  * l'un se retrouve dans l'autre, et dans la liste des lieux.
  */
 import { dansForme } from '@shared/pieces'

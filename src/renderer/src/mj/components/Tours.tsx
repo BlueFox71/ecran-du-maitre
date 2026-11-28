@@ -46,7 +46,7 @@ export function BoutonTours(): JSX.Element {
       : 'Revoir l’initiative : noter un dé, ajouter quelqu’un'
   return (
     <button
-      className={`btn btn-sm${tours ? ' btn-on' : ''}`}
+      className={`btn btn-sm barre-teinte bt-azur${tours ? ' btn-on' : ''}`}
       aria-pressed={!!tours}
       title={titre}
       onClick={() => void (tours?.phase === 'prep' ? api().annuler() : api().ouvrir())}

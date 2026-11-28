@@ -15,7 +15,7 @@ import type { Lumiere } from '@shared/types'
 
 const SELECT = `
   SELECT l.id, l.place_id AS placeId, l.x, l.y, l.clair, l.penombre, l.allumee, l.teinte,
-         l.icone, l.ouverture, l.cap, l.nom
+         l.icone, l.ouverture, l.cap, l.nom, l.image_item_id AS imageItemId
     FROM lumiere l`
 
 /** Une couleur qu'on accepte d'écrire : #rgb ou #rrggbb, et rien d'autre. */
@@ -23,6 +23,13 @@ const teinteSure = (v: unknown, defaut = '#ffffff'): string =>
   typeof v === 'string' && /^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/.test(v.trim())
     ? v.trim().toLowerCase()
     : defaut
+
+/** Une image de la bibliothèque, ou rien : un id qui ne mène à aucun fichier ne s'écrit pas. */
+const imageSure = (v: unknown): number | null => {
+  const n = Number(v)
+  if (v == null || !Number.isInteger(n)) return null
+  return getDb().prepare(`SELECT id FROM item WHERE id = ?`).get(n) ? n : null
+}
 
 /** Les bornes d'un rayon, en part de la largeur de la carte. */
 const RAYON = { min: 0.01, max: 1.5 }
@@ -57,7 +64,8 @@ function toLumiere(r: any): Lumiere {
     icone: !!r.icone,
     ouverture: faisceau(r.ouverture),
     cap: capSur(r.cap),
-    nom: typeof r.nom === 'string' && r.nom.trim() ? r.nom : null
+    nom: typeof r.nom === 'string' && r.nom.trim() ? r.nom : null,
+    imageItemId: r.imageItemId ?? null
   }
 }
 
@@ -118,6 +126,8 @@ export function updateLumiere(
     cap?: number
     /** null ou vide : elle redevient « Lumière ». */
     nom?: string | null
+    /** null la retire. */
+    imageItemId?: number | null
   }
 ): Lumiere | null {
   const av = getLumiere(id)
@@ -130,7 +140,8 @@ export function updateLumiere(
       `UPDATE lumiere
           SET x = @x, y = @y, clair = @clair, penombre = @penombre,
               allumee = @allumee, teinte = @teinte, icone = @icone,
-              ouverture = @ouverture, cap = @cap, nom = @nom
+              ouverture = @ouverture, cap = @cap, nom = @nom,
+              image_item_id = @image
         WHERE id = @id`
     )
     .run({
@@ -145,7 +156,8 @@ export function updateLumiere(
       ouverture: patch.ouverture === undefined ? av.ouverture : faisceau(patch.ouverture),
       cap: patch.cap === undefined ? av.cap : capSur(patch.cap),
       nom:
-        patch.nom === undefined ? av.nom : (patch.nom ?? '').trim().slice(0, 80) || null
+        patch.nom === undefined ? av.nom : (patch.nom ?? '').trim().slice(0, 80) || null,
+      image: patch.imageItemId === undefined ? av.imageItemId : imageSure(patch.imageItemId)
     })
   return getLumiere(id)
 }

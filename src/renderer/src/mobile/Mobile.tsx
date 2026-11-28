@@ -22,8 +22,8 @@ import type { ParoleTelephone } from '@shared/parole'
 import { ObjetsDuPion, type AppareilAPortee } from './Outils'
 import { Carnet, type CarnetTel } from './Carnet'
 import { D20 } from '../shared/D20'
-import { barrieres, pasContraint, RAYON_PION, seCroisent, type Pt } from '@shared/murs'
-import { bordsOuverture } from '@shared/ouvertures'
+import { barrieres, distanceAuSegment, pasContraint, RAYON_PION, seCroisent, type Pt } from '@shared/murs'
+import { bordsOuverture, DEVANT_LA_PORTE } from '@shared/ouvertures'
 import { modificateur, naturel, signe, type Naturel } from '@shared/jet'
 import {
   depense,
@@ -256,6 +256,8 @@ interface Etat {
   tour: TourTel | null
   /** Le pion de celui qui joue : il porte un halo sur le plan. */
   pionEnJeuId: number | null
+  /** Son pion est sur un passage : « Descendre ? ». Absent d'un serveur plus ancien. */
+  passage?: { id: number; question: string } | null
   /** Le MJ a invité à préparer son personnage. Absent d'un serveur plus ancien. */
   preparation?: PrepaTel | null
 }
@@ -3169,13 +3171,10 @@ function Plan({
             const porte = portes.find(
               (d) => !porteFranchissable(d.o) && seCroisent(de, sonde, d.a, d.b)
             )
-            if (porte) {
-              /* Jamais son nom : c'est une note du MJ, et le joueur n'y voit
-                 qu'une porte. Le MJ, lui, est déjà prévenu. */
-              texte = porte.o.verrouillee
-                ? 'Porte verrouillée : le maître du jeu est prévenu.'
-                : 'Porte fermée : le maître du jeu est prévenu.'
-            }
+            /* Jamais son nom : c'est une note du MJ, et le joueur n'y voit
+               qu'une porte. Fermée sans plus, le bouton « Ouvrir la porte »
+               parle déjà : on ne double pas. */
+            if (porte?.o.verrouillee) texte = 'Porte verrouillée : le maître du jeu est prévenu.'
           }
           const r = buteRef.current
           if (texte) r.t = now
@@ -3348,6 +3347,67 @@ function Plan({
       }
     } catch {
       setRefus('Le serveur ne répond pas.')
+    }
+  }
+
+  /*
+   * La porte devant son pion, celle que le bouton ouvre ou referme. Jugée un
+   * peu en deçà de ce que le poste accepte, pour qu'il ne refuse pas au bord.
+   * Verrouillée, elle n'a pas de bouton : c'est le MJ qui la cède.
+   */
+  const porteProche = useMemo((): Ouverture | null => {
+    if (!mien || !nat || etat.spectateur || etat.gele || !portes.length) return null
+    const p = { x: pose.x * nat.w, y: pose.y * nat.h }
+    const portee = Math.max(nat.w, nat.h) * DEVANT_LA_PORTE * 0.93
+    let meilleure: { o: Ouverture; d: number } | null = null
+    for (const { o, a, b } of portes) {
+      const d = distanceAuSegment(p, a, b)
+      if (d <= portee && (!meilleure || d < meilleure.d)) meilleure = { o, d }
+    }
+    return meilleure && !meilleure.o.verrouillee ? meilleure.o : null
+  }, [mien?.id, nat, etat.spectateur, etat.gele, portes, pose.x, pose.y])
+
+  const [porteEnVol, setPorteEnVol] = useState(false)
+  const basculerPorte = async (o: Ouverture): Promise<void> => {
+    setRefus(null)
+    setPorteEnVol(true)
+    try {
+      const r = await fetch(`${API}/api/porte?t=${encodeURIComponent(jeton)}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ouvertureId: o.id, ouvrir: !o.ouverte })
+      })
+      if (!r.ok) {
+        const erreur = (await r.json().catch(() => ({}))).erreur ?? 'La porte ne bouge pas.'
+        setRefus(erreur === 'gele' ? 'L’écran est figé : rien ne bouge.' : erreur)
+      }
+    } catch {
+      setRefus('Le serveur ne répond pas.')
+    } finally {
+      setPorteEnVol(false)
+    }
+  }
+
+  /* « Descendre ? » : oui, il passe sur l'autre plan ; non, la question se
+     referme jusqu'à ce qu'il revienne sur le passage. */
+  const [passageEnVol, setPassageEnVol] = useState(false)
+  const repondrePassage = async (id: number, oui: boolean): Promise<void> => {
+    setRefus(null)
+    setPassageEnVol(true)
+    try {
+      const r = await fetch(`${API}/api/passage?t=${encodeURIComponent(jeton)}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ id, oui })
+      })
+      if (!r.ok) {
+        const erreur = (await r.json().catch(() => ({}))).erreur ?? 'Le passage ne s’ouvre pas.'
+        setRefus(erreur === 'gele' ? 'L’écran est figé : rien ne bouge.' : erreur)
+      }
+    } catch {
+      setRefus('Le serveur ne répond pas.')
+    } finally {
+      setPassageEnVol(false)
     }
   }
 
@@ -3788,6 +3848,35 @@ function Plan({
           )
         })}
         </div>
+        {/* Hors de l'agrandissement : le bouton garde sa taille sous le pouce. */}
+        {porteProche ? (
+          <button
+            className="m-porte-btn"
+            disabled={porteEnVol}
+            onPointerDown={(e) => e.stopPropagation()}
+            onPointerUp={(e) => e.stopPropagation()}
+            onClick={() => void basculerPorte(porteProche)}
+          >
+            {porteProche.ouverte ? 'Fermer la porte' : 'Ouvrir la porte'}
+          </button>
+        ) : null}
+        {etat.passage && mien && !etat.spectateur && !etat.gele ? (
+          <div
+            className="m-passage"
+            role="alertdialog"
+            aria-label={etat.passage.question}
+            onPointerDown={(e) => e.stopPropagation()}
+            onPointerUp={(e) => e.stopPropagation()}
+          >
+            <span>{etat.passage.question}</span>
+            <button disabled={passageEnVol} onClick={() => void repondrePassage(etat.passage!.id, true)}>
+              Oui
+            </button>
+            <button className="non" disabled={passageEnVol} onClick={() => void repondrePassage(etat.passage!.id, false)}>
+              Non
+            </button>
+          </div>
+        ) : null}
       </div>
 
       {refus ? <p className="m-erreur">{refus}</p> : null}

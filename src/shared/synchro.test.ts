@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { modifOuvertureAutorisee, murVerrouille, planDeSynchro } from './synchro'
-import type { CalqueDerive } from './atelier'
+import type { CalqueDerive } from './construction'
 import type { Mur, Ouverture } from './types'
 
-const mur = (id: number, atelierId: string | null, nature: Mur['nature'] = 'mur'): Mur => ({
+const mur = (id: number, constructionId: string | null, nature: Mur['nature'] = 'mur'): Mur => ({
   id,
   placeId: 1,
   nature,
@@ -12,10 +12,10 @@ const mur = (id: number, atelierId: string | null, nature: Mur['nature'] = 'mur'
     [1, 0]
   ],
   ouvert: false,
-  atelierId
+  constructionId
 })
 
-const ouverture = (id: number, murId: number, atelierId: string | null): Ouverture => ({
+const ouverture = (id: number, murId: number, constructionId: string | null): Ouverture => ({
   id,
   murId,
   nature: 'porte',
@@ -24,7 +24,7 @@ const ouverture = (id: number, murId: number, atelierId: string | null): Ouvertu
   ouverte: true,
   verrouillee: true,
   nom: 'Porte de la cave',
-  atelierId
+  constructionId
 })
 
 const derive = (c: Partial<CalqueDerive>): CalqueDerive => ({ murs: [], ouvertures: [], ...c })
@@ -33,8 +33,8 @@ describe('planDeSynchro', () => {
   it('une porte déjà là est modifiée, pas recréée : son id survit', () => {
     const plan = planDeSynchro(
       derive({
-        murs: [{ atelierId: 'm1', nature: 'mur', pts: [[0, 0], [1, 0]] }],
-        ouvertures: [{ atelierId: 'o1', murAtelierId: 'm1', nature: 'porte', d: 0.7, largeur: 0.06 }]
+        murs: [{ constructionId: 'm1', nature: 'mur', pts: [[0, 0], [1, 0]] }],
+        ouvertures: [{ constructionId: 'o1', murConstructionId: 'm1', nature: 'porte', d: 0.7, largeur: 0.06 }]
       }),
       [mur(3, 'm1')],
       [ouverture(7, 3, 'o1')]
@@ -42,7 +42,7 @@ describe('planDeSynchro', () => {
     expect(plan.ouvertures.ajouter).toEqual([])
     expect(plan.ouvertures.retirer).toEqual([])
     expect(plan.ouvertures.modifier).toEqual([
-      { id: 7, d: { atelierId: 'o1', murAtelierId: 'm1', nature: 'porte', d: 0.7, largeur: 0.06 } }
+      { id: 7, d: { constructionId: 'o1', murConstructionId: 'm1', nature: 'porte', d: 0.7, largeur: 0.06 } }
     ])
     expect(plan.murs.modifier.map((m) => m.id)).toEqual([3])
   })
@@ -66,8 +66,8 @@ describe('planDeSynchro', () => {
 
   it('un nouveau mur et sa porte sont à ajouter', () => {
     const d = derive({
-      murs: [{ atelierId: 'm2', nature: 'mur', pts: [[0, 0], [0, 1]] }],
-      ouvertures: [{ atelierId: 'o2', murAtelierId: 'm2', nature: 'vitre', d: 0.5, largeur: 0.1 }]
+      murs: [{ constructionId: 'm2', nature: 'mur', pts: [[0, 0], [0, 1]] }],
+      ouvertures: [{ constructionId: 'o2', murConstructionId: 'm2', nature: 'vitre', d: 0.5, largeur: 0.1 }]
     })
     const plan = planDeSynchro(d, [], [])
     expect(plan.murs.ajouter).toEqual(d.murs)
@@ -76,7 +76,7 @@ describe('planDeSynchro', () => {
 
   it('une porte bâtie enlevée de la construction est retirée', () => {
     const plan = planDeSynchro(
-      derive({ murs: [{ atelierId: 'm1', nature: 'mur', pts: [[0, 0], [1, 0]] }] }),
+      derive({ murs: [{ constructionId: 'm1', nature: 'mur', pts: [[0, 0], [1, 0]] }] }),
       [mur(3, 'm1')],
       [ouverture(7, 3, 'o1')]
     )
@@ -84,12 +84,12 @@ describe('planDeSynchro', () => {
   })
 })
 
-describe('le verrou de l’atelier', () => {
-  it('un mur de l’atelier est verrouillé, un trait fait main non', () => {
+describe('le verrou de la construction', () => {
+  it('un mur de la construction est verrouillé, un trait fait main non', () => {
     expect(murVerrouille(mur(1, 'm1'))).toBe(true)
     expect(murVerrouille(mur(2, null))).toBe(false)
   })
-  it('une porte de l’atelier s’ouvre, se verrouille et se nomme, mais ne se déplace pas', () => {
+  it('une porte de la construction s’ouvre, se verrouille et se nomme, mais ne se déplace pas', () => {
     const o = ouverture(7, 3, 'o1')
     expect(modifOuvertureAutorisee(o, { ouverte: true })).toBe(true)
     expect(modifOuvertureAutorisee(o, { verrouillee: true, ouverte: false })).toBe(true)
