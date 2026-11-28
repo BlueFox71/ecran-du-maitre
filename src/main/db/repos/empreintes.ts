@@ -116,7 +116,7 @@ export function marquerTransposee(id: number, itemId: number): void {
 export function empreintesDeLaSeance(): Empreinte[] {
   return (
     getDb()
-      .prepare(`SELECT e.* FROM empreinte e JOIN place p ON p.id = e.place_id WHERE p.session_id IS ? ORDER BY e.id`)
+      .prepare(`SELECT e.* FROM empreinte e JOIN place p ON p.id = e.place_id WHERE (p.session_id IS ? OR p.session_id IS NULL) ORDER BY e.id`)
       .all(activeSessionId()) as any[]
   ).map(versEmpreinte)
 }

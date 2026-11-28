@@ -6,7 +6,8 @@ vi.mock('../../display', () => ({
   ratioEcran: () => 1,
   versMj: vi.fn(),
   calqueABouge: vi.fn(),
-  ecouterPions: vi.fn()
+  ecouterPions: vi.fn(),
+  ecouterCalque: vi.fn()
 }))
 vi.mock('../../mobile', () => ({
   repereDuPlan: () => ({ w: 1000, h: 1000 }),
@@ -184,4 +185,55 @@ it('le numéro et la pièce de la photo', () => {
   const e = aDroite()
   expect(moteur.numero(e)).toEqual({ photo: 1, piece: 'Salle' })
   expect(moteur.numero(e)).toEqual({ photo: 1, piece: 'Salle' })
+})
+
+/* ---------------- relecture finale ---------------- */
+
+it('sans échelle, le faisceau du moteur porte aussi loin que celui dessiné au téléphone', () => {
+  /* 5 m sur un plan sans échelle : la lampe du calque compte 60 m de large, soit ≈ 0,083. */
+  const o = objet(s, 'Lampe UV')
+  getDb()
+    .prepare(`UPDATE objet SET effets = ? WHERE id = ?`)
+    .run(JSON.stringify([{ id: 'e', tete: 'Éclaire', detail: '5 m 30°', teinte: TEINTE_UV }]), o)
+  const pl = placer(o, s, { port: 'pj', characterId: ana, etat: 'porte' })
+  getDb().prepare(`UPDATE objet_placement SET emplacement = 'main-d' WHERE id = ?`).run(pl)
+  tourner(addPion({ placeId: salle, characterId: ana, x: 0.5, y: 0.5 }).id, 90)
+  empreintes.addEmpreinte({ placeId: salle, x: 0.62, y: 0.5, imageItemId: image() })
+  moteur.recalculer()
+  expect(moteur.attentes()).toEqual([])
+})
+
+it('« Recacher » une empreinte encore éclairée ne la refait pas sonner tout de suite', () => {
+  const e = aDroite()
+  anaEclaire(90)
+  moteur.recalculer()
+  moteur.juger(e, 'net')
+  moteur.recalculer()
+  moteur.juger(e, 'cache')
+  moteur.recalculer()
+  expect(moteur.attentes()).toEqual([])
+})
+
+it('une empreinte d’un lieu commun à toutes les séances est détectée aussi', () => {
+  getDb().prepare(`UPDATE place SET session_id = NULL WHERE id = ?`).run(salle)
+  aDroite()
+  anaEclaire(90)
+  moteur.recalculer()
+  expect(moteur.attentes()).toHaveLength(1)
+})
+
+it('juger une empreinte disparue retire son alerte', () => {
+  const e = aDroite()
+  anaEclaire(90)
+  moteur.recalculer()
+  getDb().prepare(`DELETE FROM empreinte WHERE id = ?`).run(e)
+  moteur.juger(e, 'net')
+  expect(moteur.attentes()).toEqual([])
+})
+
+it('une erreur du moteur n’empêche pas les pions de bouger', () => {
+  moteur.brancher()
+  const ecoute = vi.mocked(display.ecouterPions).mock.calls[0][0]
+  getDb().exec(`DROP TABLE empreinte`)
+  expect(() => ecoute(salle)).not.toThrow()
 })

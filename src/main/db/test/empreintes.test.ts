@@ -3,7 +3,7 @@ import { activer, fermerBaseEssai, lieu, objet, ouvrirBaseEssai, pj, placer, sea
 import { getDb } from '../index'
 import { porteursDeLumiere } from '../repos/lumieres'
 import * as empreintes from '../repos/empreintes'
-import { copierLieu, recalerApresRognage } from '../repos/places'
+import { changerEtage, copierLieu, recalerApresRognage } from '../repos/places'
 import { TEINTE_UV } from '@shared/empreintes'
 
 let s: number
@@ -115,4 +115,16 @@ it('les empreintes suivent le plan quand le terrain s’agrandit', () => {
   })
   recalerApresRognage(rdc, 1, 1, { x: 0, y: 0, w: 2, h: 1 })
   expect(empreintes.getEmpreinte(e.id)).toMatchObject({ x: 0.25, y: 0.5 })
+})
+
+it('un niveau devenu bâtiment garde ses empreintes sur son rez-de-chaussée, et inversement', () => {
+  const manoir = lieu('Manoir', s)
+  getDb().prepare(`UPDATE place SET tier = 'niveau' WHERE id = ?`).run(manoir)
+  const e = empreintes.addEmpreinte({ placeId: manoir, x: 0.3, y: 0.3, imageItemId: null })
+  changerEtage(manoir, 'lieu')
+  const rdc = empreintes.getEmpreinte(e.id)?.placeId
+  expect(rdc).toBeDefined()
+  expect(rdc).not.toBe(manoir)
+  changerEtage(manoir, 'niveau')
+  expect(empreintes.getEmpreinte(e.id)?.placeId).toBe(manoir)
 })

@@ -16,7 +16,7 @@ import { listMurs } from './db/repos/murs'
 import { listOuvertures } from './db/repos/ouvertures'
 import { pionsPartout } from './db/repos/pions'
 import { listPlaces } from './db/repos/places'
-import { planDe } from './db/repos/echelle'
+import { echelleDe, planDe } from './db/repos/echelle'
 import * as objets from './db/repos/objets'
 import * as pochette from './db/repos/pochette'
 import type { Objet } from '@shared/types'
@@ -70,17 +70,21 @@ export function pieceDuPoint(plan: number, x: number, y: number): string {
  * changé : on regarde ce que les faisceaux UV touchent maintenant.
  */
 export function recalculer(): void {
-  const cachees = repo.empreintesDeLaSeance().filter((e) => e.etat === 'cache')
+  /* On suit la lumière sur toutes les empreintes, révélées comprises : une
+     empreinte qu'on recache sous la lampe ne doit pas resonner aussitôt. */
+  const toutes = repo.empreintesDeLaSeance()
+  const cachees = toutes.filter((e) => e.etat === 'cache')
   const maintenant = new Map<number, Set<number>>()
 
-  if (cachees.length) {
-    const parPlan = new Map<number, typeof cachees>()
-    for (const e of cachees) parPlan.set(e.placeId, [...(parPlan.get(e.placeId) ?? []), e])
+  if (toutes.length) {
+    const parPlan = new Map<number, typeof toutes>()
+    for (const e of toutes) parPlan.set(e.placeId, [...(parPlan.get(e.placeId) ?? []), e])
     const pions = pionsPartout().filter((p) => p.characterId != null && !p.pnj)
     for (const [plan, liste] of parPlan) {
       const yeux = pions.filter((p) => planDe(p.placeId) === plan)
       if (!yeux.length) continue
-      const porteurs = porteursDeLumiere(repo.metresDe(plan)).filter((p) => p.uv)
+      /* La même échelle que le calque des écrans : le faisceau détecté est celui qu'on voit. */
+      const porteurs = porteursDeLumiere(echelleDe(plan).metres).filter((p) => p.uv)
       if (!porteurs.length) continue
       const { w, h } = mobile.repereDuPlan(plan)
       const ratio = display.ratioEcran()
@@ -125,10 +129,10 @@ export function recalculer(): void {
 /** Ce que le MJ décide : ne pas montrer (`cache`), flou ou net. */
 export function juger(id: number, etat: EtatEmpreinte): void {
   const av = repo.getEmpreinte(id)
-  if (!av) return
-  repo.juger(id, etat)
   attente.delete(id)
   prevenir()
+  if (!av) return
+  repo.juger(id, etat)
   if (av.etat !== etat) display.calqueABouge()
 }
 
@@ -139,9 +143,17 @@ export function apresEdition(): void {
 }
 
 export function brancher(): void {
-  display.ecouterPions(() => recalculer())
+  /* Une erreur ici ne doit empêcher ni les pions de bouger ni les portes de s'ouvrir. */
+  const sansCasser = (): void => {
+    try {
+      recalculer()
+    } catch (err) {
+      console.error('[empreintes]', err)
+    }
+  }
+  display.ecouterPions(sansCasser)
   /* Une lampe allumée ou prise en main, une porte ouverte : le calque bouge. */
-  display.ecouterCalque(() => recalculer())
+  display.ecouterCalque(sansCasser)
 }
 
 /** La campagne se ferme : on oublie tout. */

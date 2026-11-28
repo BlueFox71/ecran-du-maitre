@@ -951,7 +951,7 @@ export function cadrePourRemplacer(
 }
 
 /** Ce qui se pose sur la carte d'un lieu et le suit quand il change de rôle. */
-const CALQUES = ['mur', 'lumiere', 'son_zone', 'annotation', 'pion'] as const
+const CALQUES = ['mur', 'lumiere', 'son_zone', 'annotation', 'pion', 'empreinte'] as const
 
 /** Les réglages de carte qu'un étage tient pour ses pièces. */
 const REGLAGES_CARTE =
