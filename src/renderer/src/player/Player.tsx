@@ -125,6 +125,8 @@ export function Player(): JSX.Element {
                 pionEnJeuId={state.tour?.pionEnJeuId ?? null}
                 pionLabels={state.pionLabels}
                 pionPv={state.pionPv}
+                horloge={state.horloge}
+                nouvelAn={state.nouvelAn}
                 joueurs={state.joueurs}
                 encart={state.encart}
                 fenetres={state.fenetres}

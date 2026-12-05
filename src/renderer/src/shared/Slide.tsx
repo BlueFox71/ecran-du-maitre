@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { EmpreinteMj } from '@shared/empreintes'
 import { createPortal } from 'react-dom'
+import { CoinDeTable } from './CoinDeTable'
 import { COLLAGE_CELLS, FRAME_NEUTRE, corpsDeCase, etatDeVie } from '@shared/types'
 import { Brouillard, regardsDes, sousUnRegard } from './Brouillard'
 import { MeteoAnimee } from './Ambiance'
@@ -264,6 +265,12 @@ export interface SlideExtras {
   pionLabels?: boolean
   /** Et ses points de vie, juste en dessous ? */
   pionPv?: boolean
+  /** L'heure du PC, en haut à droite, comme chez les joueurs. */
+  horloge?: { on: boolean; secondes: boolean }
+  /** Le décompte du Nouvel An, le 31 décembre à minuit. */
+  nouvelAn?: DisplayState['nouvelAn']
+  /** Côté MJ : fermer « Bonne année ! », lui seul le fait. */
+  onFermerVoeux?: (cible: number) => void
   /** Les personnages joueurs : leurs visages et leurs points de vie. */
   joueurs?: JoueurVu[]
   /** L'encart des joueurs, posé où l'on veut sur l'image. */
@@ -355,6 +362,9 @@ export function Slide({
   pionEnJeuId,
   pionLabels = true,
   pionPv = false,
+  horloge,
+  nouvelAn,
+  onFermerVoeux,
   joueurs,
   encart,
   onMoveEncart,
@@ -603,6 +613,7 @@ export function Slide({
         />
       ))}
       {encartJoueurs}
+      <CoinDeTable horloge={horloge} nouvelAn={nouvelAn} onFermerVoeux={onFermerVoeux} />
     </>
   )
 

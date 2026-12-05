@@ -2465,6 +2465,25 @@ export interface DisplayState {
   } | null
   /** Le nom du joueur s'écrit-il sous son pion, sur l'écran des joueurs ? */
   pionLabels: boolean
+  /** L'heure du PC, en haut à droite de l'écran des joueurs — avec ou sans les secondes. */
+  horloge: { on: boolean; secondes: boolean }
+  /**
+   * Le décompte du Nouvel An, le 31 décembre à l'heure du PC (`nouvelAn.ts`).
+   * `essai` : le minuit d'un essai accéléré, en ms ; `ferme` : le minuit dont
+   * le MJ a déjà fermé la « Bonne année » ; `photos` : celles du dossier
+   * « Décompte », un groupe par seconde (`photosDecompte.ts`) ; `musiques` : les
+   * trois du même dossier, jouées par la fenêtre du MJ (`musiqueNouvelAn.ts`) ;
+   * `finMinuit` : quand se tait la musique de minuit, que seule la fenêtre du
+   * MJ connaît (elle l'a décodée) — les photos défilent alors en boucle.
+   */
+  nouvelAn: {
+    on: boolean
+    essai: number | null
+    ferme: number | null
+    photos: string[][]
+    musiques: { decompte: string | null; minuit: string | null; apres: string | null }
+    finMinuit: { cible: number; a: number } | null
+  }
   /**
    * Ce que la table voit d'une carte qui a des murs : « regards », seulement
    * ce que leurs personnages ont sous les yeux (l'ombre) ; « jour », la carte

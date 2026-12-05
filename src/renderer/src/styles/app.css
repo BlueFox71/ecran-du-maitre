@@ -29435,3 +29435,11 @@ button.at-titre:hover {
   }
 }
 
+
+/* « Décompte du Nouvel An » et son bouton « Essayer », sur une ligne. */
+.aff-ligne {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}

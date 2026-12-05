@@ -100,6 +100,8 @@ export function Monitor(): JSX.Element {
             pionEnJeuId={vue ? null : (display?.tour?.pionEnJeuId ?? null)}
             pionLabels={display?.pionLabels ?? true}
             pionPv={display?.pionPv ?? false}
+            horloge={display?.horloge}
+            nouvelAn={display?.nouvelAn}
             joueurs={display?.joueurs}
             encart={display?.encart}
             fenetres={display?.fenetres}

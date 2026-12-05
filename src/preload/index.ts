@@ -1471,6 +1471,18 @@ const api = {
     /** Ombre des regards, ou plein jour, sur l'écran des joueurs et les téléphones. */
     vision: (v: 'regards' | 'jour') => call<DisplayState>('display:vision', v),
     pionPv: (on: boolean) => call<DisplayState>('display:pionPv', on),
+    /** Le décompte du Nouvel An : la case, un essai accéléré, fermer la « Bonne année ». */
+    nouvelAn: (patch: {
+      on?: boolean
+      essai?: number | null
+      ferme?: number | null
+      /** La fenêtre du MJ dit quand se tait la musique de minuit. */
+      finMinuit?: { cible: number; a: number } | null
+    }) =>
+      call<DisplayState>('display:nouvelAn', patch),
+    /** L'heure en haut à droite de l'écran des joueurs, avec ou sans les secondes. */
+    horloge: (patch: { on?: boolean; secondes?: boolean }) =>
+      call<DisplayState>('display:horloge', patch),
     encart: (patch: Partial<Encart>) => call<DisplayState>('display:encart', patch),
     /**
      * Pose une image en fenêtre par-dessus le direct ; déjà ouverte, la ramène

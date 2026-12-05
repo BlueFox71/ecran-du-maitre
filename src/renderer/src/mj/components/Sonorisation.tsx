@@ -1,12 +1,14 @@
 import { useEffect, useRef } from 'react'
 import { useStore } from '../store'
 import { brancherSons, useSons } from '../sons'
+import { useMusiqueNouvelAn } from '../musiqueNouvelAn'
 
 /**
  * Le moteur du son. Il vit dans la fenêtre du MJ et non dans celle des
  * joueurs : la musique doit survivre à la fermeture de l'écran joueurs.
  *
- * Quatre voix, toutes pesées par le volume général :
+ * Quatre voix, toutes pesées par le volume général (plus, le soir du 31,
+ * les musiques du Nouvel An : `musiqueNouvelAn.ts`) :
  * - **l'ambiance**, une seule à la fois ; quand elle change, la nouvelle
  *   arrive pendant que l'ancienne s'éteint — deux lecteurs qui se relaient ;
  * - **les nappes** lancées à la main, en boucle, chacune à son volume ;
@@ -53,6 +55,9 @@ export function Sonorisation(): JSX.Element | null {
   const general = regie?.general ?? 0.8
 
   useEffect(() => brancherSons(), [])
+
+  /* Le soir du 31 : la musique du décompte, puis celle de minuit. */
+  useMusiqueNouvelAn(useStore((s) => s.display?.nouvelAn), general)
 
   /* ---------------- l'ambiance : deux lecteurs qui se relaient ---------------- */
 

@@ -1768,6 +1768,17 @@ export function registerIpc(): void {
   on('display:pionLabels', (on2: boolean) => display.setPionLabels(on2))
   on('display:vision', (v: 'regards' | 'jour') => display.setVision(v))
   on('display:pionPv', (on2: boolean) => display.setPionPv(on2))
+  on(
+    'display:nouvelAn',
+    (patch: {
+      on?: boolean
+      essai?: number | null
+      ferme?: number | null
+      finMinuit?: { cible: number; a: number } | null
+    }) =>
+    display.setNouvelAn(patch)
+  )
+  on('display:horloge', (patch: { on?: boolean; secondes?: boolean }) => display.setHorloge(patch))
   on('display:encart', (patch: any) => display.setEncart(patch))
   on('display:fenetre', (itemId: number, grande?: boolean) =>
     display.ouvrirFenetre(itemId, !!grande)

@@ -2574,3 +2574,338 @@ text.trait-son.repos.fait {
 .empreinte-vue.flou {
   filter: blur(6px) drop-shadow(0 0 6px rgba(123, 92, 255, 0.95));
 }
+
+/* ---- L'horloge de la table : l'heure du PC, en haut à droite ---- */
+.horloge-table {
+  position: absolute;
+  top: 0.5em;
+  right: 0.8em;
+  z-index: 8;
+  color: #e9e3d3;
+  opacity: 0.5;
+  font-family: 'IBM Plex Mono', monospace;
+  font-weight: 400;
+  font-size: 1.05em;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  /* Sans cadre : une ombre suffit à la garder lisible sur une image claire. */
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+
+/* ---- Le soir du 31 : l'horloge en avant à 23:55 ---- */
+.horloge-table.en-avant {
+  font-size: 1.45em;
+  font-weight: 500;
+  opacity: 1;
+  color: #f6dc8f;
+  animation: na-lueur 2.4s ease-in-out infinite;
+}
+@keyframes na-lueur {
+  0%,
+  100% {
+    text-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.9),
+      0 0 0.35em rgba(246, 205, 110, 0.55);
+  }
+  50% {
+    text-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.9),
+      0 0 0.8em rgba(246, 205, 110, 0.95);
+  }
+}
+
+/* ---- Le décompte, 15 → 1, puis « Bonne année ! » ---- */
+.na-voile {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  display: grid;
+  place-items: center;
+  background: rgba(3, 5, 7, 0.55);
+  pointer-events: none;
+}
+.na-chiffre {
+  font-family: 'IBM Plex Mono', monospace;
+  font-weight: 600;
+  font-size: 14em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: #fbe7ae;
+  text-shadow:
+    0 0.03em 0.08em rgba(0, 0, 0, 0.9),
+    0 0 0.25em rgba(246, 205, 110, 0.7);
+  animation: na-pulse 1s ease-out both;
+}
+@keyframes na-pulse {
+  0% {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+  18% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.94);
+    opacity: 0.35;
+  }
+}
+.na-voeux {
+  padding: 2em;
+}
+.na-bonne-annee {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-size: 9em;
+  line-height: 1.05;
+  text-align: center;
+  color: #fbe7ae;
+  text-shadow:
+    0 0.03em 0.08em rgba(0, 0, 0, 0.9),
+    0 0 0.3em rgba(246, 205, 110, 0.8);
+  animation: na-voeux-entree 1.2s ease-out both;
+}
+@keyframes na-voeux-entree {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.na-annee {
+  margin-top: 0.15em;
+  font-size: 0.32em;
+  font-style: normal;
+  letter-spacing: 0.25em;
+  /* L'espacement pousse à droite : on le rend à gauche, l'année reste au centre. */
+  padding-left: 0.25em;
+}
+.na-fermer {
+  position: absolute;
+  bottom: 1.5em;
+  pointer-events: auto;
+  font-size: 1em;
+  padding: 0.3em 0.9em;
+  border: 1px solid rgba(251, 231, 174, 0.5);
+  border-radius: 0.3em;
+  background: rgba(5, 8, 10, 0.7);
+  color: #fbe7ae;
+  cursor: pointer;
+}
+.na-feu {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.na-bonne-annee {
+  position: relative;
+  z-index: 1;
+}
+.na-fermer {
+  z-index: 1;
+}
+.na-chiffre.na-fin {
+  font-size: 19em;
+  color: #fff3c9;
+  text-shadow:
+    0 0.03em 0.08em rgba(0, 0, 0, 0.9),
+    0 0 0.2em rgba(255, 196, 90, 0.95),
+    0 0 0.5em rgba(255, 120, 80, 0.6);
+}
+/* Le ciel du réveillon recouvre tout : plus d'image derrière. */
+.na-ciel {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 90% 45% at 50% 105%, rgba(246, 190, 90, 0.28), transparent 70%),
+    radial-gradient(ellipse 60% 50% at 20% 10%, rgba(80, 70, 160, 0.25), transparent 70%),
+    linear-gradient(180deg, #03040c 0%, #0a1030 55%, #1a1838 85%, #2a1d2c 100%);
+}
+.na-etoile {
+  position: absolute;
+  border-radius: 50%;
+  background: #fff8e0;
+  box-shadow: 0 0 0.3em rgba(255, 248, 224, 0.8);
+  animation: na-scintille ease-in-out infinite;
+}
+@keyframes na-scintille {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.na-chiffre,
+.na-feu {
+  position: relative;
+  z-index: 1;
+}
+.na-feu {
+  position: absolute;
+}
+
+/* ---- Les photos du décompte : une seconde chacune, autour du chiffre ---- */
+.na-prechargees {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.na-prechargees img {
+  width: 1px;
+  height: 1px;
+}
+.na-photos {
+  position: absolute;
+  inset: 5% 3%;
+  z-index: 1;
+  display: grid;
+  /* Gauche, le chiffre (la colonne vide du milieu), droite. */
+  grid-template-columns: 1fr 34% 1fr;
+  grid-template-areas: 'gauche . droite';
+  /* Son créneau à l'écran (--na-duree), puis un fondu d'une demi-seconde. */
+  animation:
+    na-photo-entree 0.2s ease-out both,
+    na-photo-sortie 0.5s ease-in var(--na-duree, 1s) forwards;
+}
+.na-cote {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 3%;
+}
+.na-cote:first-child {
+  grid-area: gauche;
+}
+.na-cote:last-child {
+  grid-area: droite;
+}
+.na-cote img {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 0.4em;
+  box-shadow:
+    0 0.4em 1.6em rgba(0, 0, 0, 0.75),
+    0 0 0 0.12em rgba(251, 231, 174, 0.35);
+}
+@keyframes na-photo-entree {
+  from {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes na-photo-sortie {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+/* Le chiffre passe devant les photos, à sa place au milieu. */
+.na-avec-photos .na-chiffre {
+  z-index: 2;
+}
+
+/* ---- Après la musique de minuit : le feu s'éteint, les photos défilent ---- */
+.na-feux {
+  position: absolute;
+  inset: 0;
+}
+.na-feux-fin {
+  animation: na-feux-fin 2s ease-in forwards;
+}
+@keyframes na-feux-fin {
+  to {
+    opacity: 0;
+  }
+}
+/* « Bonne année ! » par-dessus le tas : un halo sombre le garde lisible. */
+.na-suite .na-bonne-annee {
+  z-index: 2;
+  max-width: 34%;
+  font-size: 4.2em;
+  text-shadow:
+    0 0.03em 0.08em rgba(0, 0, 0, 0.95),
+    0 0 0.25em rgba(0, 0, 0, 0.9),
+    0 0 0.6em rgba(0, 0, 0, 0.75),
+    0 0 0.3em rgba(246, 205, 110, 0.6);
+}
+/* Le tas de photos : des tirages à bord blanc qui tombent et restent. */
+.na-tas {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.na-tirage {
+  position: absolute;
+  max-width: 24%;
+  max-height: 42%;
+  padding: 0.45em 0.45em 1.5em;
+  background: #f6f1e4;
+  border-radius: 0.15em;
+  box-shadow:
+    0 0.25em 0.9em rgba(0, 0, 0, 0.6),
+    0 0 0.1em rgba(0, 0, 0, 0.4);
+  transform: translate(-50%, -50%) rotate(var(--na-angle, 0deg));
+  animation: na-tirage-tombe 0.6s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+@keyframes na-tirage-tombe {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(calc(var(--na-angle, 0deg) + 14deg)) scale(1.45);
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(var(--na-angle, 0deg)) scale(1);
+  }
+}
+/* L'ancien tirage d'une photo qui revient : il s'efface pendant qu'elle tombe. */
+.na-tirage-part {
+  animation: na-tirage-part 0.8s ease-in forwards;
+}
+@keyframes na-tirage-part {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}

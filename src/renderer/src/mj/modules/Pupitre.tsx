@@ -1581,6 +1581,9 @@ export function Pupitre(): JSX.Element {
                   onDefocus={() => void window.jdr.pions.focus(null)}
                   pionLabels={display?.pionLabels ?? true}
                   pionPv={display?.pionPv ?? false}
+                  horloge={display?.horloge}
+                  nouvelAn={display?.nouvelAn}
+                  onFermerVoeux={(cible) => void window.jdr.display.nouvelAn({ ferme: cible })}
                   joueurs={display?.joueurs}
                   encart={display?.encart}
                   onMoveEncart={(x, y) => void window.jdr.display.encart({ x, y })}

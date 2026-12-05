@@ -123,6 +123,8 @@ export function openProject(dir: string): ProjectInfo {
   ecrireGuide(activeSessionId())
   fsLib.rangerAncienBlocNotes()
   fsLib.startWatch()
+  /* Les photos et musiques du décompte du Nouvel An, s'il y a un dossier « Décompte ». */
+  display.relireDossierDuDecompte()
   /* Si cette campagne avait ouvert l'accès aux portables, il se rallume : ses
      téléphones sont toujours appairés et n'ont rien à refaire. */
   void mobile.restore()
