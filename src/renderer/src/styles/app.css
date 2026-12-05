@@ -22923,11 +22923,14 @@ button.fdc-vig:hover {
 /* ---- piloter un pion depuis son détail : le pupitre du téléphone, en petit ---- */
 .dp-piloter {
   justify-items: center;
+  /* Le pupitre se règle sur la place que lui laisse sa colonne. */
+  container-type: inline-size;
 }
 .pp {
   display: grid;
   justify-items: center;
   gap: 6px;
+  max-width: 100%;
 }
 /* ---- la croix de manette (marcher) et le cadran (tourner) ---- */
 .rf {
@@ -22938,9 +22941,23 @@ button.fdc-vig:hover {
   --rf-rayon: 45px;
   --rf-pion: 40px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 20px;
+  gap: 12px 20px;
+}
+/* Colonne étroite (portable) : la croix et le cadran rapetissent un peu, et
+   le cadran passe sous la croix s'ils ne tiennent toujours pas côte à côte. */
+@container (max-width: 300px) {
+  .rf {
+    --rf-case: 32px;
+    --rf-diag: 26px;
+    --rf-cadran: 104px;
+    --rf-cran: 24px;
+    --rf-rayon: 38px;
+    --rf-pion: 32px;
+    gap: 10px 12px;
+  }
 }
 .rf-bloc {
   display: flex;
