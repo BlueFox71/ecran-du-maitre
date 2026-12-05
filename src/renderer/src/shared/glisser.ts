@@ -49,3 +49,21 @@ export function creerGlisseur(
     arreter
   }
 }
+
+/**
+ * D'où glisse un nouveau pas, et par où il faut passer pour que le poste le
+ * rejoue fidèlement. Dans le même sens que le pas en cours, la corde ici→vers
+ * est dans le prolongement : on glisse depuis la position animée. Dans un
+ * autre sens, la corde couperait le coin des deux pas (et buterait sur un
+ * chambranle que le poste, lui, ne coupe pas) : on glisse donc depuis la cible
+ * du pas en cours, après être passé par la position animée.
+ */
+export function departDuPas(
+  ici: PoseGlissee,
+  de: PoseGlissee,
+  enCours: boolean,
+  memeSens: boolean
+): { depart: PoseGlissee; passages: PoseGlissee[] } {
+  if (!enCours || memeSens) return { depart: ici, passages: [] }
+  return { depart: de, passages: [ici] }
+}

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { creerGlisseur } from './glisser'
+import { creerGlisseur, departDuPas } from './glisser'
 
 describe('glisser', () => {
   let t = 0
@@ -45,5 +45,22 @@ describe('glisser', () => {
     g.aller({ x: 0, y: 0 }, B)
     avancer(100)
     expect(g.cible()).toEqual(B)
+  })
+})
+
+describe('departDuPas', () => {
+  const ici = { x: 10, y: 0 }
+  const de = { x: 60, y: 0 }
+
+  it('même sens : on glisse depuis la position animée, sans passage', () => {
+    expect(departDuPas(ici, de, true, true)).toEqual({ depart: ici, passages: [] })
+  })
+
+  it('aucun glissement en cours : depuis la position animée', () => {
+    expect(departDuPas(ici, ici, false, false)).toEqual({ depart: ici, passages: [] })
+  })
+
+  it('autre sens en plein pas : depuis la cible, en passant par la position animée', () => {
+    expect(departDuPas(ici, de, true, false)).toEqual({ depart: de, passages: [ici] })
   })
 })

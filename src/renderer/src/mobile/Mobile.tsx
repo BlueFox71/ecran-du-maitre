@@ -24,7 +24,7 @@ import { Carnet, type CarnetTel } from './Carnet'
 import { D20 } from '../shared/D20'
 import { barrieres, distanceAuSegment, RAYON_PION, seCroisent, type Pt } from '@shared/murs'
 import { CAP, DIRECTIONS, faireUnPas, VECTEUR, voiesOuvertes, type Direction, type Terrain } from '@shared/fleches'
-import { creerGlisseur } from '../shared/glisser'
+import { creerGlisseur, departDuPas } from '../shared/glisser'
 import { RosesFleches } from '../shared/RosesFleches'
 import { bordsOuverture, DEVANT_LA_PORTE } from '@shared/ouvertures'
 import { faisceauxUv } from '@shared/empreintes'
@@ -3208,6 +3208,8 @@ function Plan({
     }
   }, [barrieresPas, portes, nat?.w, nat?.h, etat.lieu?.pion])
   const terrainRef = useRef(terrain)
+  /* Le sens du dernier pas de marche, pour savoir si un appui vire. */
+  const dernierSens = useRef<Direction | null>(null)
   terrainRef.current = terrain
 
   /*
@@ -3359,7 +3361,16 @@ function Plan({
     capVise.current = cap
     geste.current = Date.now()
     if (Math.hypot(vers.x - de.x, vers.y - de.y) < 1) return
-    glisseur.aller(ici, vers)
+    /* Virer en plein pas : on passe par la cible du pas en cours, sinon la
+       corde couperait le coin et le poste butterait sur le chambranle. Le
+       point quitté (la position animée) rejoint le chemin, et la pose repart
+       de la cible : l'image suivante poussera donc `de`, pas `ici` une 2e fois. */
+    const enCours = glisseur.cible() !== null
+    const { depart, passages } = departDuPas(ici, de, enCours, dernierSens.current === d)
+    dernierSens.current = d
+    for (const p of passages) if (chemin.current.length < 240) chemin.current.push([p.x / t.cadre.w, p.y / t.cadre.h])
+    if (passages.length) poseRef.current = { x: depart.x / t.cadre.w, y: depart.y / t.cadre.h, cap: q.cap }
+    glisseur.aller(depart, vers)
   }
 
   /* Se tourner sur place : le pivot amène le regard au cap montré. */

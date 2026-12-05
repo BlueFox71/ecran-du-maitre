@@ -78,4 +78,20 @@ describe('le pas du téléphone, rejoué au poste', () => {
     memeArrivee(t, { x: 515, y: 350 }, 'NE')
     memeArrivee(t, { x: 515, y: 330 }, 'SE')
   })
+
+  it('virer en plein pas : passer par la cible du pas en cours, pas par la corde', () => {
+    /* → puis ↑ devant une porte : le premier pas est en vol (cible `de`), le
+       second se calcule depuis lui. La corde ici→vers coupe le coin et bute sur
+       le chambranle ; ici→de→vers se rejoue jusqu'à `vers`. */
+    const t = terrain(cloison, [porte])
+    const ici = { x: 480, y: 332 }
+    const de = faireUnPas(t, ici, 'E').pose
+    const { pose: vers } = faireUnPas(t, de, 'N')
+    const droit = (a: Pt, b: Pt, n = 5): Pt[] =>
+      Array.from({ length: n }, (_, k) => ({ x: a.x + (b.x - a.x) * ((k + 1) / n), y: a.y + (b.y - a.y) * ((k + 1) / n) }))
+    const parDe = cheminContraint(t.murs!, ici, [...droit(ici, de), ...droit(de, vers)], cadre, 2, RAYON)
+    expect(Math.hypot(parDe.x - vers.x, parDe.y - vers.y)).toBeLessThan(0.5)
+    const corde = cheminContraint(t.murs!, ici, droit(ici, vers), cadre, 2, RAYON)
+    expect(Math.hypot(corde.x - vers.x, corde.y - vers.y)).toBeGreaterThan(5)
+  })
 })
