@@ -1902,7 +1902,8 @@ export function CalqueMurs({
   onVerrouiller?: (id: number, v: boolean) => void
   onAccorder?: (id: number) => void
   essai?: EssaiPion | null
-  /** La taille d'un pion, en pour cent de la largeur du plan : le pion d'essai suit l'échelle. */
+  /** La taille d'un pion, en pour cent de la largeur **de la carte** (`pionCarte`, un pas des
+      flèches) : le pion d'essai suit l'échelle. */
   pionPourcent?: number
   /** Pendant le test : la carte comme les joueurs la voient, sans les traits. */
   traitsCaches?: boolean

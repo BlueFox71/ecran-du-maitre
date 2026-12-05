@@ -99,6 +99,9 @@ export function RosesFleches({
       const d = TOUCHES[e.code] ?? TOUCHES[e.key]
       if (!d) return
       e.preventDefault()
+      /* Une touche tenue ne fait qu'un pas : on ne marche pas en continu. La
+         répétition reste avalée, pour ne pas faire défiler la page. */
+      if (e.repeat) return
       if (!pas.current.grisee(d)) pas.current.onPas(d)
     }
     window.addEventListener('keydown', touche)

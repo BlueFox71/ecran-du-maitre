@@ -79,16 +79,28 @@ export function pasDroit(
     x: Math.min(cadre.w - marge, Math.max(marge, p.x)),
     y: Math.min(cadre.h - marge, Math.max(marge, p.y))
   })
-  /* Celui qui est déjà plus près qu'un rayon peut s'éloigner, ou longer : seul
-     s'enfoncer davantage est refusé. */
+  /*
+   * Celui qui est déjà plus près qu'un rayon peut s'éloigner, ou longer : seul
+   * s'enfoncer davantage est refusé.
+   *
+   * Le rayon se juge sur TOUT le trajet, pas seulement à son bout : le poste
+   * rejoue le pas du téléphone point par point (`cheminContraint`), et un pas
+   * qui frôle le bout d'un mur à moins d'un rayon passerait d'un seul tenant
+   * mais buterait au rejeu — le pion du joueur et celui de la table ne
+   * tomberaient plus au même endroit.
+   */
   const passe = (a: Pt, b: Pt): boolean =>
-    !murs.some(
-      (m) =>
-        seCroisent(a, b, m.a, m.b) ||
-        (rayon > 0 &&
-          distanceAuSegment(b, m.a, m.b) < rayon &&
-          distanceAuSegment(b, m.a, m.b) < distanceAuSegment(a, m.a, m.b) - 1e-6)
-    )
+    !murs.some((m) => {
+      if (seCroisent(a, b, m.a, m.b)) return true
+      if (rayon <= 0) return false
+      const auPlusPres = Math.min(
+        distanceAuSegment(a, m.a, m.b),
+        distanceAuSegment(b, m.a, m.b),
+        distanceAuSegment(m.a, a, b),
+        distanceAuSegment(m.b, a, b)
+      )
+      return auPlusPres < rayon && auPlusPres < distanceAuSegment(a, m.a, m.b) - 1e-6
+    })
   const vise = dedans(cible)
   if (passe(de, vise)) return vise
   const en = (t: number): Pt => dedans({ x: de.x + (vise.x - de.x) * t, y: de.y + (vise.y - de.y) * t })

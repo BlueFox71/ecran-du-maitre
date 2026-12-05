@@ -30,6 +30,7 @@ import { plageDemandee } from './plage'
 import * as chars from './db/repos/characters'
 import * as players from './db/repos/players'
 import { addPion, listPionsVus, movePion, tournerPion } from './db/repos/pions'
+import { arreterVol } from './pionsEnVol'
 import { listPoints } from './db/repos/passages'
 import { getPlace } from './db/repos/places'
 import { passageSous, pointDArrivee, questionDuPassage } from '@shared/passages'
@@ -2003,8 +2004,9 @@ function calque(res: ServerResponse, url: URL): void {
  *
  * Deux gestes dans la même porte, parce que c'est le même pion et la même
  * permission : `x`/`y` le fait marcher, `cap` le fait pivoter, et un message
- * peut porter les deux — c'est ce qu'envoie un pouce qui pousse le disque
- * quand la carte se tourne en marchant.
+ * peut porter les deux — c'est ce qu'envoie un pas aux flèches : le pion
+ * avance d'une largeur et prend le cap de la flèche. `chemin` porte les points
+ * du glissement, que l'on rejoue contre les murs.
  */
 function pion(res: ServerResponse, url: URL, corps: any): void {
   const ap = exige(res, url)
@@ -2048,6 +2050,9 @@ function pion(res: ServerResponse, url: URL, corps: any): void {
     /* Le pas se juge sur la carte, avec les murs ; il se range à l'écran. */
     const arrive = retenuParLesMurs(d.placeId, pionVersPlan(d.placeId, mien), chemin)
     const range = planVersPionDuLieu(d.placeId, arrive)
+    /* Le MJ le faisait peut-être glisser aux flèches : le pas du joueur
+       l'emporte, le glissement du poste ne doit pas l'écraser ensuite. */
+    arreterVol(mien.id)
     movePion(mien.id, range.x, range.y)
     surveillerPorte(d.placeId, joueur!, perso, arrive)
     surveillerPassage(d.placeId, ap.playerId, arrive)

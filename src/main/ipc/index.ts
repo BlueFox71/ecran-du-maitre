@@ -5,7 +5,8 @@ import { activeCampaignId, activeSessionId, dataRoot, getDb, isDbOpen } from '..
 import * as lib from '../db/repos/library'
 import * as places from '../db/repos/places'
 import * as echelle from '../db/repos/echelle'
-import { faireUnPas, voiesOuvertes, type Direction } from '@shared/fleches'
+import { DIRECTIONS, faireUnPas, voiesOuvertes, type Direction } from '@shared/fleches'
+import { arreterVol, enVol } from '../pionsEnVol'
 import * as ouvertures from '../db/repos/ouvertures'
 import * as lumieres from '../db/repos/lumieres'
 import * as timeline from '../db/repos/timeline'
@@ -1822,6 +1823,9 @@ export function registerIpc(): void {
     return display.refreshPions()
   })
   on('pions:move', (id: number, x: number, y: number) => {
+    /* Lâché à la souris en plein pas : le glissement s'arrête, sinon ses
+       dernières positions écraseraient la pose choisie. */
+    arreterVol(id)
     pions.movePion(id, x, y)
     return display.refreshPions()
   })
@@ -1857,13 +1861,13 @@ export function registerIpc(): void {
      glissement part de la CIBLE du pas en cours, jamais de la position
      intermédiaire — sinon les pas raccourciraient. Rend la pose finale en
      fractions d'écran, pour que le pupitre se recale. */
-  const enVol = new Map<number, { cible: { x: number; y: number }; timer: ReturnType<typeof setInterval> }>()
   on('pions:pas', (id: number, d: Direction, traverse: boolean) => {
+    /* Une direction inconnue ne fait rien — et surtout n'interrompt pas le
+       pas en cours. */
+    if (!DIRECTIONS.includes(d)) return null
     const p = pions.getPion(id)
     if (!p) return null
-    const vol = enVol.get(id)
-    if (vol) clearInterval(vol.timer)
-    enVol.delete(id)
+    const vol = arreterVol(id)
     const depart = vol?.cible ?? p
     const t = mobile.terrainDuLieu(p.placeId, !!traverse)
     const { w, h } = t.cadre
@@ -1883,11 +1887,7 @@ export function registerIpc(): void {
         fin ? arrive.y : de0.y + (arrive.y - de0.y) * k
       )
       display.refreshPions()
-      if (fin || !pions.getPion(id)) {
-        const v = enVol.get(id)
-        if (v) clearInterval(v.timer)
-        enVol.delete(id)
-      }
+      if (fin || !pions.getPion(id)) arreterVol(id)
     }
     enVol.set(id, { cible: { x: arrive.x, y: arrive.y }, timer: setInterval(battre, 50) })
     display.refreshPions()

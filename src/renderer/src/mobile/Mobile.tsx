@@ -3344,20 +3344,22 @@ function Plan({
   /* ---- le pupitre : une rose pour marcher, une pour se tourner ---- */
 
   /*
-   * Un pas. Pendant un glissement, il part de là où le précédent va se poser :
-   * des appuis rapides s'enchaînent sans se raccourcir. Le pion regarde où il
-   * va ; le pivot l'y amène.
+   * Un pas. Pendant un glissement, il se CALCULE depuis là où le précédent va
+   * se poser — des appuis rapides s'enchaînent sans se raccourcir — mais il
+   * GLISSE depuis où le pion est vraiment : repartir de la cible le ferait
+   * sauter en avant d'un coup. Le pion regarde où il va ; le pivot l'y amène.
    */
   const marcher = (d: Direction): void => {
     if (!mien || etat.gele) return
     const t = terrainRef.current
     const q = poseRef.current
-    const de = glisseur.cible() ?? { x: q.x * t.cadre.w, y: q.y * t.cadre.h }
+    const ici = { x: q.x * t.cadre.w, y: q.y * t.cadre.h }
+    const de = glisseur.cible() ?? ici
     const { pose: vers, cap } = faireUnPas(t, de, d)
     capVise.current = cap
     geste.current = Date.now()
     if (Math.hypot(vers.x - de.x, vers.y - de.y) < 1) return
-    glisseur.aller(de, vers)
+    glisseur.aller(ici, vers)
   }
 
   /* Se tourner sur place : le pivot amène le regard au cap montré. */

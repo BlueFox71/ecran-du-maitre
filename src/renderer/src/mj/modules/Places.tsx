@@ -2763,23 +2763,32 @@ function FicheLieu({
     capEssai.current = (CAP[d] + 360) % 360
     poserEssai.current({ ...e, cap: capEssai.current })
   }
-  /* Les flèches grisées d'où se tient le pion : celles dont le pas ne bouge pas. */
-  const fermeesDe = (pose: { x: number; y: number } | null): Partial<Record<Direction, boolean>> => {
+  /*
+   * Les flèches grisées d'où se tient le pion : celles dont le pas ne bouge pas.
+   * Pendant un glissement, on part de là où le pas va se poser (`cible()`, en
+   * pixels de carte), comme au téléphone — pas de la position animée, sans
+   * quoi les flèches clignoteraient à chaque image.
+   */
+  const fermeesDe = (
+    pose: { x: number; y: number } | null,
+    cible: { x: number; y: number } | null
+  ): Partial<Record<Direction, boolean>> => {
     if (!pose) return {}
-    const v = voiesOuvertes(terrainConstruction, { x: pose.x * terrainConstruction.cadre.w, y: pose.y * terrainConstruction.cadre.h })
+    const { w, h } = terrainConstruction.cadre
+    const v = voiesOuvertes(terrainConstruction, cible ?? { x: pose.x * w, y: pose.y * h })
     const f: Partial<Record<Direction, boolean>> = {}
     for (const d of DIRECTIONS) f[d] = !v[d]
     return f
   }
   const fermeesApercu = useMemo(
-    () => (apercuPion ? fermeesDe(poseApercu) : {}),
+    () => (apercuPion ? fermeesDe(poseApercu, glisseApercu.cible()) : {}),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [apercuPion, poseApercu.x, poseApercu.y, terrainConstruction]
+    [apercuPion, poseApercu.x, poseApercu.y, terrainConstruction, glisseApercu]
   )
   const fermeesEssai = useMemo(
-    () => (mu.essai ? fermeesDe(mu.essai) : {}),
+    () => (mu.essai ? fermeesDe(mu.essai, glisseEssai.cible()) : {}),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mu.essai?.x, mu.essai?.y, mu.essai === null, terrainConstruction]
+    [mu.essai?.x, mu.essai?.y, mu.essai === null, terrainConstruction, glisseEssai]
   )
 
   /* L'ambiance du lieu, choisie depuis la liste des sons du plan. */
@@ -3857,7 +3866,9 @@ function FicheLieu({
                   onGommeTaille={mu.setGomme}
                   onBrouillard={mu.setNoir}
                   essai={mu.essai}
-                  pionPourcent={ech?.pionPourcent}
+                  /* La largeur d'un pion sur la carte, celle d'un pas : le
+                     pion d'essai avance exactement de sa propre largeur. */
+                  pionPourcent={ech?.pionCarte}
                   onEssai={mu.setEssai}
                   largeurOuv={mu.largeurDefaut ?? s.reglages.mursLargeur}
                   apercuLum={mu.apercuLum}
@@ -3917,7 +3928,7 @@ function FicheLieu({
                   <CalqueEmpreintes z={uv} arme metres={ech?.metres ?? 30} />
                 ) : null}
                 {apercuPion && ech ? (
-                  <ApercuPion taille={ech.pionPourcent} pose={poseApercu} onPose={setPoseApercu} />
+                  <ApercuPion taille={ech.pionCarte} pose={poseApercu} onPose={setPoseApercu} />
                 ) : null}
                 {/* Les objets posés : du MJ seul. Ils ne se prennent qu'avec
                     l'onglet « Objets et PNJ » ouvert, pour ne pas gêner le tracé. */}
