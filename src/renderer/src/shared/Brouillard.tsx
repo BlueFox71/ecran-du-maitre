@@ -142,6 +142,12 @@ export function sousUnRegard(regards: ZoneVue[], x: number, y: number): boolean 
  * vu. Deux façons de le peindre s'en servent — les masques SVG de
  * `Brouillard`, et le canvas de `BrouillardToile` (iPad, iPhone).
  */
+/**
+ * Ce que la table a déjà vu, plan par plan, le temps que l'écran reste ouvert.
+ * Hors du composant : il est démonté quand on change de carte, la mémoire non.
+ */
+const MEMOIRES = new Map<string, Set<number>>()
+
 export function useOmbre(calque: CalqueBrouillard, yeux: Oeil[], w: number, h: number) {
   const { murs, ouvertures, lumieres, lumGarde } = calque
   const nuit = nuitNoire(calque.astre)
@@ -318,14 +324,19 @@ export function useOmbre(calque: CalqueBrouillard, yeux: Oeil[], w: number, h: n
   const [connu, setConnu] = useState<Set<number>>(new Set())
   const cle = useRef('')
 
+  /* La mémoire suit son plan. Changer de carte n'efface plus rien : on range
+     ce qu'on savait de celle qu'on quitte, et l'on retrouve ce qu'on savait de
+     celle où l'on revient — l'étage exploré reste exploré quand le groupe
+     redescend puis remonte. On reconnaît un plan à son identifiant (celui
+     que portent ses murs) et à la taille de son image : une image changée
+     n'a plus la même grille, sa mémoire repart de zéro. */
+  const plan = `${murs[0]?.placeId ?? '?'}:${w}x${h}`
+
   useEffect(() => {
-    /* Changer de carte efface la mémoire : on ne traîne pas le brouillard d'un
-       étage sur le plan du suivant. */
-    const k = `${w}x${h}x${murs.length}x${lumGarde ? 1 : 0}`
-    if (cle.current === k) return
-    cle.current = k
-    setConnu(new Set())
-  }, [w, h, murs.length, lumGarde])
+    if (cle.current === plan) return
+    cle.current = plan
+    setConnu(MEMOIRES.get(plan) ?? new Set())
+  }, [plan])
 
   useEffect(() => {
     if (!lumGarde || !carreaux || !regards.length) return
@@ -352,6 +363,7 @@ export function useOmbre(calque: CalqueBrouillard, yeux: Oeil[], w: number, h: n
       if ([...neuf].every((c) => cur.has(c))) return cur
       const s = new Set(cur)
       for (const c of neuf) s.add(c)
+      MEMOIRES.set(cle.current, s)
       return s
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
