@@ -657,6 +657,8 @@ const api = {
     /** Une zone eclairee une fois reste-t-elle decouverte, sur cette carte ? */
     lumGarde: (id: number, garde: boolean) =>
       call<Place | null>('places:lumGarde', id, garde),
+    /** La règle de la mémoire posée sur toutes les cartes ; rend combien ont changé. */
+    lumGardePartout: (garde: boolean) => call<number>('places:lumGardePartout', garde),
     /** Ce lieu n'est qu'une pièce : ses murs le referment, il ne se découpe pas. */
     pieceUnique: (id: number, unique: boolean) =>
       call<Place | null>('places:pieceUnique', id, unique),

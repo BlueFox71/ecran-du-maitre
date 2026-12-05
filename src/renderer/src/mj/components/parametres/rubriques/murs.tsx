@@ -63,7 +63,7 @@ export const reglages: Reglage[] = [
     id: 'murs.garde',
     rubrique: 'murs',
     nom: 'Laisser une zone éclairée découverte',
-    aide: 'Cochée, la maison se dessine à mesure. Décochée, elle se referme derrière le groupe.',
+    aide: 'Cochée, la maison se dessine à mesure. Décochée, elle se referme derrière le groupe. Vaut pour toutes les cartes ; chacune peut s’en écarter depuis ses murs.',
     mots: ['brouillard', 'exploration', 'mémoire', 'découvert', 'lumière'],
     Cmd: function MursGarde() {
       const s = useStore()
@@ -72,7 +72,14 @@ export const reglages: Reglage[] = [
           type="checkbox"
           checked={s.reglages.mursGarde}
           aria-label="Laisser une zone éclairée découverte"
-          onChange={(e) => void s.poserReglage('murs.garde', e.target.checked)}
+          onChange={async (e) => {
+            const garde = e.target.checked
+            await s.poserReglage('murs.garde', garde)
+            /* Les cartes qui existent suivent aussi : c'est ce qu'on attend en
+               cochant la case en pleine séance. */
+            const n = await window.jdr.places.lumGardePartout(garde)
+            if (n) s.toast(`Appliqué à ${n} carte${n > 1 ? 's' : ''}`)
+          }}
         />
       )
     }

@@ -504,6 +504,24 @@ export function setLumGarde(id: number, garde: boolean): Place | null {
   return getPlace(id)
 }
 
+/**
+ * La même règle, d'un coup, pour toutes les cartes de la campagne.
+ *
+ * La case des paramètres ne réglait que les cartes à naître : la cocher en
+ * pleine séance ne changeait rien à la carte posée sur la table, et l'on
+ * croyait la mémoire en panne. Elle vaut désormais pour celles qui existent
+ * aussi ; chaque carte peut encore s'en écarter ensuite, depuis ses murs.
+ * Rend le nombre de cartes qui ont changé.
+ */
+export function setLumGardePartout(garde: boolean): number {
+  return getDb()
+    .prepare(
+      `UPDATE place SET lum_garde = ?
+        WHERE campaign_id = ? AND map_item_id IS NOT NULL AND lum_garde != ?`
+    )
+    .run(garde ? 1 : 0, activeCampaignId(), garde ? 1 : 0).changes
+}
+
 /** Ce lieu n'est qu'une pièce : ses murs le referment, il ne se découpe pas. */
 export function setPieceUnique(id: number, unique: boolean): Place | null {
   getDb().prepare(`UPDATE place SET piece_unique = ? WHERE id = ?`).run(unique ? 1 : 0, id)

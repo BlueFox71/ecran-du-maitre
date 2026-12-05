@@ -596,6 +596,13 @@ export function registerIpc(): void {
     places.setRegardPortee(id, portee)
   )
   on('places:lumGarde', (id: number, garde: boolean) => places.setLumGarde(id, garde))
+  /* La case des paramètres : toutes les cartes de la campagne, et la table
+     se redessine aussitôt. Rend le nombre de cartes qui ont changé. */
+  on('places:lumGardePartout', (garde: boolean) => {
+    const n = places.setLumGardePartout(garde)
+    if (n) display.calqueABouge()
+    return n
+  })
   on('places:pieceUnique', (id: number, unique: boolean) => places.setPieceUnique(id, unique))
   on('places:epingleArrivees', (id: number, oui: boolean) => places.setEpingleArrivees(id, oui))
   /* Le nom d'une pièce sur le plan des joueurs : leurs écrans relisent le calque. */
