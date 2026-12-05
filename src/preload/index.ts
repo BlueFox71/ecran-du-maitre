@@ -544,9 +544,6 @@ const api = {
       cache?: boolean
     }) => call<DisplayState>('pions:add', input),
     move: (id: number, x: number, y: number) => call<DisplayState>('pions:move', id, x, y),
-    /** Marcher : comme `move`, mais les murs retiennent le pas. Rend où il est arrivé. */
-    marcher: (id: number, x: number, y: number) =>
-      call<{ x: number; y: number } | null>('pions:marcher', id, x, y),
     /** Un pas aux flèches, calculé au poste. Rend la pose en fractions d'écran. */
     pas: (id: number, d: Direction, traverse: boolean) =>
       call<{ x: number; y: number; rotation: number } | null>('pions:pas', id, d, traverse),

@@ -22967,92 +22967,61 @@ button.fdc-vig:hover {
   justify-items: center;
   gap: 6px;
 }
-.pp-anneau {
-  position: relative;
-  width: 128px;
-  height: 128px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 50%, transparent 0 39px, var(--surface) 39px 100%);
-  border: 1px solid var(--line);
-  touch-action: none;
-  cursor: grab;
+/* ---- les roses de flèches : marcher (grande), se tourner (petite) ---- */
+.rf {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
 }
-.pp-anneau:focus-visible {
-  outline: 2px solid var(--brass);
-  outline-offset: 3px;
+.rf-rose {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
 }
-/* Le secteur du regard, redit sur l'anneau. */
-.pp-anneau::after {
-  content: '';
-  position: absolute;
-  inset: 4px;
-  border-radius: 50%;
-  background: conic-gradient(
-    from calc(var(--cap, 0deg) - 60deg),
-    rgba(216, 169, 74, 0.26) 0deg 120deg,
-    transparent 120deg 360deg
-  );
-  -webkit-mask: radial-gradient(circle at 50% 50%, transparent 0 42px, #000 42px);
-  mask: radial-gradient(circle at 50% 50%, transparent 0 42px, #000 42px);
-  pointer-events: none;
+.rf-marcher {
+  --rf-case: 38px;
 }
-.pp-cran {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 0;
-  height: 0;
-  transform: rotate(var(--cap, 0deg));
-  pointer-events: none;
+.rf-tourner {
+  --rf-case: 26px;
 }
-.pp-cran::after {
-  content: '';
-  position: absolute;
-  left: -6px;
-  top: -62px;
-  border: 6px solid transparent;
-  border-bottom-color: var(--brass);
+.rf-rose {
+  grid-auto-rows: var(--rf-case);
+  grid-template-columns: repeat(3, var(--rf-case));
 }
-.pp-rose {
-  position: absolute;
-  left: 50%;
-  top: 5px;
-  transform: translateX(-50%);
-  font-size: 9px;
-  color: var(--text-faint);
-  pointer-events: none;
-}
-.pp-manche {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: 76px;
-  height: 76px;
-  border-radius: 50%;
-  background: var(--sunk);
-  border: 1px solid var(--line);
+.rf-fleche {
   display: grid;
   place-items: center;
-  touch-action: none;
-  cursor: move;
-}
-.pp-pouce {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
   background: var(--raised);
-  border: 2px solid var(--brass);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
-  display: grid;
-  place-items: center;
-  color: var(--brass-ink);
-  font-size: 13px;
-  transform: translate(var(--dx, 0px), var(--dy, 0px));
-  transition: transform 0.12s ease-out;
+  color: var(--text);
+  font-size: calc(var(--rf-case) * 0.5);
+  line-height: 1;
+  cursor: pointer;
 }
-.pp-pouce.pris {
-  transition: none;
+.rf-fleche:hover:not(:disabled) {
+  border-color: var(--brass);
+  background: var(--surface);
+}
+.rf-fleche:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 1px;
+}
+.rf-fleche:active:not(:disabled) {
+  background: var(--sunk);
+}
+.rf-fleche:disabled,
+.rf-fleche.rf-ferme {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+/* La flèche « tourner » qui montre le regard. */
+.rf-fleche.rf-vise {
+  border-color: var(--brass);
+  color: var(--brass-ink);
+  background: rgba(216, 169, 74, 0.26);
 }
 .pp-suivre {
   font-size: 11.5px;

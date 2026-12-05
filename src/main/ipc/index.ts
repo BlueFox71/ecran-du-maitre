@@ -1851,22 +1851,6 @@ export function registerIpc(): void {
     pions.anonymiserPion(id, anonyme)
     return display.refreshPions()
   })
-  /* Le pion qu'on mène depuis son détail : les murs le retiennent comme ceux
-     des téléphones — la même géométrie, au même endroit. Il rend où il est
-     arrivé, pour que le pupitre se recale. */
-  on('pions:marcher', (id: number, x: number, y: number) => {
-    const p = pions.getPion(id)
-    if (!p) return null
-    /* Les murs vivent sur la carte, le pion à l'écran : on traduit, on marche, on range. */
-    const vers = mobile.pionVersPlan(p.placeId, { x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) })
-    const arrive = mobile.planVersPionDuLieu(
-      p.placeId,
-      mobile.retenuParLesMurs(p.placeId, mobile.pionVersPlan(p.placeId, p), vers)
-    )
-    pions.movePion(id, arrive.x, arrive.y)
-    display.refreshPions()
-    return arrive
-  })
   /* Un pas aux flèches : droit devant, arrêté au contact, calculé ici où vivent
      les murs. Chaque appui part de la position rangée — la cible du pas
      précédent, que le client n'a plus à deviner. Rend la pose en fractions
