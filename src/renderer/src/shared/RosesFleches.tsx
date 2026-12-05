@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from 'react'
+import { useEffect, useRef } from 'react'
 import { CAP, DIRECTIONS, type Direction } from '@shared/fleches'
 
 /*
@@ -86,18 +86,27 @@ export function RosesFleches({
   const vise = cap == null ? null : directionDuCap(cap)
   const grisee = (d: Direction): boolean => !!toutGrise || !!fermees?.[d]
 
-  const touche = (e: KeyboardEvent): void => {
-    if (!clavier || e.altKey || e.ctrlKey || e.metaKey) return
-    const t = e.target as HTMLElement
-    if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable) return
-    const d = TOUCHES[e.code] ?? TOUCHES[e.key]
-    if (!d) return
-    e.preventDefault()
-    if (!grisee(d)) onPas(d)
-  }
+  /* Le clavier s'écoute sur la fenêtre : il marche sans qu'une flèche ait le
+     focus (qu'une flèche grisée vient de perdre, par exemple). */
+  const pas = useRef({ grisee, onPas })
+  pas.current = { grisee, onPas }
+  useEffect(() => {
+    if (!clavier) return
+    const touche = (e: KeyboardEvent): void => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return
+      const t = e.target as HTMLElement | null
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return
+      const d = TOUCHES[e.code] ?? TOUCHES[e.key]
+      if (!d) return
+      e.preventDefault()
+      if (!pas.current.grisee(d)) pas.current.onPas(d)
+    }
+    window.addEventListener('keydown', touche)
+    return () => window.removeEventListener('keydown', touche)
+  }, [clavier])
 
   return (
-    <div className={classe} onKeyDown={touche}>
+    <div className={classe}>
       <div className={`${classe}-rose ${classe}-marcher`} role="group" aria-label="Marcher">
         {GRILLE.map((d, i) =>
           d ? (

@@ -1852,28 +1852,54 @@ export function registerIpc(): void {
     return display.refreshPions()
   })
   /* Un pas aux flèches : droit devant, arrêté au contact, calculé ici où vivent
-     les murs. Chaque appui part de la position rangée — la cible du pas
-     précédent, que le client n'a plus à deviner. Rend la pose en fractions
-     d'écran, pour que le pupitre se recale. */
+     les murs. Le pion glisse jusqu'à sa pose en 250 ms, par cinq positions
+     rangées de suite : la table le voit marcher, pas sauter. Un appui en plein
+     glissement part de la CIBLE du pas en cours, jamais de la position
+     intermédiaire — sinon les pas raccourciraient. Rend la pose finale en
+     fractions d'écran, pour que le pupitre se recale. */
+  const enVol = new Map<number, { cible: { x: number; y: number }; timer: ReturnType<typeof setInterval> }>()
   on('pions:pas', (id: number, d: Direction, traverse: boolean) => {
     const p = pions.getPion(id)
     if (!p) return null
+    const vol = enVol.get(id)
+    if (vol) clearInterval(vol.timer)
+    enVol.delete(id)
+    const depart = vol?.cible ?? p
     const t = mobile.terrainDuLieu(p.placeId, !!traverse)
     const { w, h } = t.cadre
-    const de = mobile.pionVersPlan(p.placeId, p)
+    const de = mobile.pionVersPlan(p.placeId, depart)
     const { pose, cap } = faireUnPas(t, { x: de.x * w, y: de.y * h }, d)
     const arrive = mobile.planVersPionDuLieu(p.placeId, { x: pose.x / w, y: pose.y / h })
-    pions.movePion(id, arrive.x, arrive.y)
     pions.tournerPion(id, cap)
+    const de0 = { x: p.x, y: p.y }
+    let i = 0
+    const battre = (): void => {
+      i++
+      const k = i / 5
+      const fin = i >= 5
+      pions.movePion(
+        id,
+        fin ? arrive.x : de0.x + (arrive.x - de0.x) * k,
+        fin ? arrive.y : de0.y + (arrive.y - de0.y) * k
+      )
+      display.refreshPions()
+      if (fin || !pions.getPion(id)) {
+        const v = enVol.get(id)
+        if (v) clearInterval(v.timer)
+        enVol.delete(id)
+      }
+    }
+    enVol.set(id, { cible: { x: arrive.x, y: arrive.y }, timer: setInterval(battre, 50) })
     display.refreshPions()
     return { x: arrive.x, y: arrive.y, rotation: cap }
   })
-  /* Quelles flèches sont libres d'où le pion se tient : les autres sont grisées. */
+  /* Quelles flèches sont libres d'où le pion se tient (ou va se tenir, s'il
+     glisse) : les autres sont grisées. */
   on('pions:voies', (id: number, traverse: boolean) => {
     const p = pions.getPion(id)
     if (!p) return null
     const t = mobile.terrainDuLieu(p.placeId, !!traverse)
-    const de = mobile.pionVersPlan(p.placeId, p)
+    const de = mobile.pionVersPlan(p.placeId, enVol.get(id)?.cible ?? p)
     return voiesOuvertes(t, { x: de.x * t.cadre.w, y: de.y * t.cadre.h })
   })
   /* Le pion qui ne paraît que sous un regard : la table le filtre elle-même. */
