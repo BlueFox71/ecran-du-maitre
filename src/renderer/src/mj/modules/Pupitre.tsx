@@ -6,7 +6,6 @@ import { usePoignee } from '../components/Poignee'
 import { ChoixPnj, RetirerDeLaReserve, usePnjEnReserve } from '../components/ReservePnj'
 import { MenuPion, type CiblePion } from '../components/MenuPion'
 import { TailleEchelle } from '../components/TailleEchelle'
-import { AllurePions } from '../components/AllurePions'
 import { DetailPion } from '../components/DetailPion'
 import { VueSm } from '../santeMentale/VueSm'
 import { BoutonAffichage, useTraitsMj } from '../components/Affichage'
@@ -1842,7 +1841,7 @@ export function Pupitre(): JSX.Element {
             ) : null}
 
             {/* Les gestes s'apprennent au survol ; seul l'empêchement se dit. */}
-            {/* Sans lieu préparé, la taille, l'échelle et l'allure ne règlent
+            {/* Sans lieu préparé, la taille et l'échelle ne règlent
                 rien : la consigne prend leur place, et la rangée tient sur une
                 ligne même dans la colonne étroite d'un écran de 1920. */}
             {editPlaceId == null ? (
@@ -1879,7 +1878,6 @@ export function Pupitre(): JSX.Element {
                   />
                 </label>
                 <TailleEchelle placeId={editPlaceId} size={edit.size} onFait={refreshEdit} />
-                <AllurePions placeId={editPlaceId} />
                 <span className="sep" />
               </>
             )}

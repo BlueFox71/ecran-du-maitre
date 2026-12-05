@@ -79,12 +79,10 @@ import {
   type PointMur,
   type Zone
 } from '@shared/types'
-import { ALLURE_MAX, ALLURE_MIN } from '@shared/types'
 import { CAP, DIRECTIONS, faireUnPas, voiesOuvertes, type Direction, type PortePx, type Terrain } from '@shared/fleches'
 import { bordsOuverture } from '@shared/ouvertures'
 import { creerGlisseur } from '../../shared/glisser'
 import { RosesFleches } from '../../shared/RosesFleches'
-import { ALLURE_CHANGEE } from '../components/AllurePions'
 import { boiteDe, centreDe, dansForme, pointInterieur, type Forme } from '@shared/pieces'
 import { barrieres, carreDAngle, mettreDEquerre, RAYON_PION, type Pt } from '@shared/murs'
 import { BoutonEquerre } from '../components/BoutonEquerre'
@@ -4182,10 +4180,6 @@ function FicheLieu({
                     if (!apercuPion) setPoseApercu({ x: 0.5, y: 0.5, cap: 0 })
                     setApercuPion((a) => !a)
                   }}
-                  onAllure={async (v) => {
-                    setEch(await window.jdr.pions.allure(p.id, v))
-                    window.dispatchEvent(new Event(ALLURE_CHANGEE))
-                  }}
                   cap={poseApercu.cap}
                   fermees={fermeesApercu}
                   onPas={pasApercu}
@@ -5192,7 +5186,6 @@ function VoletEchelle({
   onTaille,
   apercu,
   onApercu,
-  onAllure,
   cap,
   fermees,
   onPas,
@@ -5206,8 +5199,6 @@ function VoletEchelle({
   onTaille: (pourcent: number) => void
   apercu: boolean
   onApercu: () => void
-  /** L'allure des pions pilotés sur ce plan ; `null`, celle d'usine. */
-  onAllure: (allure: number | null) => void
   /** Où le pion du MJ regarde, et les flèches que les murs grisent. */
   cap: number
   fermees: Partial<Record<Direction, boolean>>
@@ -5224,16 +5215,6 @@ function VoletEchelle({
     onTaille(taille)
     setTaille(null)
   }
-  /* L'allure, en pour cent de la largeur par seconde : même geste, un seul
-     enregistrement au lâcher. */
-  const [allure, setAllure] = useState<number | null>(null)
-  const allureVue = allure ?? ech.allure * 100
-  const lacherAllure = (): void => {
-    if (allure === null) return
-    onAllure(allure / 100)
-    setAllure(null)
-  }
-  const virgule = (v: number): string => String(Math.round(v * 10) / 10).replace('.', ',')
   const pourCent = (v: number): string => `${String(Math.round(v * 10) / 10).replace('.', ',')} %`
   return (
     <>
@@ -5348,60 +5329,16 @@ function VoletEchelle({
         </p>
       </div>
       <div className="fl-bloc echelle-bloc">
-        <span className="eyebrow">Allure des pions</span>
-        <label className="murs-reglage">
-          <span>Par seconde</span>
-          <input
-            type="range"
-            min={ALLURE_MIN * 100}
-            max={ALLURE_MAX * 100}
-            step={0.5}
-            value={allureVue}
-            aria-label="Allure des pions pilotés, en part de la largeur du plan par seconde"
-            onChange={(e) => setAllure(Number(e.target.value))}
-            onPointerUp={lacherAllure}
-            onKeyUp={lacherAllure}
-            onBlur={lacherAllure}
-          />
-          <Valeur
-            className="num"
-            value={allureVue}
-            min={ALLURE_MIN * 100}
-            max={ALLURE_MAX * 100}
-            step={0.5}
-            decimales={1}
-            unite=" %"
-            label="Allure des pions"
-            onChange={(v) => onAllure(v / 100)}
-          />
-        </label>
-        <div className="ech-ligne">
-          <span>Traverse le plan en</span>
-          <b>{virgule(100 / allureVue)} s</b>
-        </div>
-        <div className="ech-ligne">
-          <span>Vitesse réelle</span>
-          <b>{inconnue ? '—' : `≈ ${virgule((allureVue / 100) * ech.metres!)} m/s`}</b>
-        </div>
+        <span className="eyebrow">Essayer</span>
         <div className="murs-rangee">
           {apercu ? null : (
             <button className="btn btn-sm" title="Pose le pion du MJ sur le plan et fais-le marcher aux flèches" onClick={onApercu}>
               Essayer aux flèches
             </button>
           )}
-          {ech.allureReglee ? (
-            <button
-              className="btn btn-sm btn-ghost"
-              title="Revenir à l’allure d’usine : 12 % de la largeur du plan par seconde"
-              onClick={() => onAllure(null)}
-            >
-              Allure par défaut
-            </button>
-          ) : null}
         </div>
         <p className="note">
-          Le pas le plus long qu’un joueur donne en poussant le disque de son téléphone, pouce au bord.
-          Un plan de ville veut une allure plus vive qu’un placard. Les pièces de cet étage la partagent.
+          Un pas fait la largeur d’un pion. Les murs grisent les flèches bouchées.
         </p>
       </div>
     </>

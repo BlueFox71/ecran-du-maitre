@@ -112,20 +112,7 @@ export interface EchellePlan {
   pionPourcent: number
   /** La taille d'un pion en pour cent de la largeur **de la carte** (un pas des flèches). */
   pionCarte: number
-  /**
-   * L'allure des pions pilotés sur ce plan : la part de la largeur qu'ils
-   * parcourent en une seconde, pouce au bord du disque.
-   */
-  allure: number
-  /** L'allure a-t-elle été réglée sur ce plan, ou est-ce celle d'usine ? */
-  allureReglee: boolean
 }
-
-/** L'allure d'usine d'un pion piloté : 12 % de la largeur du plan par seconde. */
-export const ALLURE_DEFAUT = 0.12
-/** Les bornes de l'allure, en part de la largeur du plan par seconde. */
-export const ALLURE_MIN = 0.01
-export const ALLURE_MAX = 0.6
 
 export interface Place {
   id: number

@@ -1083,7 +1083,6 @@ function lieuVu(id: number): {
   plan: string | null
   w: number | null
   h: number | null
-  allure: number
   pion: number
   metres: number
 } {
@@ -1113,8 +1112,6 @@ function lieuVu(id: number): {
     plan: httpMedia(r?.plan ?? null),
     w: r?.w ?? null,
     h: r?.h ?? null,
-    /* L'allure du pouce sur ce plan : réglée par le MJ dans l'éditeur. */
-    allure: echelleDe(id).allure,
     pion: pionSurLaCarte(echelleDe(id).pionPourcent, r?.w ?? null, r?.h ?? null),
     /* La largeur du plan en mètres : la portée de ramassage s'y mesure. */
     metres: chasse.metresDuLieu(id)

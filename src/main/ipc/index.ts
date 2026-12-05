@@ -1936,11 +1936,6 @@ export function registerIpc(): void {
     display.refreshPions()
     return mobile.avecPionCarte(placeId, e)
   })
-  on('pions:allure', (placeId: number, allure: number | null) => {
-    const e = echelle.poserAllure(placeId, allure)
-    display.refreshPions()
-    return mobile.avecPionCarte(placeId, e)
-  })
 
   /** Le pointeur : flux léger, sans rediffuser tout l'état. */
   ipcMain.on('display:pointer', (_e, p: { x: number; y: number } | null) => display.setPointer(p))

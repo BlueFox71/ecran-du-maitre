@@ -1702,7 +1702,8 @@ export const MIGRATIONS: Migration[] = [
     /* L'allure des pions sur ce plan : le pas le plus long qu'un pouce donne
        en une seconde, en part de la largeur de l'image. Portée par le plan,
        comme l'échelle : les pièces d'un étage la partagent. NULL : l'allure
-       d'usine (12 % par seconde). */
+       d'usine (12 % par seconde). Colonne conservée, plus lue depuis le
+       passage aux flèches (décembre 2026). */
     ALTER TABLE place ADD COLUMN allure REAL;
     `
   },

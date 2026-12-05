@@ -568,9 +568,7 @@ const api = {
     focus: (id: number | null) => call<DisplayState>('pions:focus', id),
     size: (placeId: number, size: number) => call<DisplayState>('pions:size', placeId, size),
     /** Les pions de ce lieu suivent-ils l'échelle, ou la taille réglée à la main ? */
-    main: (placeId: number, main: boolean) => call<EchellePlan>('pions:main', placeId, main),
-    /** L'allure des pions pilotés sur ce plan ; `null`, celle d'usine. */
-    allure: (placeId: number, allure: number | null) => call<EchellePlan>('pions:allure', placeId, allure)
+    main: (placeId: number, main: boolean) => call<EchellePlan>('pions:main', placeId, main)
   },
 
   places: {

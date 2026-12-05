@@ -20,7 +20,7 @@ describe('la marche glissée des pions', () => {
   })
 
   it('glisse un pas de marche, franchit d’un coup un déplacement', () => {
-    // Vingt envois par seconde à pleine allure (60 % de la largeur) : 3 % par envoi.
+    // Vingt envois par seconde à pleine vitesse (60 % de la largeur par seconde) : 3 % par envoi.
     expect(estUnPas({ x: 0.5, y: 0.5 }, { x: 0.53, y: 0.5 })).toBe(true)
     // Un pion lâché à l'autre bout de la carte.
     expect(estUnPas({ x: 0.1, y: 0.1 }, { x: 0.8, y: 0.7 })).toBe(false)
