@@ -79,10 +79,14 @@ import {
   type PointMur,
   type Zone
 } from '@shared/types'
-import { ALLURE_DEFAUT, ALLURE_MAX, ALLURE_MIN } from '@shared/types'
+import { ALLURE_MAX, ALLURE_MIN } from '@shared/types'
+import { CAP, DIRECTIONS, faireUnPas, voiesOuvertes, type Direction, type PortePx, type Terrain } from '@shared/fleches'
+import { bordsOuverture } from '@shared/ouvertures'
+import { creerGlisseur } from '../../shared/glisser'
+import { RosesFleches } from '../../shared/RosesFleches'
 import { ALLURE_CHANGEE } from '../components/AllurePions'
 import { boiteDe, centreDe, dansForme, pointInterieur, type Forme } from '@shared/pieces'
-import { barrieres, carreDAngle, mettreDEquerre, pasContraint, type Pt } from '@shared/murs'
+import { barrieres, carreDAngle, mettreDEquerre, RAYON_PION, type Pt } from '@shared/murs'
 import { BoutonEquerre } from '../components/BoutonEquerre'
 import {
   ARTICLES_SITUES,
@@ -2494,10 +2498,8 @@ function FicheLieu({
   const [ech, setEch] = useState<EchellePlan | null>(null)
   /** Un pion fantôme suit la souris sur le plan : on juge sa taille sur pièce. */
   const [apercuPion, setApercuPion] = useState(false)
-  /** Où il est, et où il regarde — le pilote le fait marcher, la souris le pose. */
+  /** Où il est, et où il regarde — les flèches le font marcher, la souris le pose. */
   const [poseApercu, setPoseApercu] = useState({ x: 0.5, y: 0.5, cap: 0 })
-  /** La poussée du pilote, -1 à 1 sur chaque axe : lue à chaque image. */
-  const pousseApercu = useRef({ x: 0, y: 0 })
   const [trait, setTrait] = useState<{ a: PointMur; b: PointMur } | null>(null)
   const [metresTrait, setMetresTrait] = useState('')
   /**
@@ -2659,130 +2661,128 @@ function FicheLieu({
   }, [p.id, mu.ouvertures])
 
   /*
-   * Le pilote de l'aperçu : la même marche que le téléphone. Le pion avance
-   * tant qu'on pousse, à l'allure de ce plan pouce au bord, et les murs le
-   * retiennent. On juge ainsi l'allure avant que les joueurs la subissent.
+   * Les murs de la construction, comme le téléphone les voit : le pion de
+   * l'aperçu et celui de l'essai y butent de la même façon.
    */
   const barrieresApercu = useMemo(() => {
     if (!natCarte || !mu.liste.length) return null
     const enPx = (q: PointMur): Pt => ({ x: q[0] * natCarte.w, y: q[1] * natCarte.h })
     return barrieres(mu.liste, 'pas', enPx, mu.ouvertures)
   }, [mu.liste, mu.ouvertures, natCarte])
-  const allureApercu = ech?.allure ?? null
-  /* La pose du moment, lue par la boucle sans attendre le dessin. */
-  const poseApercuRef = useRef(poseApercu)
-  poseApercuRef.current = poseApercu
-  useEffect(() => {
-    if (!apercuPion || allureApercu === null) return
-    let vivant = true
-    let image = 0
-    let avant = performance.now()
-    let dessin = 0
-    /* Le pas se compte à chaque image, mais la fiche ne se redessine que
-       vingt fois par seconde : c'est la cadence du téléphone, et tout le
-       plan se repeint à chaque fois. */
-    let q = poseApercuRef.current
-    let enMarche = false
-    const battre = (now: number): void => {
-      if (!vivant) return
-      image = requestAnimationFrame(battre)
-      const dt = Math.min(0.06, (now - avant) / 1000)
-      avant = now
-      const p = pousseApercu.current
-      const force = Math.min(1, Math.hypot(p.x, p.y))
-      if (force <= 0.08) {
-        /* Le dernier pas se dessine toujours ; ensuite, la souris peut avoir
-           déplacé le pion : on repart de là. */
-        if (enMarche) setPoseApercu(q)
-        else q = poseApercuRef.current
-        enMarche = false
-        return
-      }
-      enMarche = true
-      const l = Math.hypot(p.x, p.y) || 1
-      const pas = allureApercu * force * dt
-      const w = natCarte?.w ?? 1000
-      const h = natCarte?.h ?? 1000
-      let vise = {
-        x: Math.max(0.01, Math.min(0.99, q.x + (p.x / l) * pas)),
-        y: Math.max(0.01, Math.min(0.99, q.y + (p.y / l) * pas * (w / h)))
-      }
-      if (barrieresApercu) {
-        const a = pasContraint(barrieresApercu, { x: q.x * w, y: q.y * h }, { x: vise.x * w, y: vise.y * h }, { w, h }, 2)
-        vise = { x: a.x / w, y: a.y / h }
-      }
-      q = { x: vise.x, y: vise.y, cap: (Math.atan2(p.x, -p.y) * 180) / Math.PI }
-      if (now - dessin < 50) return
-      dessin = now
-      setPoseApercu(q)
+  /* Le terrain de la construction : les mêmes murs, portes, pas et marges que
+     le téléphone et le poste (`terrainDuLieu`), en pixels de la carte. */
+  const terrainConstruction = useMemo<Terrain>(() => {
+    const cadre = natCarte ?? { w: 1000, h: 1000 }
+    const enPx = (q: PointMur): Pt => ({ x: q[0] * cadre.w, y: q[1] * cadre.h })
+    const portes: PortePx[] = []
+    for (const o of mu.ouvertures) {
+      const m = o.nature === 'porte' ? mu.liste.find((x) => x.id === o.murId) : undefined
+      if (!m) continue
+      const { a, b } = bordsOuverture(m, o)
+      portes.push({ a: enPx(a), b: enPx(b) })
     }
-    image = requestAnimationFrame(battre)
-    return () => {
-      vivant = false
-      cancelAnimationFrame(image)
+    return {
+      murs: barrieresApercu,
+      portes,
+      cadre,
+      longueur: ((ech?.pionCarte ?? 6) / 100) * cadre.w,
+      marge: 2,
+      rayon: Math.max(cadre.w, cadre.h) * RAYON_PION
     }
-  }, [apercuPion, allureApercu, barrieresApercu, natCarte])
+  }, [barrieresApercu, mu.liste, mu.ouvertures, natCarte, ech?.pionCarte])
+  const terrainRef = useRef(terrainConstruction)
+  terrainRef.current = terrainConstruction
 
   /*
-   * Le pilote de l'essai : le même disque, qui fait marcher le pion d'essai à
-   * l'allure du plan. Les murs le retiennent comme ceux du téléphone ; s'il
-   * se tourne en marchant, son nez suit le pouce.
+   * Les flèches de l'aperçu et de l'essai : un appui, un pas, calculé comme au
+   * téléphone. Le pion glisse vers sa case ; un appui en plein glissement
+   * repart de la cible du pas en cours.
    */
-  const pousseEssai = useRef({ x: 0, y: 0 })
+  const poseApercuRef = useRef(poseApercu)
+  poseApercuRef.current = poseApercu
+  const capApercu = useRef(0)
   const essaiRef = useRef(mu.essai)
   essaiRef.current = mu.essai
   const poserEssai = useRef(mu.setEssai)
   poserEssai.current = mu.setEssai
-  const essaiPose = mu.essai !== null
-  const allureEssai = ech?.allure ?? ALLURE_DEFAUT
+  const capEssai = useRef(0)
+  const glisseApercu = useMemo(
+    () =>
+      creerGlisseur((q) => {
+        const { w, h } = terrainRef.current.cadre
+        setPoseApercu({ x: q.x / w, y: q.y / h, cap: capApercu.current })
+      }),
+    []
+  )
+  const glisseEssai = useMemo(
+    () =>
+      creerGlisseur((q) => {
+        const e = essaiRef.current
+        if (!e) return
+        const { w, h } = terrainRef.current.cadre
+        poserEssai.current({ ...e, x: q.x / w, y: q.y / h, cap: capEssai.current })
+      }),
+    []
+  )
+  useEffect(
+    () => () => {
+      glisseApercu.arreter()
+      glisseEssai.arreter()
+    },
+    [glisseApercu, glisseEssai]
+  )
   useEffect(() => {
-    if (!essaiPose) return
-    let vivant = true
-    let image = 0
-    let avant = performance.now()
-    let dessin = 0
-    /* La pose qu'on fait marcher ; `null` à l'arrêt : on repart alors de celle
-       du pion, que la souris a pu glisser entre-temps. */
-    let q: { x: number; y: number; cap: number } | null = null
-    const battre = (now: number): void => {
-      if (!vivant) return
-      image = requestAnimationFrame(battre)
-      const dt = Math.min(0.06, (now - avant) / 1000)
-      avant = now
-      const e = essaiRef.current
-      if (!e) return
-      const p = pousseEssai.current
-      const force = Math.min(1, Math.hypot(p.x, p.y))
-      if (force <= 0.08) {
-        if (q) poserEssai.current({ ...e, ...q })
-        q = null
-        return
-      }
-      if (!q) q = { x: e.x, y: e.y, cap: e.cap }
-      const l = Math.hypot(p.x, p.y) || 1
-      const pas = allureEssai * force * dt
-      const w = natCarte?.w ?? 1000
-      const h = natCarte?.h ?? 1000
-      let vise = {
-        x: Math.max(0.01, Math.min(0.99, q.x + (p.x / l) * pas)),
-        y: Math.max(0.01, Math.min(0.99, q.y + (p.y / l) * pas * (w / h)))
-      }
-      if (barrieresApercu) {
-        const a = pasContraint(barrieresApercu, { x: q.x * w, y: q.y * h }, { x: vise.x * w, y: vise.y * h }, { w, h }, 2)
-        vise = { x: a.x / w, y: a.y / h }
-      }
-      /* Le cap se compte depuis le haut, comme un pion : le calcul de l'aperçu. */
-      q = { x: vise.x, y: vise.y, cap: e.marche ? ((Math.atan2(p.x, -p.y) * 180) / Math.PI + 360) % 360 : q.cap }
-      if (now - dessin < 50) return
-      dessin = now
-      poserEssai.current({ ...e, ...q })
-    }
-    image = requestAnimationFrame(battre)
-    return () => {
-      vivant = false
-      cancelAnimationFrame(image)
-    }
-  }, [essaiPose, allureEssai, barrieresApercu, natCarte])
+    if (!apercuPion) glisseApercu.arreter()
+  }, [apercuPion, glisseApercu])
+  useEffect(() => {
+    if (!mu.essai) glisseEssai.arreter()
+  }, [mu.essai, glisseEssai])
+
+  const pasApercu = (d: Direction): void => {
+    const { w, h } = terrainRef.current.cadre
+    const q = poseApercuRef.current
+    const de = glisseApercu.cible() ?? { x: q.x * w, y: q.y * h }
+    const r = faireUnPas(terrainRef.current, de, d)
+    capApercu.current = r.cap
+    glisseApercu.aller({ x: q.x * w, y: q.y * h }, r.pose)
+  }
+  const tournerApercu = (d: Direction): void => {
+    capApercu.current = CAP[d]
+    setPoseApercu((q) => ({ ...q, cap: CAP[d] }))
+  }
+  const pasEssai = (d: Direction): void => {
+    const e = essaiRef.current
+    if (!e) return
+    const { w, h } = terrainRef.current.cadre
+    const de = glisseEssai.cible() ?? { x: e.x * w, y: e.y * h }
+    const r = faireUnPas(terrainRef.current, de, d)
+    capEssai.current = (r.cap + 360) % 360
+    glisseEssai.aller({ x: e.x * w, y: e.y * h }, r.pose)
+  }
+  const tournerEssai = (d: Direction): void => {
+    const e = essaiRef.current
+    if (!e) return
+    capEssai.current = (CAP[d] + 360) % 360
+    poserEssai.current({ ...e, cap: capEssai.current })
+  }
+  /* Les flèches grisées d'où se tient le pion : celles dont le pas ne bouge pas. */
+  const fermeesDe = (pose: { x: number; y: number } | null): Partial<Record<Direction, boolean>> => {
+    if (!pose) return {}
+    const v = voiesOuvertes(terrainConstruction, { x: pose.x * terrainConstruction.cadre.w, y: pose.y * terrainConstruction.cadre.h })
+    const f: Partial<Record<Direction, boolean>> = {}
+    for (const d of DIRECTIONS) f[d] = !v[d]
+    return f
+  }
+  const fermeesApercu = useMemo(
+    () => (apercuPion ? fermeesDe(poseApercu) : {}),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [apercuPion, poseApercu.x, poseApercu.y, terrainConstruction]
+  )
+  const fermeesEssai = useMemo(
+    () => (mu.essai ? fermeesDe(mu.essai) : {}),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [mu.essai?.x, mu.essai?.y, mu.essai === null, terrainConstruction]
+  )
 
   /* L'ambiance du lieu, choisie depuis la liste des sons du plan. */
   const ambianceDuLieu = {
@@ -4068,11 +4068,17 @@ function FicheLieu({
               essaiEnPlus={
                 mu.essai ? (
                   <div className="fl-bloc">
-                    <span className="eyebrow">Pilote</span>
-                    <Pilote
-                      onPousse={(v) => (pousseEssai.current = v)}
-                      note="Pousse le pilote : le pion d’essai marche comme celui d’un joueur sur son téléphone, à l’allure de ce plan, et les murs le retiennent."
+                    <span className="eyebrow">Flèches</span>
+                    <RosesFleches
+                      clavier
+                      cap={mu.essai.cap}
+                      fermees={fermeesEssai}
+                      onPas={pasEssai}
+                      onTourner={tournerEssai}
                     />
+                    <p className="note">
+                      Un appui, un pas : le pion d’essai marche comme celui d’un joueur sur son téléphone, et les murs le retiennent.
+                    </p>
                     <div className="murs-rangee">
                       <button
                         className={`btn btn-sm${sonsEssai ? ' btn-on' : ''}`}
@@ -4180,7 +4186,10 @@ function FicheLieu({
                     setEch(await window.jdr.pions.allure(p.id, v))
                     window.dispatchEvent(new Event(ALLURE_CHANGEE))
                   }}
-                  onPousse={(v) => (pousseApercu.current = v)}
+                  cap={poseApercu.cap}
+                  fermees={fermeesApercu}
+                  onPas={pasApercu}
+                  onTourner={tournerApercu}
                 />
               ) : null}
               {onglet === 'pieces' && (aDemeler.conflits.length || aDemeler.orphelins.length) ? (
@@ -5184,7 +5193,10 @@ function VoletEchelle({
   apercu,
   onApercu,
   onAllure,
-  onPousse
+  cap,
+  fermees,
+  onPas,
+  onTourner
 }: {
   ech: EchellePlan
   onEtalonner: () => void
@@ -5196,8 +5208,11 @@ function VoletEchelle({
   onApercu: () => void
   /** L'allure des pions pilotés sur ce plan ; `null`, celle d'usine. */
   onAllure: (allure: number | null) => void
-  /** La poussée du pilote, -1 à 1 sur chaque axe ; zéro, on lâche. */
-  onPousse: (v: { x: number; y: number }) => void
+  /** Où le pion du MJ regarde, et les flèches que les murs grisent. */
+  cap: number
+  fermees: Partial<Record<Direction, boolean>>
+  onPas: (d: Direction) => void
+  onTourner: (d: Direction) => void
 }): JSX.Element {
   const inconnue = ech.metres === null
   /* Le curseur bouge sur place et n'enregistre qu'au lâcher : un seul
@@ -5316,7 +5331,14 @@ function VoletEchelle({
             </button>
           ) : null}
         </div>
-        {apercu ? <Pilote onPousse={onPousse} /> : null}
+        {apercu ? (
+          <>
+            <RosesFleches clavier cap={cap} fermees={fermees} onPas={onPas} onTourner={onTourner} />
+            <p className="note">
+              Un appui, un pas : le pion du MJ marche comme celui d’un joueur sur son téléphone, et les murs le retiennent.
+            </p>
+          </>
+        ) : null}
         <p className="note">
           {ech.pionMain
             ? 'Réglée à ta façon sur ce lieu : elle ne suit plus l’échelle.'
@@ -5363,8 +5385,8 @@ function VoletEchelle({
         </div>
         <div className="murs-rangee">
           {apercu ? null : (
-            <button className="btn btn-sm" title="Pose le pion du MJ sur le plan et fais-le marcher au pilote" onClick={onApercu}>
-              Essayer au pilote
+            <button className="btn btn-sm" title="Pose le pion du MJ sur le plan et fais-le marcher aux flèches" onClick={onApercu}>
+              Essayer aux flèches
             </button>
           )}
           {ech.allureReglee ? (
@@ -5383,63 +5405,6 @@ function VoletEchelle({
         </p>
       </div>
     </>
-  )
-}
-
-/**
- * Le pilote de l'aperçu : le disque du téléphone, à la souris. On le pousse,
- * le pion marche ; on lâche, il s'arrête. Le bord vaut la pleine allure.
- */
-function Pilote({
-  onPousse,
-  note = 'Pousse le pilote : le pion du MJ marche comme celui d’un joueur sur son téléphone, à l’allure de ce plan, et les murs le retiennent.'
-}: {
-  onPousse: (v: { x: number; y: number }) => void
-  note?: string
-}): JSX.Element {
-  const [pouce, setPouce] = useState({ x: 0, y: 0 })
-  const [pris, setPris] = useState(false)
-  /* Refermé en pleine poussée, il ne laisse pas le pion filer : on lâche au
-     démontage — et seulement là, la fonction change à chaque dessin. */
-  const lache = useRef(onPousse)
-  lache.current = onPousse
-  useEffect(() => () => lache.current({ x: 0, y: 0 }), [])
-  const suivre = (e: React.PointerEvent<HTMLDivElement>): void => {
-    const b = e.currentTarget.getBoundingClientRect()
-    const r = b.width / 2
-    const dx = e.clientX - (b.left + r)
-    const dy = e.clientY - (b.top + r)
-    const d = Math.hypot(dx, dy)
-    const max = Math.max(1, r - 16)
-    const k = d > max ? max / d : 1
-    onPousse({ x: (dx * k) / max, y: (dy * k) / max })
-    setPouce({ x: dx * k, y: dy * k })
-  }
-  const lacher = (e: React.PointerEvent<HTMLDivElement>): void => {
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)
-    setPris(false)
-    onPousse({ x: 0, y: 0 })
-    setPouce({ x: 0, y: 0 })
-  }
-  return (
-    <div className="pe-pilote-rangee">
-      <div
-        className={`pe-pilote${pris ? ' pris' : ''}`}
-        title="Pousse : le pion marche à l’allure du plan, les murs le retiennent"
-        onPointerDown={(e) => {
-          e.preventDefault()
-          e.currentTarget.setPointerCapture(e.pointerId)
-          setPris(true)
-          suivre(e)
-        }}
-        onPointerMove={(e) => pris && suivre(e)}
-        onPointerUp={lacher}
-        onPointerCancel={lacher}
-      >
-        <span className="pouce" style={{ transform: `translate(${pouce.x}px, ${pouce.y}px)` }} />
-      </div>
-      <p className="note">{note}</p>
-    </div>
   )
 }
 
@@ -5476,7 +5441,7 @@ function ApercuPion({
       <div
         className="pion c-brass"
         style={{ left: `${pos.x * 100}%`, top: `${pos.y * 100}%`, ['--rot' as string]: `${pos.cap}deg` }}
-        title="Glisse-le pour comparer sa taille au plan, ou fais-le marcher au pilote"
+        title="Glisse-le pour comparer sa taille au plan, ou fais-le marcher aux flèches"
         /* Le plan dessous ne doit rien savoir de ce geste : ni tracé, ni
            déplacement de la vue, ni choix d'un mur. */
         onMouseDown={(e) => e.stopPropagation()}

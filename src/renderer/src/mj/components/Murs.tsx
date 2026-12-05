@@ -4199,7 +4199,7 @@ export function VoletMurs({
               <button
                 className="btn btn-sm"
                 aria-pressed={essai.marche}
-                title="Le pion tourne la tête dans le sens de sa marche"
+                title="Au glissé de la souris, le pion tourne la tête dans le sens de sa marche"
                 onClick={() => m.setEssai({ ...essai, marche: !essai.marche })}
               >
                 <IconRotate />
