@@ -22,7 +22,10 @@ import type { ParoleTelephone } from '@shared/parole'
 import { ObjetsDuPion, type AppareilAPortee } from './Outils'
 import { Carnet, type CarnetTel } from './Carnet'
 import { D20 } from '../shared/D20'
-import { barrieres, distanceAuSegment, pasContraint, RAYON_PION, seCroisent, type Pt } from '@shared/murs'
+import { barrieres, distanceAuSegment, RAYON_PION, seCroisent, type Pt } from '@shared/murs'
+import { CAP, DIRECTIONS, faireUnPas, VECTEUR, voiesOuvertes, type Direction, type Terrain } from '@shared/fleches'
+import { creerGlisseur } from '../shared/glisser'
+import { RosesFleches } from '../shared/RosesFleches'
 import { bordsOuverture, DEVANT_LA_PORTE } from '@shared/ouvertures'
 import { faisceauxUv } from '@shared/empreintes'
 import { modificateur, naturel, signe, type Naturel } from '@shared/jet'
@@ -251,7 +254,6 @@ interface Etat {
     plan: string | null
     w: number | null
     h: number | null
-    allure?: number
     /** La taille d'un pion, en pour cent de la largeur de la carte, comme à la table. */
     pion?: number
     /** La largeur du plan, en mètres. */
@@ -2948,12 +2950,10 @@ function DeLance({
 /* ---------------- le pion ---------------- */
 
 /**
- * Le pas le plus long qu'un pouce donne en une seconde, en part de la largeur
- * de la carte — celui d'usine : le MJ le règle plan par plan (`lieu.allure`). Une allure de marche, pas de course : on traverse une pièce en
- * quelques secondes, et le pouce a le temps de s'arrêter sur le seuil qu'il
- * visait. Plus vite, le pion glissait au-delà de la porte avant qu'on lâche.
+ * La taille d'un pion, en pour cent de la largeur de la carte, quand le poste
+ * ne l'a pas dite : celle d'usine, comme à la construction du plan.
  */
-const ALLURE = 0.12
+const PION_DEFAUT_POURCENT = 6
 
 /**
  * Le quart de tour le plus rapide, en degrés par seconde. Le pion pivote vers
@@ -3106,8 +3106,7 @@ function Plan({
   const [pose, setPose] = useState({ x: 0.5, y: 0.5, cap: 0 })
   const poseRef = useRef(pose)
   const geste = useRef(0)
-  const pousse = useRef({ x: 0, y: 0 })
-  /* L'angle que l'anneau (ou la marche) réclame ; `null` quand on y est. */
+  /* L'angle que la rose (ou le pas) réclame ; `null` quand on y est. */
   const capVise = useRef<number | null>(null)
   const aEnvoyer = useRef(false)
   /*
@@ -3120,7 +3119,6 @@ function Plan({
   /* Un seul envoi à la fois : sur le Wi-Fi, deux requêtes se doublent, et le
      poste rejouait un pas ancien par-dessus un plus récent. */
   const enVol = useRef(false)
-  const [pouce, setPouce] = useState({ x: 0, y: 0 })
 
   /* Ce que dit la table, quand la main est retombée. */
   useEffect(() => {
@@ -3170,11 +3168,6 @@ function Plan({
     return out
   }, [calque, nat])
 
-  /* Ce qui retient le pas, dit en clair. Posé à chaque image où l'on bute,
-     mais l'état ne bouge que quand le texte change. */
-  const [bute, setBute] = useState<string | null>(null)
-  const buteRef = useRef<{ texte: string | null; t: number }>({ texte: null, t: 0 })
-
   const pousser = async (q: { x: number; y: number; cap: number }): Promise<void> => {
     const passe = chemin.current
     chemin.current = []
@@ -3196,17 +3189,84 @@ function Plan({
     }
   }
 
-  /** L'allure du pouce sur ce plan, réglée par le MJ ; sinon celle d'usine. */
-  const allure = etat.lieu?.allure ?? ALLURE
+  /*
+   * Le terrain d'un pas : les murs, les portes, le cadre et la longueur d'un
+   * pas, en pixels de la carte — les mêmes valeurs qu'au poste (marge 2, rayon
+   * du pion), pour que le pas fait ici passe tel quel la vérification là-bas.
+   * Sans taille connue, un carré de mille.
+   */
+  const terrain = useMemo<Terrain>(() => {
+    const w = nat?.w ?? 1000
+    const h = nat?.h ?? 1000
+    return {
+      murs: barrieresPas,
+      portes: portes.map((p) => ({ a: p.a, b: p.b })),
+      cadre: { w, h },
+      longueur: ((etat.lieu?.pion || PION_DEFAUT_POURCENT) / 100) * w,
+      marge: 2,
+      rayon: Math.max(w, h) * RAYON_PION
+    }
+  }, [barrieresPas, portes, nat?.w, nat?.h, etat.lieu?.pion])
+  const terrainRef = useRef(terrain)
+  terrainRef.current = terrain
 
   /*
-   * La marche : on avance tant qu'on pousse.
+   * Le glissement d'un pas : chaque image pose le pion un peu plus loin, et
+   * le point qu'il quitte rejoint le chemin que le poste rejouera. Le
+   * battement redessine et envoie à son rythme ; `geste` tient la table à
+   * distance tant que le pion glisse.
+   */
+  const glisseur = useMemo(
+    () =>
+      creerGlisseur((p) => {
+        const { w, h } = terrainRef.current.cadre
+        const q = poseRef.current
+        const x = p.x / w
+        const y = p.y / h
+        if (x === q.x && y === q.y) return
+        if (chemin.current.length < 240) chemin.current.push([q.x, q.y])
+        poseRef.current = { x, y, cap: q.cap }
+        geste.current = Date.now()
+        aEnvoyer.current = true
+      }),
+    []
+  )
+
+  /*
+   * Les flèches de marche grisées, et la porte verrouillée qui en est la
+   * cause. Pendant un glissement, on part de là où le pas va se poser — pas
+   * de la position animée, sans quoi les flèches clignoteraient.
+   */
+  const voies = useMemo(() => {
+    const t = terrain
+    const de = glisseur.cible() ?? { x: pose.x * t.cadre.w, y: pose.y * t.cadre.h }
+    const ouvertes = voiesOuvertes(t, de)
+    const fermees: Partial<Record<Direction, boolean>> = {}
+    let verrou = false
+    for (const d of DIRECTIONS) {
+      if (ouvertes[d]) continue
+      fermees[d] = true
+      const v = VECTEUR[d]
+      const loin = { x: de.x + v.x * t.longueur, y: de.y + v.y * t.longueur }
+      /* Jamais son nom : c'est une note du MJ, et le joueur n'y voit qu'une
+         porte. Fermée sans plus, le bouton « Ouvrir la porte » parle déjà :
+         on ne double pas. */
+      if (portes.some((p) => p.o.verrouillee && !porteFranchissable(p.o) && seCroisent(de, loin, p.a, p.b)))
+        verrou = true
+    }
+    return { fermees, verrou }
+  }, [pose, terrain, portes, glisseur])
+
+  /* Ce qui retient le pas, dit en clair, tant qu'une porte verrouillée barre
+     une flèche. Le poste, lui, est prévenu par la proximité du pion. */
+  const bute = voies.verrou && mien && !etat.gele ? 'Porte verrouillée : le maître du jeu est prévenu.' : null
+
+  /*
+   * Le battement : le pivot vers le cap visé, le dessin et l'envoi.
    *
-   * Le pas se compte en pixels de la carte et non en fractions — une carte
-   * n'est presque jamais carrée, et en fractions on marcherait plus vite en
-   * hauteur qu'en largeur. Le mur retient ici comme il retient au poste : la
-   * même géométrie des deux côtés, pour que le pion ne saute pas en arrière
-   * quand la réponse arrive.
+   * Le pas se glisse à part (le glisseur) ; ici, on amène le regard à son
+   * cap sans dépasser PIVOT degrés par seconde, on redessine et l'on prévient
+   * le poste à la cadence de son écran.
    */
   useEffect(() => {
     if (!mien || etat.gele) return
@@ -3221,74 +3281,16 @@ function Plan({
       if (!vivant) return
       image = requestAnimationFrame(battre)
       /* Le temps écoulé depuis l'image d'avant, borné : au-delà, c'est une
-         pause (onglet caché), pas une image lente. Assez large pour qu'un
-         appareil qui rame (Safari sur iPad, mode Économie d'énergie) fasse
-         avancer le pion à sa vraie allure, par plus grands pas. */
+         pause (onglet caché), pas une image lente. */
       const dt = Math.min(0.15, (now - avant) / 1000)
       avant = now
 
-      const p = pousse.current
-      const force = Math.min(1, Math.hypot(p.x, p.y))
-      if (force > 0.08) {
-        const l = Math.hypot(p.x, p.y) || 1
-        const pas = allure * force * dt
-        const w = nat?.w ?? 1000
-        const h = nat?.h ?? 1000
-        const q = poseRef.current
-        let vise = {
-          x: Math.max(0.01, Math.min(0.99, q.x + (p.x / l) * pas)),
-          y: Math.max(0.01, Math.min(0.99, q.y + (p.y / l) * pas * (w / h)))
-        }
-        if (barrieresPas) {
-          const de = { x: q.x * w, y: q.y * h }
-          const voulu = { x: vise.x * w, y: vise.y * h }
-          const a = pasContraint(barrieresPas, de, voulu, { w, h }, 2, Math.max(w, h) * RAYON_PION)
-          vise = { x: a.x / w, y: a.y / h }
-          /* Moins de la moitié du pas : on bute. Une porte close droit devant ? */
-          const fait = Math.hypot(a.x - de.x, a.y - de.y)
-          const veut = Math.hypot(voulu.x - de.x, voulu.y - de.y)
-          let texte: string | null = null
-          if (veut > 0 && fait < veut / 2) {
-            const sonde = {
-              x: de.x + ((voulu.x - de.x) / veut) * w * 0.04,
-              y: de.y + ((voulu.y - de.y) / veut) * w * 0.04
-            }
-            const porte = portes.find(
-              (d) => !porteFranchissable(d.o) && seCroisent(de, sonde, d.a, d.b)
-            )
-            /* Jamais son nom : c'est une note du MJ, et le joueur n'y voit
-               qu'une porte. Fermée sans plus, le bouton « Ouvrir la porte »
-               parle déjà : on ne double pas. */
-            if (porte?.o.verrouillee) texte = 'Porte verrouillée : le maître du jeu est prévenu.'
-          }
-          const r = buteRef.current
-          if (texte) r.t = now
-          if (texte !== r.texte && (texte || now - r.t > 1800)) {
-            r.texte = texte
-            setBute(texte)
-          }
-        }
-        /* Le regard suit la marche : on regarde où l'on va. */
-        capVise.current = (Math.atan2(p.x, -p.y) * 180) / Math.PI
-        if (vise.x !== q.x || vise.y !== q.y) {
-          /* Le point qu'on quitte : le poste refera le même chemin. */
-          if (chemin.current.length < 240) chemin.current.push([q.x, q.y])
-          poseRef.current = { x: vise.x, y: vise.y, cap: q.cap }
-          geste.current = Date.now()
-          aEnvoyer.current = true
-        }
-      } else if (buteRef.current.texte && now - buteRef.current.t > 1800) {
-        /* Le pouce s'est levé : le mot reste le temps d'être lu, puis s'en va. */
-        buteRef.current.texte = null
-        setBute(null)
-      }
-
       /*
-       * Le pivot, après le pas et dans le même battement : on avance vers
-       * l'angle visé du plus court côté, sans jamais dépasser PIVOT degrés par
-       * seconde. Arrivé, on pose l'angle exact et on oublie la consigne — sans
-       * quoi le pion se croirait toujours en train de tourner et la table
-       * n'aurait plus jamais le droit de dire où il est.
+       * Le pivot : on avance vers l'angle visé du plus court côté, sans
+       * jamais dépasser PIVOT degrés par seconde. Arrivé, on pose l'angle
+       * exact et on oublie la consigne — sans quoi le pion se croirait
+       * toujours en train de tourner et la table n'aurait plus jamais le droit
+       * de dire où il est.
        */
       const but = capVise.current
       if (but != null) {
@@ -3310,8 +3312,7 @@ function Plan({
       }
 
       /*
-       * Le pas se compte à chaque image, mais on ne **redessine** que vingt
-       * fois par seconde — et l'anneau passe par le même battement.
+       * On ne **redessine** que vingt fois par seconde.
        *
        * Ce n'est pas une économie de confort : chaque affichage recalcule
        * l'ombre, c'est-à-dire un rayon vers chaque bout de mur puis le
@@ -3334,70 +3335,36 @@ function Plan({
     return () => {
       vivant = false
       cancelAnimationFrame(image)
+      /* Figé, ou plus de pion : le pas en cours s'arrête où il en est. */
+      glisseur.arreter()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [!!mien, etat.gele, barrieresPas, portes, nat?.w, nat?.h, jeton, allure])
+  }, [!!mien, etat.gele, jeton, glisseur])
 
-  /* ---- le pupitre : un disque qui fait marcher, un anneau qui fait tourner ---- */
+  /* ---- le pupitre : une rose pour marcher, une pour se tourner ---- */
 
-  const prendreManche = (e: React.PointerEvent): void => {
+  /*
+   * Un pas. Pendant un glissement, il part de là où le précédent va se poser :
+   * des appuis rapides s'enchaînent sans se raccourcir. Le pion regarde où il
+   * va ; le pivot l'y amène.
+   */
+  const marcher = (d: Direction): void => {
     if (!mien || etat.gele) return
-    e.preventDefault()
-    e.stopPropagation()
-    const el = e.currentTarget as HTMLElement
-    el.setPointerCapture(e.pointerId)
-    const suivi = (ev: PointerEvent | React.PointerEvent): void => {
-      const b = el.getBoundingClientRect()
-      const r = b.width / 2
-      const dx = ev.clientX - (b.left + r)
-      const dy = ev.clientY - (b.top + r)
-      const d = Math.hypot(dx, dy)
-      /* Le pouce ne sort pas du disque, et le bord vaut la pleine allure. */
-      const max = Math.max(1, r - 18)
-      const k = d > max ? max / d : 1
-      pousse.current = { x: (dx * k) / max, y: (dy * k) / max }
-      setPouce({ x: dx * k, y: dy * k })
-    }
-    const lacher = (): void => {
-      el.removeEventListener('pointermove', suivi as EventListener)
-      el.removeEventListener('pointerup', lacher)
-      el.removeEventListener('pointercancel', lacher)
-      pousse.current = { x: 0, y: 0 }
-      setPouce({ x: 0, y: 0 })
-      /* Le dernier pas part toujours : on ne laisse pas la table sur un pion
-         qui s'est arrêté ailleurs que là où il est. */
-      aEnvoyer.current = true
-    }
-    el.addEventListener('pointermove', suivi as EventListener)
-    el.addEventListener('pointerup', lacher)
-    el.addEventListener('pointercancel', lacher)
-    suivi(e)
+    const t = terrainRef.current
+    const q = poseRef.current
+    const de = glisseur.cible() ?? { x: q.x * t.cadre.w, y: q.y * t.cadre.h }
+    const { pose: vers, cap } = faireUnPas(t, de, d)
+    capVise.current = cap
+    geste.current = Date.now()
+    if (Math.hypot(vers.x - de.x, vers.y - de.y) < 1) return
+    glisseur.aller(de, vers)
   }
 
-  const prendreAnneau = (e: React.PointerEvent): void => {
+  /* Se tourner sur place : le pivot amène le regard au cap montré. */
+  const tourner = (d: Direction): void => {
     if (!mien || etat.gele) return
-    e.preventDefault()
-    const el = e.currentTarget as HTMLElement
-    el.setPointerCapture(e.pointerId)
-    const viser = (ev: PointerEvent | React.PointerEvent): void => {
-      const b = el.getBoundingClientRect()
-      const dx = ev.clientX - (b.left + b.width / 2)
-      const dy = ev.clientY - (b.top + b.height / 2)
-      if (Math.hypot(dx, dy) < 8) return
-      /* Zéro vers le haut, comme la rotation d'un jeton en régie. Le doigt
-         montre un cap ; c'est le battement qui l'y amène, à son allure. */
-      capVise.current = (Math.atan2(dx, -dy) * 180) / Math.PI
-    }
-    const lacher = (): void => {
-      el.removeEventListener('pointermove', viser as EventListener)
-      el.removeEventListener('pointerup', lacher)
-      el.removeEventListener('pointercancel', lacher)
-      aEnvoyer.current = true
-    }
-    el.addEventListener('pointermove', viser as EventListener)
-    el.addEventListener('pointerup', lacher)
-    el.addEventListener('pointercancel', lacher)
-    viser(e)
+    capVise.current = CAP[d]
+    geste.current = Date.now()
   }
 
   /**
@@ -4047,53 +4014,19 @@ function Plan({
       ) : mien ? (
         <>
           <div className="m-pupitre">
-            <div
-              className="m-anneau"
-              style={{ ['--cap' as string]: `${pose.cap}deg` }}
-              role="slider"
-              tabIndex={0}
-              aria-label="Le côté où ton personnage regarde"
-              aria-valuemin={0}
-              aria-valuemax={359}
-              aria-valuenow={Math.round(((pose.cap % 360) + 360) % 360)}
-              onPointerDown={prendreAnneau}
-              onKeyDown={(e) => {
-                const pas = e.shiftKey ? 5 : 15
-                if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
-                e.preventDefault()
-                poseRef.current = {
-                  ...poseRef.current,
-                  cap: poseRef.current.cap + (e.key === 'ArrowLeft' ? -pas : pas)
-                }
-                geste.current = Date.now()
-                aEnvoyer.current = true
-              }}
-            >
-              <span className="m-rose m-rose-n" aria-hidden="true">
-                N
-              </span>
-              <span className="m-rose m-rose-s" aria-hidden="true">
-                S
-              </span>
-              <span className="m-cran" aria-hidden="true" />
-              <div className="m-manche" onPointerDown={prendreManche}>
-                <span
-                  className={`m-pouce${pousse.current.x || pousse.current.y ? ' m-pris' : ''}`}
-                  style={{
-                    ['--dx' as string]: `${pouce.x}px`,
-                    ['--dy' as string]: `${pouce.y}px`
-                  }}
-                  aria-hidden="true"
-                >
-                  ✥
-                </span>
-              </div>
-            </div>
+            <RosesFleches
+              classe="m-rf"
+              onPas={marcher}
+              onTourner={tourner}
+              fermees={voies.fermees}
+              toutGrise={!mien || etat.gele}
+              cap={pose.cap}
+            />
           </div>
 
           <p className="m-note">
-            Pousse le disque pour marcher, tire l’anneau pour te tourner. Deux tapes sur le
-            plan montrent un point à la table.
+            Un appui sur une flèche, un pas ; la petite rose te tourne sans bouger. Deux tapes
+            sur le plan montrent un point à la table.
           </p>
 
         </>
