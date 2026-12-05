@@ -22929,61 +22929,155 @@ button.fdc-vig:hover {
   justify-items: center;
   gap: 6px;
 }
-/* ---- les roses de flèches : marcher (grande), se tourner (petite) ---- */
+/* ---- la croix de manette (marcher) et le cadran (tourner) ---- */
 .rf {
+  --rf-case: 40px;
+  --rf-diag: 30px;
+  --rf-cadran: 124px;
+  --rf-cran: 28px;
+  --rf-rayon: 45px;
+  --rf-pion: 40px;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 14px;
+  gap: 20px;
 }
-.rf-rose {
+.rf-bloc {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.rf-legende {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.rf-croix {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 3px;
-}
-.rf-marcher {
-  --rf-case: 38px;
-}
-.rf-tourner {
-  --rf-case: 26px;
-}
-.rf-rose {
-  grid-auto-rows: var(--rf-case);
   grid-template-columns: repeat(3, var(--rf-case));
+  grid-auto-rows: var(--rf-case);
 }
-.rf-fleche {
+.rf-pas,
+.rf-cran {
   display: grid;
   place-items: center;
   padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--raised);
-  color: var(--text);
-  font-size: calc(var(--rf-case) * 0.5);
-  line-height: 1;
   cursor: pointer;
 }
-.rf-fleche:hover:not(:disabled) {
-  border-color: var(--brass);
-  background: var(--surface);
+.rf-pas {
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--text);
+  transition: background 0.15s;
 }
-.rf-fleche:focus-visible {
+.rf-branche {
+  border-radius: 7px;
+}
+.rf-coin {
+  width: var(--rf-diag);
+  height: var(--rf-diag);
+  border-radius: 50%;
+}
+.rf-pas svg {
+  width: 42%;
+  height: 42%;
+}
+.rf-coin svg {
+  width: 46%;
+  height: 46%;
+}
+.rf-centre {
+  display: grid;
+  place-items: center;
+  background: var(--raised);
+}
+.rf-centre::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--line);
+}
+.rf-pas:hover:not(:disabled) {
+  border-color: var(--brass);
+}
+.rf-pas:focus-visible,
+.rf-cran:focus-visible {
   outline: 2px solid var(--brass);
   outline-offset: 1px;
 }
-.rf-fleche:active:not(:disabled) {
+.rf-pas:active:not(:disabled) {
+  border-color: var(--brass);
   background: var(--sunk);
 }
-.rf-fleche:disabled,
-.rf-fleche.rf-ferme {
+.rf-pas:disabled,
+.rf-pas.rf-ferme {
   opacity: 0.3;
   cursor: not-allowed;
 }
-/* La flèche « tourner » qui montre le regard. */
-.rf-fleche.rf-vise {
+.rf-cadran {
+  position: relative;
+  width: var(--rf-cadran);
+  height: var(--rf-cadran);
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.rf-pion {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--rf-pion);
+  height: var(--rf-pion);
+  margin: calc(var(--rf-pion) / -2) 0 0 calc(var(--rf-pion) / -2);
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid var(--brass);
+  background: var(--brass-wash);
+  transition: transform 0.25s;
+  pointer-events: none;
+}
+.rf-pion svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.rf-nez {
+  fill: var(--brass);
+}
+.rf-corps {
+  fill: var(--brass);
+  opacity: 0.5;
+}
+.rf-cran {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--rf-cran);
+  height: var(--rf-cran);
+  margin: calc(var(--rf-cran) / -2) 0 0 calc(var(--rf-cran) / -2);
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-dim);
+  transform: rotate(var(--rf-angle)) translateY(calc(var(--rf-rayon) * -1));
+}
+.rf-trait {
+  width: 3px;
+  height: 10px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.rf-cran:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+/* Le cran qui montre le regard. */
+.rf-cran.rf-vise {
   border-color: var(--brass);
   color: var(--brass-ink);
-  background: rgba(216, 169, 74, 0.26);
+  background: var(--brass-wash);
 }
 .pp-suivre {
   font-size: 11.5px;

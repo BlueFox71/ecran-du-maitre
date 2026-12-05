@@ -1256,72 +1256,161 @@ img {
 }
 
 /* --- le pupitre : marcher et se tourner --------------------------------- */
-/*
- * Deux roses de huit flèches côte à côte : la grande fait faire un pas, la
- * petite tourne le pion sur place. Chaque flèche de marche fait au moins
- * 44 px, la taille d'un pouce.
- */
 .m-pupitre {
   display: flex;
   justify-content: center;
   padding: 2px 0;
 }
+/* Une croix de manette pour marcher, un cadran pour se tourner. */
 .m-rf {
+  --rf-case: 60px;
+  --rf-diag: 46px;
+  --rf-cadran: 172px;
+  --rf-cran: 44px;
+  --rf-rayon: 62px;
+  --rf-pion: 56px;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 18px;
+  gap: 22px;
 }
-.m-rf-rose {
+.m-rf-bloc {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.m-rf-legende {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.m-rf-croix {
   display: grid;
-  gap: 4px;
-  grid-auto-rows: var(--m-rf-case);
-  grid-template-columns: repeat(3, var(--m-rf-case));
-  touch-action: manipulation;
+  grid-template-columns: repeat(3, var(--rf-case));
+  grid-auto-rows: var(--rf-case);
 }
-.m-rf-marcher {
-  --m-rf-case: 48px;
-}
-.m-rf-tourner {
-  --m-rf-case: 34px;
-}
-.m-rf-fleche {
+.m-rf-pas,
+.m-rf-cran {
   display: grid;
   place-items: center;
   padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--raised);
-  color: var(--text);
-  font-size: calc(var(--m-rf-case) * 0.5);
-  line-height: 1;
   cursor: pointer;
+  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
 }
-.m-rf-fleche:focus-visible {
+.m-rf-pas {
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--text);
+  transition: background 0.15s;
+}
+.m-rf-branche {
+  border-radius: 10px;
+}
+.m-rf-coin {
+  width: var(--rf-diag);
+  height: var(--rf-diag);
+  border-radius: 50%;
+}
+.m-rf-pas svg {
+  width: 42%;
+  height: 42%;
+}
+.m-rf-coin svg {
+  width: 46%;
+  height: 46%;
+}
+.m-rf-centre {
+  display: grid;
+  place-items: center;
+  background: var(--raised);
+}
+.m-rf-centre::after {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--line);
+}
+.m-rf-pas:hover:not(:disabled) {
+  border-color: var(--brass);
+}
+.m-rf-pas:focus-visible,
+.m-rf-cran:focus-visible {
   outline: 2px solid var(--brass);
   outline-offset: 1px;
 }
-.m-rf-fleche:active:not(:disabled) {
+.m-rf-pas:active:not(:disabled) {
   border-color: var(--brass);
   background: var(--sunk);
 }
-/* Grisée, et qu'on le voie : bordure en pointillé, flèche effacée. */
-.m-rf-fleche:disabled,
-.m-rf-fleche.m-rf-ferme {
-  opacity: 0.3;
-  border-style: dashed;
+.m-rf-pas:disabled,
   cursor: not-allowed;
 }
-/* La flèche « tourner » qui montre le regard. */
-.m-rf-fleche.m-rf-vise {
+.m-rf-cadran {
+  position: relative;
+  width: var(--rf-cadran);
+  height: var(--rf-cadran);
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.m-rf-pion {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--rf-pion);
+  height: var(--rf-pion);
+  margin: calc(var(--rf-pion) / -2) 0 0 calc(var(--rf-pion) / -2);
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid var(--brass);
+  background: var(--brass-wash);
+  transition: transform 0.25s;
+  pointer-events: none;
+}
+.m-rf-pion svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.m-rf-nez {
+  fill: var(--brass);
+}
+.m-rf-corps {
+  fill: var(--brass);
+  opacity: 0.5;
+}
+.m-rf-cran {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--rf-cran);
+  height: var(--rf-cran);
+  margin: calc(var(--rf-cran) / -2) 0 0 calc(var(--rf-cran) / -2);
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-dim);
+  transform: rotate(var(--rf-angle)) translateY(calc(var(--rf-rayon) * -1));
+}
+.m-rf-trait {
+  width: 4px;
+  height: 14px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.m-rf-cran:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+/* Le cran qui montre le regard. */
+.m-rf-cran.m-rf-vise {
   border-color: var(--brass);
   color: var(--brass-ink);
-  background: rgba(216, 169, 74, 0.26);
-}
-.m-rf-centre {
-  border-radius: 50%;
+  background: var(--brass-wash);
 }
 
 /* Un réglage à lui, gardé dans son téléphone : le guetteur qui recule sans
@@ -3872,9 +3961,20 @@ button.m-regarde-img {
   border: 0;
   border-radius: 0;
 }
-/* Les roses flottent à droite, là où l'Aventure n'a rien, l'une sur l'autre. */
+/* La croix et le cadran flottent à droite, là où l'Aventure n'a rien, l'un sur l'autre. */
 .m-plan-seul .m-pupitre { position: absolute; right: 18px; top: 50%; transform: translateY(-50%); z-index: 5; padding: 0; }
-.m-plan-seul .m-rf { flex-direction: column; gap: 12px; }
+.m-plan-seul .m-rf {
+  flex-direction: column;
+  gap: 12px;
+  /* En paysage la hauteur manque : la croix et le cadran se resserrent pour tenir l'un sur l'autre. */
+  --rf-case: 48px;
+  --rf-diag: 36px;
+  --rf-cadran: 140px;
+  --rf-cran: 36px;
+  --rf-rayon: 50px;
+  --rf-pion: 46px;
+}
+.m-plan-seul .m-rf-legende { display: none; }
 .m-plan-seul .m-erreur { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 6; }
 
 /* Un objet ordinaire à portée : son image en vignette carrée, ou son initiale. */
