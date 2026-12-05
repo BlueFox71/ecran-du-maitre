@@ -125,6 +125,12 @@ export function aimantPortes(portes: PortePx[], de: Pt, cible: Pt, longueur: num
   const sx = cible.x - de.x
   const sy = cible.y - de.y
   let meilleure = 1
+  /* « Déjà en face » se juge à un dixième de pas près, pas au pixel : le pion
+     qu'on vient d'arrêter devant une porte est rangé en fractions d'écran
+     puis relu, et revient à un pixel de l'axe. Avec une tolérance d'un
+     demi-pixel, l'aimant le retenait à ce pixel — moins qu'un pas possible,
+     la flèche se grisait sans aucun mur. */
+  const enFace = Math.max(0.5, 0.1 * longueur)
   for (const { a, b } of portes) {
     const long = Math.hypot(b.x - a.x, b.y - a.y)
     if (long < 1e-9) continue
@@ -135,7 +141,7 @@ export function aimantPortes(portes: PortePx[], de: Pt, cible: Pt, longueur: num
     const uy = (b.y - a.y) / long
     const t0 = (de.x - mx) * ux + (de.y - my) * uy
     const t1 = (cible.x - mx) * ux + (cible.y - my) * uy
-    if (Math.abs(t0) < 0.5 || Math.sign(t0) === Math.sign(t1)) continue
+    if (Math.abs(t0) < enFace || Math.sign(t0) === Math.sign(t1)) continue
     const f = t0 / (t0 - t1)
     if (f > 0 && f < meilleure) meilleure = f
   }

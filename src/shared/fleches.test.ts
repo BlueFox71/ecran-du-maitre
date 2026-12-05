@@ -89,6 +89,17 @@ describe('aimant des portes', () => {
     expect(faireUnPas(t, { x: 620, y: 330 }, 'N').pose.y).toBeLessThan(330)
   })
 
+  it('arrêté presque en face, il repart d’un pas entier (dérive d’un pixel)', () => {
+    /* Posé en face de la porte puis rangé en fractions d'écran et relu, le
+       pion revient à un pixel de l'axe : l'aimant le retenait alors à ce
+       pixel, et la flèche se grisait sans le moindre mur. */
+    const t = terrain(null, [porte])
+    const voies = voiesOuvertes(t, { x: 620.9, y: 330 })
+    expect(voies.O).toBe(true)
+    expect(faireUnPas(t, { x: 620.9, y: 330 }, 'O').pose.x).toBeCloseTo(560.9, 6)
+    expect(faireUnPas(t, { x: 619.2, y: 330 }, 'E').pose.x).toBeCloseTo(679.2, 6)
+  })
+
   it('aimant puis murs : la porte fermée retient le pas suivant', () => {
     const t = terrain([seg(0, 300, 1000, 300)], [porte])
     const de = { x: 620, y: 330 }
