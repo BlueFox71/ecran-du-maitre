@@ -1345,7 +1345,8 @@ img {
   border-color: var(--brass);
   background: var(--sunk);
 }
-.m-rf-pas:disabled,
+.m-rf-pas:disabled {
+  opacity: 0.3;
   cursor: not-allowed;
 }
 .m-rf-cadran {
