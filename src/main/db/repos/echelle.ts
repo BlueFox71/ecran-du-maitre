@@ -14,6 +14,9 @@
 import { getDb } from '../index'
 import { ALLURE_DEFAUT, ALLURE_MAX, ALLURE_MIN, type EchellePlan } from '@shared/types'
 
+/** L'échelle telle que la base la connaît : `pionCarte` s'y ajoute au poste (`mobile.avecPionCarte`). */
+export type EchelleBrute = Omit<EchellePlan, 'pionCarte'>
+
 /** La largeur d'une porte, dans la réalité. */
 export const PORTE_M = 0.9
 /** La taille d'un pion, dans la réalité : une case de jeu. */
@@ -68,7 +71,7 @@ function largeurEnMetres(plan: number): { metres: number | null; source: Echelle
 }
 
 /** L'échelle d'un lieu, et la taille que ses pions en tirent. */
-export function echelleDe(placeId: number): EchellePlan {
+export function echelleDe(placeId: number): EchelleBrute {
   const plan = planDe(placeId)
   const { metres, source, portes } = largeurEnMetres(plan)
   const r = getDb()
@@ -93,7 +96,7 @@ export function echelleDe(placeId: number): EchellePlan {
 }
 
 /** Régler l'allure des pions de ce plan — ou `null`, revenir à celle d'usine. */
-export function poserAllure(placeId: number, allure: number | null): EchellePlan {
+export function poserAllure(placeId: number, allure: number | null): EchelleBrute {
   const ok =
     allure !== null && Number.isFinite(allure) ? Math.min(ALLURE_MAX, Math.max(ALLURE_MIN, allure)) : null
   getDb().prepare(`UPDATE place SET allure = ? WHERE id = ?`).run(ok, planDe(placeId))
@@ -101,14 +104,14 @@ export function poserAllure(placeId: number, allure: number | null): EchellePlan
 }
 
 /** Fixer l'échelle au trait — ou `null`, revenir à l'estimation par les portes. */
-export function etalonner(placeId: number, metres: number | null): EchellePlan {
+export function etalonner(placeId: number, metres: number | null): EchelleBrute {
   const ok = metres !== null && Number.isFinite(metres) && metres > 0 ? metres : null
   getDb().prepare(`UPDATE place SET echelle = ? WHERE id = ?`).run(ok, planDe(placeId))
   return echelleDe(placeId)
 }
 
 /** La taille des pions : à l'échelle, ou celle réglée à la main. */
-export function poserPionMain(placeId: number, main: boolean): EchellePlan {
+export function poserPionMain(placeId: number, main: boolean): EchelleBrute {
   getDb().prepare(`UPDATE place SET pion_main = ? WHERE id = ?`).run(main ? 1 : 0, placeId)
   return echelleDe(placeId)
 }

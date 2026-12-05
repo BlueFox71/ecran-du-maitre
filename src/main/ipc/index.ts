@@ -5,6 +5,7 @@ import { activeCampaignId, activeSessionId, dataRoot, getDb, isDbOpen } from '..
 import * as lib from '../db/repos/library'
 import * as places from '../db/repos/places'
 import * as echelle from '../db/repos/echelle'
+import { faireUnPas, voiesOuvertes, type Direction } from '@shared/fleches'
 import * as ouvertures from '../db/repos/ouvertures'
 import * as lumieres from '../db/repos/lumieres'
 import * as timeline from '../db/repos/timeline'
@@ -1866,6 +1867,31 @@ export function registerIpc(): void {
     display.refreshPions()
     return arrive
   })
+  /* Un pas aux flèches : droit devant, arrêté au contact, calculé ici où vivent
+     les murs. Chaque appui part de la position rangée — la cible du pas
+     précédent, que le client n'a plus à deviner. Rend la pose en fractions
+     d'écran, pour que le pupitre se recale. */
+  on('pions:pas', (id: number, d: Direction, traverse: boolean) => {
+    const p = pions.getPion(id)
+    if (!p) return null
+    const t = mobile.terrainDuLieu(p.placeId, !!traverse)
+    const { w, h } = t.cadre
+    const de = mobile.pionVersPlan(p.placeId, p)
+    const { pose, cap } = faireUnPas(t, { x: de.x * w, y: de.y * h }, d)
+    const arrive = mobile.planVersPionDuLieu(p.placeId, { x: pose.x / w, y: pose.y / h })
+    pions.movePion(id, arrive.x, arrive.y)
+    pions.tournerPion(id, cap)
+    display.refreshPions()
+    return { x: arrive.x, y: arrive.y, rotation: cap }
+  })
+  /* Quelles flèches sont libres d'où le pion se tient : les autres sont grisées. */
+  on('pions:voies', (id: number, traverse: boolean) => {
+    const p = pions.getPion(id)
+    if (!p) return null
+    const t = mobile.terrainDuLieu(p.placeId, !!traverse)
+    const de = mobile.pionVersPlan(p.placeId, p)
+    return voiesOuvertes(t, { x: de.x * t.cadre.w, y: de.y * t.cadre.h })
+  })
   /* Le pion qui ne paraît que sous un regard : la table le filtre elle-même. */
   on('pions:regard', (id: number, on: boolean) => {
     pions.setRegard(id, on)
@@ -1889,21 +1915,21 @@ export function registerIpc(): void {
   })
   /* L'échelle d'un plan : la lire, la fixer au trait, et dire si les pions la
      suivent. Chaque changement rediffuse la taille des pions. */
-  on('places:echelle', (placeId: number) => echelle.echelleDe(placeId))
+  on('places:echelle', (placeId: number) => mobile.avecPionCarte(placeId, echelle.echelleDe(placeId)))
   on('places:etalonner', (placeId: number, metres: number | null) => {
     const e = echelle.etalonner(placeId, metres)
     display.refreshPions()
-    return e
+    return mobile.avecPionCarte(placeId, e)
   })
   on('pions:main', (placeId: number, main: boolean) => {
     const e = echelle.poserPionMain(placeId, main)
     display.refreshPions()
-    return e
+    return mobile.avecPionCarte(placeId, e)
   })
   on('pions:allure', (placeId: number, allure: number | null) => {
     const e = echelle.poserAllure(placeId, allure)
     display.refreshPions()
-    return e
+    return mobile.avecPionCarte(placeId, e)
   })
 
   /** Le pointeur : flux léger, sans rediffuser tout l'état. */

@@ -110,6 +110,8 @@ export interface EchellePlan {
   pionMain: boolean
   /** La taille d'un pion à l'écran, en pour cent de la largeur du plan. */
   pionPourcent: number
+  /** La taille d'un pion en pour cent de la largeur **de la carte** (un pas des flèches). */
+  pionCarte: number
   /**
    * L'allure des pions pilotés sur ce plan : la part de la largeur qu'ils
    * parcourent en une seconde, pouce au bord du disque.

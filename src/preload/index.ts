@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type { FenetreChasse, ParoleObjet, Passage, TextePrepare, TexteTarot } from '@shared/parole'
 import type { CarnetVu, GenreCarnet, GrimoireCarnet, OutilIndice } from '@shared/carnetChasse'
 import type { Brut } from '@shared/reglages'
+import type { Direction } from '@shared/fleches'
 import type {
   CatalogueObjetWow,
   EffetFicheWow,
@@ -546,6 +547,12 @@ const api = {
     /** Marcher : comme `move`, mais les murs retiennent le pas. Rend où il est arrivé. */
     marcher: (id: number, x: number, y: number) =>
       call<{ x: number; y: number } | null>('pions:marcher', id, x, y),
+    /** Un pas aux flèches, calculé au poste. Rend la pose en fractions d'écran. */
+    pas: (id: number, d: Direction, traverse: boolean) =>
+      call<{ x: number; y: number; rotation: number } | null>('pions:pas', id, d, traverse),
+    /** Les flèches libres d'où le pion se tient. */
+    voies: (id: number, traverse: boolean) =>
+      call<Record<Direction, boolean> | null>('pions:voies', id, traverse),
     /** L'angle en degrés : c'est l'image qui tourne dans le jeton. */
     rotate: (id: number, deg: number) => call<DisplayState>('pions:rotate', id, deg),
     /** Le calque : devant tout le monde, ou derrière tout le monde. */

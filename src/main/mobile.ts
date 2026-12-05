@@ -35,7 +35,8 @@ import { getPlace } from './db/repos/places'
 import { passageSous, pointDArrivee, questionDuPassage } from '@shared/passages'
 import { pionSurPlan, planVersPion } from '@shared/chasse'
 import { calqueDe } from './db/repos/murs'
-import { echelleDe, planDe } from './db/repos/echelle'
+import { echelleDe, planDe, type EchelleBrute } from './db/repos/echelle'
+import type { Terrain, PortePx } from '@shared/fleches'
 import { barrieres, cheminContraint, distanceAuSegment, RAYON_PION, type Pt } from '@shared/murs'
 import { bordsOuverture, DEVANT_LA_PORTE } from '@shared/ouvertures'
 import { classerAdresses } from '@shared/adresses'
@@ -64,7 +65,7 @@ import * as rolls from './db/repos/rolls'
 import { bonusDuPerso } from '@shared/modifs'
 import { EMPLACEMENTS_OBJET, PION_COULEURS, etatDeVie } from '@shared/types'
 import { AbonneSse } from './fluxSse'
-import type { CadreCarre, MobileInfo, MobileDevice, MobileNudge, MobilePing, StatsEcran } from '@shared/types'
+import type { EchellePlan, CadreCarre, MobileInfo, MobileDevice, MobileNudge, MobilePing, StatsEcran } from '@shared/types'
 
 /**
  * Le port et le nombre d'appareils sont des réglages du poste : ils se lisent
@@ -2094,6 +2095,39 @@ export function retenuParLesMurs(
     Math.max(w, h) * RAYON_PION
   )
   return { x: arrive.x / w, y: arrive.y / h }
+}
+
+/**
+ * Ce que les flèches savent du lieu : les murs, les portes, la longueur d'un
+ * pas — tout en pixels de carte. `traverse` : le MJ passe à travers les murs
+ * (plus de murs, mais le cadre et l'aimant des portes restent).
+ */
+export function terrainDuLieu(placeId: number, traverse: boolean): Terrain {
+  const cal = calqueDe(placeId)
+  const { w, h } = repereDuPlan(placeId)
+  const enPx = (q: PointMur): Pt => ({ x: q[0] * w, y: q[1] * h })
+  const murs = new Map(cal.murs.map((m) => [m.id, m]))
+  const portes: PortePx[] = []
+  for (const o of cal.ouvertures) {
+    const m = o.nature === 'porte' ? murs.get(o.murId) : undefined
+    if (!m) continue
+    const { a, b } = bordsOuverture(m, o)
+    portes.push({ a: enPx(a), b: enPx(b) })
+  }
+  return {
+    murs: traverse || !cal.murs.length ? null : barrieres(cal.murs, 'pas', enPx, cal.ouvertures),
+    portes,
+    cadre: { w, h },
+    longueur: (lieuVu(placeId).pion / 100) * w,
+    marge: 2,
+    rayon: Math.max(w, h) * RAYON_PION
+  }
+}
+
+/** L'échelle d'un lieu avec la taille d'un pion sur la carte, pour les écrans. */
+export function avecPionCarte(placeId: number, e: EchelleBrute): EchellePlan {
+  const l = lieuVu(placeId)
+  return { ...e, pionCarte: pionSurLaCarte(e.pionPourcent, l.w, l.h) }
 }
 
 /**
