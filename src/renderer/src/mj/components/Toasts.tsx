@@ -4,7 +4,7 @@ import { BoutonCopier } from '../../shared/BoutonCopier'
 import { IconClose } from './Icons'
 
 /** Combien de temps un raté reste, une fois la souris partie. */
-const DUREE_RATE = 12_000
+const DUREE_RATE = 8_000
 
 /** Retours d'action, en bas de l'écran du MJ. Jamais sur l'écran des joueurs. */
 export function Toasts(): JSX.Element {
