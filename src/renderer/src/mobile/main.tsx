@@ -1,6 +1,11 @@
 import { createRoot } from 'react-dom/client'
 import { Mobile } from './Mobile'
+import { BorneErreur } from '../shared/BorneErreur'
+import { surveillerPourBandeau } from '../shared/gardeErreurs'
 import '../styles/mobile.css'
+
+if (import.meta.env.DEV) void import('../shared/devErreurs')
+surveillerPourBandeau()
 
 /*
  * La hauteur qu'on voit vraiment.
@@ -29,4 +34,8 @@ window.visualViewport?.addEventListener('scroll', mesurerHauteur)
 window.addEventListener('resize', mesurerHauteur)
 window.addEventListener('orientationchange', () => setTimeout(mesurerHauteur, 300))
 
-createRoot(document.getElementById('root')!).render(<Mobile />)
+createRoot(document.getElementById('root')!).render(
+  <BorneErreur>
+    <Mobile />
+  </BorneErreur>
+)

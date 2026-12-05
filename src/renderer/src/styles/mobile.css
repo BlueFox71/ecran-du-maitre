@@ -4022,3 +4022,115 @@ button.m-regarde-img {
   vector-effect: non-scaling-stroke;
   stroke-linejoin: round;
 }
+
+/* ============================================================
+   « Copier l'erreur » (même bouton que sur le poste du MJ)
+   ============================================================ */
+.err-copier {
+  flex: none;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--text-dim);
+}
+.err-copier-ligne {
+  display: block;
+  margin: 8px auto 0;
+}
+.m-attente-erreur {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  color: var(--blood);
+}
+
+.err-panneau {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: var(--ground);
+  color: var(--text);
+}
+.err-carte {
+  width: min(480px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.err-carte h1 {
+  margin: 0;
+  font-size: 20px;
+}
+.err-carte p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-dim);
+}
+.err-msg {
+  margin: 0;
+  max-height: 30vh;
+  overflow: auto;
+  padding: 10px 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 12px;
+  color: var(--blood);
+  background: var(--sunk);
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+}
+.err-actions {
+  display: flex;
+  gap: 8px;
+}
+.err-actions .err-copier {
+  flex: 1;
+  min-height: 44px;
+  font-size: 15px;
+}
+
+.err-bandeau {
+  position: fixed;
+  left: 8px;
+  right: 8px;
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--raised);
+  border: 1px solid var(--blood);
+  border-radius: 10px;
+}
+.err-bandeau-msg {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.err-fermer {
+  flex: none;
+  border: 0;
+  padding: 4px 8px;
+  font-size: 20px;
+  line-height: 1;
+  background: none;
+  color: var(--text-dim);
+}

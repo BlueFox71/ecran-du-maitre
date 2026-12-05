@@ -41,6 +41,7 @@ import { imageDuGroupe, imageDuJoueur } from './imageStats'
 import { heureLocale } from '@shared/heure'
 import { ditPlaces, ditSac, sacPlein } from '@shared/sac'
 import { sommeBonus, type BonusDuPerso, type LigneBonus } from '@shared/modifs'
+import { ErreurCopiable } from '../shared/BoutonCopier'
 
 /**
  * L'application du joueur, sur son téléphone.
@@ -737,7 +738,7 @@ export function Mobile(): JSX.Element {
           le&nbsp;Paravent, puis scanne-le de nouveau.
         </p>
       ) : (
-        <p>{erreur ?? 'Connexion…'}</p>
+        erreur ? <ErreurCopiable message={erreur} className="m-attente-erreur" /> : <p>Connexion…</p>
       )}
       <button className="m-btn" onClick={() => void frapper()}>
         Réessayer
@@ -849,7 +850,7 @@ function QuiEtesVous({
 
       <PoserSurAccueil />
 
-      {erreur ? <p className="m-erreur">{erreur}</p> : null}
+      {erreur ? <ErreurCopiable message={erreur} /> : null}
 
       <div className="m-choix">
         {convives.map((c) => {
@@ -1358,7 +1359,7 @@ function Preparation({
       </div>
 
       <div className="m-prp-pied">
-        {erreur ? <p className="m-prp-erreur">{erreur}</p> : null}
+        {erreur ? <ErreurCopiable message={erreur} className="m-prp-erreur" /> : null}
         {/* Tous les points posés, ni plus ni moins : la fiche ne part pas à moitié faite. */}
         {reste > 0 ? (
           <p className="m-prp-avert">
@@ -1642,7 +1643,7 @@ function Fiche({ etat, jeton }: { etat: Etat; jeton: string }): JSX.Element {
             )
           })}
         </div>
-        {refus ? <p className="m-erreur">{refus}</p> : null}
+        {refus ? <ErreurCopiable message={refus} /> : null}
         <p className="m-note m-gauche">
           Celle de ton pion à l’écran et de ton nom dans le journal du maître du jeu.
         </p>
@@ -1862,7 +1863,7 @@ function Sac({ etat, jeton }: { etat: Etat; jeton: string }): JSX.Element {
 
   return (
     <div className="m-vue m-vue-sac">
-      {erreur ? <p className="m-erreur">{erreur}</p> : null}
+      {erreur ? <ErreurCopiable message={erreur} /> : null}
 
       <h2 className="m-titre m-t-porte">Ce que je porte</h2>
       {/* Ce qu'il porte, puis une case par main restée libre : on voit d'un
@@ -2304,7 +2305,7 @@ function StatsAEmporter({
           </button>
         ) : null}
       </div>
-      {erreur ? <p className="m-erreur">{erreur}</p> : null}
+      {erreur ? <ErreurCopiable message={erreur} /> : null}
 
       {apercu
         ? createPortal(
@@ -2852,7 +2853,7 @@ function Jet({ etat, jeton }: { etat: Etat; jeton: string }): JSX.Element {
         )}
       </div>
 
-      {erreur ? <p className="m-erreur">{erreur}</p> : null}
+      {erreur ? <ErreurCopiable message={erreur} /> : null}
 
       {/* Le bouton et la confirmation occupent la même place : rien ne bouge
           sous le pouce entre l'envoi et le jet suivant. */}
@@ -4008,7 +4009,7 @@ function Plan({
         ) : null}
       </div>
 
-      {refus ? <p className="m-erreur">{refus}</p> : null}
+      {refus ? <ErreurCopiable message={refus} /> : null}
       </div>
 
       <div className="m-pion-cote">

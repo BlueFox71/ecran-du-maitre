@@ -69,6 +69,8 @@ interface Toast {
   id: number
   msg: string
   error?: boolean
+  /** La pile ou le fichier:ligne d'une erreur attrapée : il part dans le rapport copié. */
+  detail?: string
   /** Un événement de partie : il s'empile à part, reste plus longtemps et se ferme à la croix. */
   annonce?: boolean
 }
@@ -224,7 +226,7 @@ interface State {
   defaire: () => Promise<void>
   /** Refait ce qu'on vient de défaire. */
   refaire: () => Promise<void>
-  toast: (msg: string, error?: boolean) => void
+  toast: (msg: string, error?: boolean, detail?: string) => void
   /** Un événement de partie que le MJ doit voir passer, même ailleurs (une perte de SM). */
   annoncer: (msg: string) => void
   dismissToast: (id: number) => void
@@ -412,11 +414,13 @@ export const useStore = create<State>((set, get) => ({
    * bas de l'écran ne rassurait personne : l'interface montre déjà ce qui a
    * changé. Ce qui a échoué, en revanche, doit se voir.
    */
-  toast: (msg, error) => {
+  toast: (msg, error, detail) => {
     if (!error) return
     const id = toastSeq++
-    set((s) => ({ toasts: [...s.toasts, { id, msg, error }] }))
-    setTimeout(() => get().dismissToast(id), 4000)
+    /* Un raté remplace le précédent (seul le dernier se voit). Il ne se retire
+       pas tout seul ici : le composant `Toasts` le laisse tant qu'on le survole,
+       pour qu'on ait le temps d'attraper « Copier ». */
+    set((s) => ({ toasts: [...s.toasts.filter((t) => !t.error), { id, msg, error, detail }] }))
   },
   /* L'exception à la règle des ratés : ce n'est pas un geste du MJ qu'on
      confirme, c'est la partie qui bouge — un chrono qui mord, un jet qui
