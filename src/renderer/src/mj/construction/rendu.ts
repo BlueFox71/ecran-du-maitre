@@ -10,11 +10,14 @@
  * celles qui posent un meuble sur le sol et donnent du volume à un mur.
  */
 import {
+  cadreDeLaBreche,
   contourDeLObjet,
   morceauxPleins,
   placeOuverture,
+  type BrecheExportee,
   type Construction,
   type MurBati,
+  type OuvertureBatie,
   type PointCase
 } from '@shared/construction'
 import type { AssetConstruction } from '@shared/constructionAssets'
@@ -176,9 +179,10 @@ function dessinerMurs(
   ctx: CanvasRenderingContext2D,
   c: Construction,
   images: ImagesConstruction,
-  px: number
+  px: number,
+  abattus: ReadonlySet<string>
 ): void {
-  const morceaux = c.murs.map((m) => ({ m, parts: morceauxPleins(m, c.ouvertures) }))
+  const morceaux = c.murs.map((m) => ({ m, parts: morceauxPleins(m, c.ouvertures, abattus) }))
 
   /* L'ombre au pied des murs, d'abord, sous tous les murs à la fois — en
      deux passes, pour qu'elle se voie sur un sol sombre. */
@@ -296,6 +300,8 @@ function dessinerOuvertures(
   px: number
 ): void {
   for (const o of c.ouvertures) {
+    /* Un mur à abattre n'a pas de battant : debout, c'est un mur ; à terre, des gravats. */
+    if (o.murPorte) continue
     const m = c.murs.find((x) => x.id === o.murId)
     if (!m) continue
     const { centre, angle, largeur } = placeOuverture(m, o)
@@ -316,6 +322,126 @@ function dessinerOuvertures(
     }
     ctx.restore()
   }
+}
+
+/** Un hasard qui redonne toujours les mêmes gravats au même mur. */
+function hasard(graine: string): () => number {
+  let h = 2166136261
+  for (let i = 0; i < graine.length; i++) h = Math.imul(h ^ graine.charCodeAt(i), 16777619)
+  return () => {
+    h = (h + 0x6d2b79f5) | 0
+    let t = Math.imul(h ^ (h >>> 15), 1 | h)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/** Une pierre : un polygone irrégulier autour de (x, y), de rayon r. */
+function caillou(x: number, y: number, r: number, alea: () => number): [number, number][] {
+  const n = 5 + Math.floor(alea() * 3)
+  const a0 = alea() * Math.PI * 2
+  const pts: [number, number][] = []
+  for (let i = 0; i < n; i++) {
+    const a = a0 + (i / n) * Math.PI * 2
+    const k = r * (0.6 + alea() * 0.4)
+    pts.push([x + Math.cos(a) * k, y + Math.sin(a) * k * (0.7 + alea() * 0.3)])
+  }
+  return pts
+}
+
+function polygone(ctx: CanvasRenderingContext2D, pts: [number, number][]): void {
+  ctx.beginPath()
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
+  ctx.closePath()
+}
+
+/**
+ * Un mur abattu : ses bords cassés, et ses gravats semés de part et d'autre
+ * de la brèche, dans la matière du mur. Dessiné dans le repère du mur —
+ * x le long de lui, y en travers.
+ */
+function dessinerGravats(
+  ctx: CanvasRenderingContext2D,
+  m: MurBati,
+  o: OuvertureBatie,
+  images: ImagesConstruction,
+  px: number
+): void {
+  const { centre, angle, largeur } = placeOuverture(m, o)
+  const l = largeur * px
+  const ep = m.epaisseur * px
+  const alea = hasard(o.id)
+  const img = image(images, m.assetId)
+  const matiere = (): string | CanvasPattern => {
+    /* La matière du mur, à la taille de son épaisseur, comme le mur debout. */
+    if (!img) return '#5a5650'
+    const motif = ctx.createPattern(img, 'repeat')!
+    motif.setTransform(new DOMMatrix().scaleSelf(ep / img.height))
+    return motif
+  }
+  ctx.save()
+  ctx.translate(centre[0] * px, centre[1] * px)
+  ctx.rotate(angle)
+
+  /* La poussière : un voile clair, sous tout le reste. */
+  const poussiere = ctx.createRadialGradient(0, 0, 0, 0, 0, Math.max(l, ep) * 0.75)
+  poussiere.addColorStop(0, 'rgba(150, 140, 125, 0.35)')
+  poussiere.addColorStop(1, 'rgba(150, 140, 125, 0)')
+  ctx.fillStyle = poussiere
+  ctx.save()
+  ctx.scale(1, Math.min(1, (ep * 3) / Math.max(l, 1)))
+  ctx.fillRect(-l, -l, 2 * l, 2 * l)
+  ctx.restore()
+
+  const pierres: { x: number; y: number; r: number }[] = []
+  /* Les bords de la brèche : quelques blocs encore accrochés à chaque bout. */
+  for (const bout of [-1, 1])
+    for (let i = 0; i < 4; i++) {
+      const r = ep * (0.22 + alea() * 0.2)
+      pierres.push({
+        x: bout * (l / 2 - alea() * ep * 0.35),
+        y: (alea() - 0.5) * ep * 0.8,
+        r
+      })
+    }
+  /* Les gravats : plus serrés sur la ligne du mur, éparpillés en s'en éloignant. */
+  const n = Math.max(8, Math.round((l / Math.max(ep, 1)) * 7))
+  for (let i = 0; i < n; i++) {
+    const loin = alea() * alea()
+    pierres.push({
+      x: (alea() - 0.5) * l * 0.95,
+      y: (alea() < 0.5 ? -1 : 1) * loin * ep * 2.2,
+      r: ep * (0.08 + alea() * 0.22) * (1 - loin * 0.4)
+    })
+  }
+
+  const formes = pierres.map((p) => ({ pts: caillou(p.x, p.y, p.r, alea), clair: alea() }))
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.7)'
+  ctx.shadowBlur = ep * 0.25
+  ctx.shadowOffsetY = ep * 0.06
+  const remplissage = matiere()
+  for (const f of formes) {
+    polygone(ctx, f.pts)
+    ctx.fillStyle = remplissage
+    ctx.fill()
+  }
+  ctx.shadowColor = 'transparent'
+  /* Le volume et la teinte, pierre par pierre. */
+  for (const { pts, clair } of formes) {
+    polygone(ctx, pts)
+    if (m.teinte) {
+      ctx.globalCompositeOperation = 'multiply'
+      ctx.fillStyle = m.teinte
+      ctx.fill()
+      ctx.globalCompositeOperation = 'source-over'
+    }
+    ctx.fillStyle = clair > 0.5 ? `rgba(255, 245, 225, ${(clair - 0.5) * 0.25})` : `rgba(0, 0, 0, ${(0.5 - clair) * 0.5})`
+    ctx.fill()
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)'
+    ctx.lineWidth = Math.max(1, ep * 0.03)
+    ctx.stroke()
+  }
+  ctx.restore()
 }
 
 function dessinerObjets(
@@ -345,13 +471,18 @@ function dessinerObjets(
   }
 }
 
-/** Dessine la construction entière, à `pxParCase` pixels par case, depuis l'origine du contexte. */
+/**
+ * Dessine la construction entière, à `pxParCase` pixels par case, depuis
+ * l'origine du contexte. `abattus` : les murs à abattre qu'on dessine à terre
+ * (les autres restent debout, comme un mur).
+ */
 export function dessinerConstruction(
   ctx: CanvasRenderingContext2D,
   c: Construction,
   assets: Map<string, AssetConstruction>,
   images: ImagesConstruction,
-  pxParCase: number
+  pxParCase: number,
+  abattus: ReadonlySet<string> = new Set()
 ): void {
   ctx.save()
   ctx.fillStyle = FOND
@@ -361,7 +492,11 @@ export function dessinerConstruction(
   const peints = c.murs.some((m) => m.invisible)
     ? { ...c, murs: c.murs.filter((m) => !m.invisible) }
     : c
-  dessinerMurs(ctx, peints, images, pxParCase)
+  dessinerMurs(ctx, peints, images, pxParCase, abattus)
+  for (const o of peints.ouvertures) {
+    const m = abattus.has(o.id) ? peints.murs.find((x) => x.id === o.murId) : undefined
+    if (m) dessinerGravats(ctx, m, o, images, pxParCase)
+  }
   dessinerOuvertures(ctx, peints, images, pxParCase)
   dessinerObjets(ctx, c, images, pxParCase)
   ctx.restore()
@@ -382,7 +517,47 @@ export async function exporterPng(
   canvas.width = Math.round(c.largeur * px)
   canvas.height = Math.round(c.hauteur * px)
   dessinerConstruction(canvas.getContext('2d')!, c, assets, images, px)
+  return enPng(canvas)
+}
+
+async function enPng(canvas: HTMLCanvasElement): Promise<Uint8Array> {
   const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/png'))
   if (!blob) throw new Error('Le plan n’a pas pu être dessiné')
   return new Uint8Array(await blob.arrayBuffer())
+}
+
+/**
+ * Les murs à abattre, à terre : pour chacun, le morceau de la carte où il se
+ * trouve, redessiné avec lui seul abattu — à la même résolution que le plan,
+ * au pixel près, pour que la pièce se pose sur la carte sans couture.
+ */
+export async function exporterBreches(
+  c: Construction,
+  assets: Map<string, AssetConstruction>,
+  images: ImagesConstruction
+): Promise<BrecheExportee[]> {
+  const px = pxExport(c)
+  const W = Math.round(c.largeur * px)
+  const H = Math.round(c.hauteur * px)
+  const out: BrecheExportee[] = []
+  for (const o of c.ouvertures) {
+    if (!o.murPorte) continue
+    const m = c.murs.find((x) => x.id === o.murId)
+    /* Sur un mur qu'on ne peint pas, il n'y a rien à montrer à terre. */
+    if (!m || m.invisible || m.pts.length < 2) continue
+    const b = cadreDeLaBreche(m, o)
+    const x0 = Math.max(0, Math.floor(b.x0 * px))
+    const y0 = Math.max(0, Math.floor(b.y0 * px))
+    const x1 = Math.min(W, Math.ceil(b.x1 * px))
+    const y1 = Math.min(H, Math.ceil(b.y1 * px))
+    if (x1 - x0 < 2 || y1 - y0 < 2) continue
+    const canvas = document.createElement('canvas')
+    canvas.width = x1 - x0
+    canvas.height = y1 - y0
+    const ctx = canvas.getContext('2d')!
+    ctx.translate(-x0, -y0)
+    dessinerConstruction(ctx, c, assets, images, px, new Set([o.id]))
+    out.push({ constructionId: o.id, png: await enPng(canvas), x: x0 / W, y: y0 / H, w: (x1 - x0) / W, h: (y1 - y0) / H })
+  }
+  return out
 }

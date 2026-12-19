@@ -2,6 +2,10 @@
  * Étape 3 — portes et fenêtres. Elles se posent sur un mur, jamais à part :
  * on survole un mur, l'aperçu montre où le clic la posera. Enregistrées, ce
  * sont les portes du plan — on les ouvre et on les verrouille en séance.
+ *
+ * Le mur à abattre se pose de même : un pan de mur qui reste peint, entier,
+ * et que le MJ ouvre en séance comme une porte — la carte montre alors la
+ * brèche et ses gravats.
  */
 import { useEffect, useRef, useState } from 'react'
 import { nouvelId, placeOuverture, type OuvertureBatie, type PointCase } from '@shared/construction'
@@ -9,11 +13,15 @@ import { murSous, ouvertureSous } from '@shared/constructionOutils'
 import type { PropsEtape } from '../../modules/Construction'
 import { Palette } from '../Palette'
 import { ImportAsset } from '../ImportAsset'
-import { contour } from '../dessin'
+import { contour, tirets } from '../dessin'
 
 /** La largeur d'une ouverture qu'on pose, en cases. */
 export const LARGEUR_PORTE = 0.8
 export const LARGEUR_FENETRE = 1
+export const LARGEUR_MUR_PORTE = 2
+
+/** Le « modèle » du mur à abattre : il n'a pas d'image, il prend celle du mur. */
+const MUR_PORTE = '§mur-porte'
 
 const TOLERANCE = 0.5
 
@@ -38,9 +46,12 @@ export function EtapeOuvertures(props: PropsEtape): JSX.Element {
   const glisse = useRef<string | null>(null)
   const survol = useRef<{ murId: string; d: number } | null>(null)
   const modeleSur = modele ?? portes[0]?.id ?? fenetres[0]?.id ?? null
+  const murPorte = modeleSur === MUR_PORTE
   const asset = assets.find((a) => a.id === modeleSur)
   const nature: OuvertureBatie['nature'] = asset?.type === 'vitre' ? 'vitre' : 'porte'
   const ouvChoisie = choisie ? co.c?.ouvertures.find((o) => o.id === choisie) ?? null : null
+  /* Ce qu'on règle : l'ouverture choisie, sinon la prochaine qu'on posera. */
+  const enMurPorte = ouvChoisie ? !!ouvChoisie.murPorte : murPorte
   const [largeur, setLargeur] = useState(LARGEUR_PORTE)
   /* L'orientation des prochaines ouvertures ; une ouverture choisie a la sienne. */
   const [sens, setSens] = useState({ retourne: false, miroir: false })
@@ -82,7 +93,9 @@ export function EtapeOuvertures(props: PropsEtape): JSX.Element {
             co.marquer()
             glisse.current = sous.id
           } else if (s && s.d !== undefined && modeleSur) {
-            const o: OuvertureBatie = { id: nouvelId(), murId: s.murId, nature, assetId: modeleSur, d: s.d, largeur, ...sens }
+            const o: OuvertureBatie = murPorte
+              ? { id: nouvelId(), murId: s.murId, nature: 'porte', assetId: '', d: s.d, largeur, murPorte: true }
+              : { id: nouvelId(), murId: s.murId, nature, assetId: modeleSur, d: s.d, largeur, ...sens }
             co.modifier((x) => ({ ...x, ouvertures: [...x.ouvertures, o] }))
             /* Pas choisie d'office : on enchaîne souvent porte puis fenêtre, et
                prendre une autre vignette changerait celle qu'on vient de poser. */
@@ -102,12 +115,21 @@ export function EtapeOuvertures(props: PropsEtape): JSX.Element {
       dessiner: (ctx, echelle) => {
         const c = co.c
         if (!c) return
+        /* Les murs à abattre ne se voient pas sur le plan : on les marque ici. */
+        for (const o of c.ouvertures) {
+          if (!o.murPorte) continue
+          const m = c.murs.find((x) => x.id === o.murId)
+          if (!m) continue
+          const p = placeOuverture(m, o)
+          tirets(ctx, rect(p.centre, p.angle, p.largeur, m.epaisseur * 1.25), echelle)
+        }
         const s = survol.current
         if (s && !glisse.current) {
           const m = c.murs.find((x) => x.id === s.murId)
           if (m) {
             const p = placeOuverture(m, { id: '', murId: m.id, nature, assetId: '', d: s.d, largeur })
-            contour(ctx, rect(p.centre, p.angle, p.largeur, m.epaisseur * 1.4), echelle, true)
+            if (murPorte) tirets(ctx, rect(p.centre, p.angle, p.largeur, m.epaisseur * 1.4), echelle)
+            else contour(ctx, rect(p.centre, p.angle, p.largeur, m.epaisseur * 1.4), echelle, true)
           }
         }
         if (ouvChoisie) {
@@ -120,7 +142,7 @@ export function EtapeOuvertures(props: PropsEtape): JSX.Element {
       }
     })
     return () => setOutil(null)
-  }, [modeleSur, nature, largeur, sens, choisie, co.c])
+  }, [modeleSur, murPorte, nature, largeur, sens, choisie, co.c])
 
   useEffect(() => {
     const k = (e: KeyboardEvent): void => {
@@ -145,8 +167,25 @@ export function EtapeOuvertures(props: PropsEtape): JSX.Element {
     else
       co.modifier((c) => ({
         ...c,
+        ouvertures: c.ouvertures.map((o) => {
+          if (o.id !== ouvChoisie.id) return o
+          const { murPorte: _mp, ...reste } = o
+          return { ...reste, assetId: id, nature: type === 'vitre' ? 'vitre' : 'porte' }
+        })
+      }))
+  }
+
+  /* Le mur à abattre : choisi comme un modèle ; sur une ouverture choisie, il la remplace. */
+  const choisirMurPorte = (): void => {
+    setModele(MUR_PORTE)
+    if (!ouvChoisie) setLargeur(LARGEUR_MUR_PORTE)
+    else
+      co.modifier((c) => ({
+        ...c,
         ouvertures: c.ouvertures.map((o) =>
-          o.id === ouvChoisie.id ? { ...o, assetId: id, nature: type === 'vitre' ? 'vitre' : 'porte' } : o
+          o.id === ouvChoisie.id
+            ? { id: o.id, murId: o.murId, nature: 'porte', assetId: '', d: o.d, largeur: o.largeur, murPorte: true }
+            : o
         )
       }))
   }
@@ -183,6 +222,7 @@ export function EtapeOuvertures(props: PropsEtape): JSX.Element {
           }}
         />
       </label>
+      {enMurPorte ? null : (
       <div className="at-section">
         <span className="eyebrow">Orientation{ouvChoisie ? ' de l’ouverture choisie' : ''}</span>
         <div className="at-outils">
@@ -204,11 +244,29 @@ export function EtapeOuvertures(props: PropsEtape): JSX.Element {
           </button>
         </div>
       </div>
+      )}
+      <div className="at-section">
+        <span className="eyebrow">Mur à abattre</span>
+        <button
+          className="btn btn-sm at-mur-porte"
+          aria-pressed={enMurPorte}
+          title="Un pan de mur qui s’ouvre comme une porte : les joueurs n’y voient qu’un mur, toi seul l’ouvres en séance — la carte montre alors la brèche"
+          onClick={choisirMurPorte}
+        >
+          ▦ Mur à abattre
+        </button>
+        {enMurPorte ? (
+          <p className="at-aide">
+            Il reste peint comme le mur. En séance, ouvre-le depuis la liste des portes quand les
+            joueurs l’ont détruit : le passage s’ouvre et la carte montre les gravats.
+          </p>
+        ) : null}
+      </div>
       <div className="at-section">
         <span className="eyebrow">Portes</span>
         <Palette
           assets={portes}
-          choisi={ouvChoisie?.assetId ?? modeleSur}
+          choisi={enMurPorte ? null : ouvChoisie?.assetId ?? modeleSur}
           onChoisir={(a) => choisirModele(a.id, a.type)}
         />
       </div>
@@ -216,7 +274,7 @@ export function EtapeOuvertures(props: PropsEtape): JSX.Element {
         <span className="eyebrow">Fenêtres</span>
         <Palette
           assets={fenetres}
-          choisi={ouvChoisie?.assetId ?? modeleSur}
+          choisi={enMurPorte ? null : ouvChoisie?.assetId ?? modeleSur}
           onChoisir={(a) => choisirModele(a.id, a.type)}
         />
       </div>

@@ -4,6 +4,7 @@ import { mediaUrl } from '../../vault'
 import { listTemplates, upsertCharacter } from './characters'
 import { etatDeVie, jaugesDe, lisCadreCarre } from '@shared/types'
 import type { Pion, PionsDuLieu } from '@shared/types'
+import { lireDemarche, type Demarche } from '@shared/bruitages'
 
 /**
  * Les pions d'un lieu. Un pion est soit un personnage joueur — il prend son
@@ -46,6 +47,7 @@ interface Row {
   etat_visible: number | null
   char_data: string | null
   template_id: number | null
+  pas: string | null
 }
 
 const SELECT = `
@@ -59,6 +61,7 @@ const SELECT = `
          c.etat_visible,
          c.data        AS char_data,
          c.template_id,
+         COALESCE(c.pas, p.pas) AS pas,
          i.title       AS item_title,
          i.rel_path    AS item_path
     FROM pion p
@@ -88,7 +91,8 @@ function toPion(r: Row): Pion {
     rotation: r.rotation,
     cache: !!r.hidden,
     anonyme: !!r.anonyme,
-    regard: !!r.regard
+    regard: !!r.regard,
+    pas: lireDemarche(r.pas)
   }
 }
 
@@ -349,6 +353,19 @@ export function pionsParLieu(): Record<number, PionsDuLieu> {
 }
 
 /** Ne le montrer aux joueurs que lorsqu'un d'eux le regarde — ou plus. */
+/**
+ * Sa démarche. Celle d'un personnage va sur sa fiche : ses pions de tous les
+ * lieux la prennent ; celle d'un pion sans fiche reste sur lui.
+ */
+export function setPas(id: number, pas: Demarche): Pion | null {
+  const p = getPion(id)
+  if (!p) return null
+  const v = lireDemarche(pas)
+  if (p.characterId != null) getDb().prepare(`UPDATE character SET pas = ? WHERE id = ?`).run(v, p.characterId)
+  else getDb().prepare(`UPDATE pion SET pas = ? WHERE id = ?`).run(v, id)
+  return getPion(id)
+}
+
 export function setRegard(id: number, on: boolean): void {
   getDb().prepare(`UPDATE pion SET regard = ? WHERE id = ?`).run(on ? 1 : 0, id)
 }

@@ -938,6 +938,26 @@ export function importInto(folderRel: string, sources: string[]): string[] {
   return made
 }
 
+/**
+ * Une image venue du presse-papiers : écrite en PNG dans le dossier choisi,
+ * sous un nom libre tiré de `nom`, puis indexée. Rend son chemin relatif.
+ */
+export function importerOctets(folderRel: string, nom: string, ext: string, octets: Uint8Array): string {
+  const dir = absOf(folderRel)
+  if (!insideRoot(dir)) throw new Error('Hors du dossier de campagne.')
+  if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
+  let base: string
+  try {
+    base = safeName(nom)
+  } catch {
+    base = 'Image collée'
+  }
+  const dest = freePath(dir, base, ext)
+  writeFileSync(dest, octets)
+  scan()
+  return toRel(campaignRoot()!, dest)
+}
+
 export function revealEntry(rel: string): void {
   const abs = absOf(rel)
   if (!insideRoot(abs)) return

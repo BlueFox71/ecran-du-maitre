@@ -2037,6 +2037,14 @@ ul[data-type='taskList'] li > div p {
   stroke: #e0625a;
   stroke-dasharray: 2 5;
 }
+/* Un mur à abattre : debout, un mur pour les joueurs ; le MJ le voit en tirets longs. */
+.trait-porte.mur-porte {
+  stroke: #d88a4a;
+  stroke-dasharray: 9 5;
+}
+.trait-porte.mur-porte.ouverte {
+  stroke: #6fd08f;
+}
 .trait-fenetre {
   stroke: #5aa9c9;
 }
@@ -2908,4 +2916,108 @@ text.trait-son.repos.fait {
   to {
     opacity: 0;
   }
+}
+
+/* Les murs abattus : des morceaux de carte posés sur la carte. */
+.breches {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+/* Déplacer un meuble en séance : le MJ prend un meuble de la construction à la main. */
+.meubles-mj {
+  pointer-events: none;
+}
+.meuble-mj {
+  pointer-events: auto;
+  cursor: grab;
+}
+.meuble-mj rect {
+  fill: rgba(232, 184, 92, 0.06);
+  stroke: rgba(232, 184, 92, 0.85);
+  stroke-dasharray: 6 5;
+}
+.meuble-mj:hover rect {
+  fill: rgba(232, 184, 92, 0.18);
+  stroke-dasharray: none;
+}
+.meuble-mj.tire {
+  cursor: grabbing;
+}
+.meuble-mj .origine rect {
+  fill: rgba(0, 0, 0, 0.35);
+  stroke: rgba(224, 98, 90, 0.8);
+}
+.meuble-mj .fantome {
+  filter: drop-shadow(0 0 6px rgba(0, 0, 0, 0.8));
+}
+.meuble-mj .fantome rect {
+  fill: none;
+  stroke: rgba(232, 184, 92, 1);
+  stroke-dasharray: none;
+}
+/* Lâché, le meuble attend le plan redessiné : il bat doucement. */
+.meuble-mj .fantome.attente {
+  animation: meuble-attente 0.9s ease-in-out infinite alternate;
+}
+@keyframes meuble-attente {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.55;
+  }
+}
+.meubles-attente {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(16, 20, 24, 0.88);
+  border: 1px solid rgba(232, 184, 92, 0.6);
+  color: #f0e6d0;
+  font-size: 13px;
+  pointer-events: none;
+}
+.meubles-roue {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid rgba(232, 184, 92, 0.25);
+  border-top-color: rgba(232, 184, 92, 1);
+  animation: meubles-roue 0.8s linear infinite;
+}
+@keyframes meubles-roue {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* Le menu d'un meuble cliqué : de quel côté le faire pivoter. */
+.meuble-menu {
+  position: absolute;
+  z-index: 5;
+  transform: translate(-50%, 10px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 8px;
+  background: rgba(16, 20, 24, 0.94);
+  border: 1px solid rgba(232, 184, 92, 0.6);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+  pointer-events: auto;
+}
+.meuble-menu .btn {
+  justify-content: flex-start;
+  white-space: nowrap;
 }

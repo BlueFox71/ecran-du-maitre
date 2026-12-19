@@ -7,6 +7,7 @@ import { ChoixPnj, RetirerDeLaReserve, usePnjEnReserve } from '../components/Res
 import { MenuPion, type CiblePion } from '../components/MenuPion'
 import { TailleEchelle } from '../components/TailleEchelle'
 import { DetailPion } from '../components/DetailPion'
+import { AjoutBonusMalus } from '../components/AjoutBonusMalus'
 import { VueSm } from '../santeMentale/VueSm'
 import { BoutonAffichage, useTraitsMj } from '../components/Affichage'
 import { BoutonEntites } from '../components/BoutonEntites'
@@ -23,19 +24,22 @@ import { Visage } from '../../shared/Visage'
 import { imageObjet } from '../../shared/outilsChasse'
 import { Pings, usePings } from '../../shared/Pings'
 import { DesSurTable } from '../../shared/DesSurTable'
+import { CartesCompetence } from '../../shared/CartesCompetence'
 import { duree } from '../../shared/mesures'
 import { accepteSi, estPiece, profondeur, useMontrerPieces } from './Places'
 import { initials } from './Sheets'
-import { dansForme } from '@shared/pieces'
+import { boiteDe, dansForme, ouEcrireLeNom } from '@shared/pieces'
 import { MenuPoserIci } from '../components/MenuPoserIci'
 import { TableauDeScene, type Surbrillance } from '../components/Tableau'
 import { BoutonObjets, ObjetsDeScene, usePanneauScene } from '../components/ObjetsDeScene'
 import { IconPhone, Portables } from '../components/Portables'
+import { FilTables, LectureTable, useTablesParavent } from '../components/tablesDes/TablesParavent'
 import { TexteCourt } from '../components/TexteCourt'
 import { MotsSecrets } from '../components/MotsSecrets'
 import { CarnetsJoueurs } from '../components/CarnetsJoueurs'
 import { AmbianceDirect } from '../components/ConsoleDirect'
 import { BoutonAttente } from '../components/Attente'
+import { BoutonJetMj } from '../components/JetMj'
 import { Galerie } from '../components/Galerie'
 import {
   BoutonTextes,
@@ -61,6 +65,7 @@ import type {
 import type { UiItem } from '../../../../preload/index'
 import {
   IconCheck,
+  IconDie,
   IconVerrou,
   IconClose,
   IconDoc,
@@ -68,6 +73,7 @@ import {
   IconImage,
   IconPlace,
   IconPorte,
+  IconPoser,
   IconScreen,
   IconEye,
   IconCercle,
@@ -79,6 +85,7 @@ import {
   kindIcon
 } from '../components/Icons'
 import { useEchap } from '../echap'
+import { useMeublesEnSeance } from '../construction/useMeublesEnSeance'
 import { ChoixDansArbre } from '../components/ChoixDansArbre'
 import { SelecteurApparence, imageMontree, porteurDe } from '../components/Apparences'
 import { Visionneuse } from '../components/Visionneuse'
@@ -137,11 +144,13 @@ export function Pupitre(): JSX.Element {
      documents annexes : règles maison, tables, fiches qu'on garde sous la main
      toute la partie —, soit le dossier de la campagne, soit les portables. Ces
      deux derniers prennent toute la colonne : ils n'ont rien à lire à côté. */
-  const [cote, setCote] = useRetenu<'chrono' | 'lieux' | 'annexes' | 'portables'>(
+  const [cote, setCote] = useRetenu<'chrono' | 'lieux' | 'annexes' | 'portables' | 'tables'>(
     'cote',
     'lieux'
   )
   const plein = cote === 'portables'
+  /* Les tables de dés : le fil choisit, la lecture lance — un seul état pour les deux. */
+  const tablesDes = useTablesParavent(cote === 'tables')
   /* Un onglet retenu qui n'existe plus (l'ancien « Dossier », les Sons partis
      dans la barre de la scène) : retour aux lieux, le premier. */
   useEffect(() => {
@@ -171,6 +180,7 @@ export function Pupitre(): JSX.Element {
   /* La vue SM prend la place du détail du pion : l'une ou l'autre, jamais les
      deux. Ouvrir la vue SM désélectionne le pion ; choisir un pion la ferme. */
   const [vueSm, setVueSm] = useRetenu<boolean>('vueSm', false)
+  const [ajoutBm, setAjoutBm] = useState(false)
   useEffect(() => {
     if (choisi) setVueSm(false)
   }, [choisi])
@@ -214,7 +224,8 @@ export function Pupitre(): JSX.Element {
    */
   const [zoomMj, setZoomMj] = useState(false)
   const [cadreMj, setCadreMj] = useState<Frame | null>(null)
-  const imageVue = 'itemId' in slide ? slide.itemId : null
+  /* Une carte redessinée continue la précédente (`suite`) : le cadrage local tient. */
+  const imageVue = slide.type === 'image' ? (slide.suite ?? slide.itemId) : 'itemId' in slide ? slide.itemId : null
   useEffect(() => setCadreMj(null), [imageVue, zoomMj])
   const slideVu =
     zoomMj && cadreMj && (slide.type === 'image' || slide.type === 'video') ? { ...slide, frame: cadreMj } : slide
@@ -262,6 +273,11 @@ export function Pupitre(): JSX.Element {
   const calque = useCalqueDuLieu(editPlaceId, edit.pions, display?.pions, display?.calqueRev)
   /* Les textes posés sur l'écran, et la case visée d'un collage. */
   const textes = useTextesEcran(slide)
+  /* Déplacer un meuble de la construction en pleine séance : le plan se redessine. */
+  const meubles = useMeublesEnSeance(
+    editPlaceId,
+    !!s.places.find((p) => p.id === editPlaceId)?.construit
+  )
   /* Un joueur pose l'un de ses objets dans le lieu : armé depuis le détail du
      pion, il attend un clic sur le plan. Changer de lieu le désarme. */
   const [objetAPoser, setObjetAPoser] = useState<number | null>(null)
@@ -958,7 +974,9 @@ export function Pupitre(): JSX.Element {
                       ? `${s.places.length} lieux`
                       : cote === 'annexes'
                         ? `${s.annexes.length} documents`
-                        : `${s.mobile?.devices.length ?? 0} appareils`}
+                        : cote === 'tables'
+                          ? `${tablesDes.contenu.tables.length} ${tablesDes.contenu.tables.length > 1 ? 'tables' : 'table'}`
+                          : `${s.mobile?.devices.length ?? 0} appareils`}
                 </span>
               </div>
             </div>
@@ -972,6 +990,8 @@ export function Pupitre(): JSX.Element {
                       d'ici, rattachés au moment en cours. */}
                   <MotsSecrets key={beat?.id ?? 0} beatId={beat?.id ?? null} />
                 </>
+              ) : cote === 'tables' ? (
+                <FilTables e={tablesDes} />
               ) : cote === 'lieux' ? (
                 <div className="fil">
                   <label className="lieux-filtre pu-filtre">
@@ -1118,7 +1138,9 @@ export function Pupitre(): JSX.Element {
 
           {plein ? null : (
           <section className="pane lecture">
-            {cote === 'lieux' ? (
+            {cote === 'tables' ? (
+              <LectureTable e={tablesDes} />
+            ) : cote === 'lieux' ? (
               /* Au Paravent on lit ; on écrit dans Lieux, ou dans le fichier. */
               lieuLu ? (
                 <>
@@ -1559,6 +1581,10 @@ export function Pupitre(): JSX.Element {
                 <Pings pings={ondes.pings} />
                 {/* Les d20 des joueurs tombent ici comme sur l'écran de la table ;
                     « Vu » sur le dé les retire de partout. */}
+                <CartesCompetence
+                  cartes={display?.cartesCompetence ?? []}
+                  onRetirer={(id) => void window.jdr.display.retirerCompetence(id)}
+                />
                 <DesSurTable
                   des={display?.des ?? []}
                   onVu={(id) => void window.jdr.display.retirerDe(id)}
@@ -1623,16 +1649,23 @@ export function Pupitre(): JSX.Element {
                   }
                   lumieresMJ
                   traitsMj={traits}
-                  /* Les pièces de l'étage qu'on arrange, là où on les a nommées. */
-                  nomsPieces={s.places
-                    .filter((p) => p.parentId === editPlaceId && p.ancre)
-                    .map((p) => ({ nom: p.name, x: p.ancre![0], y: p.ancre![1] }))}
+                  /* Les pièces de l'étage qu'on arrange, au cœur de chacune. */
+                  nomsPieces={s.places.flatMap((p) => {
+                    const pt = p.parentId === editPlaceId ? ouEcrireLeNom(p.zone, p.ancre) : null
+                    if (!pt) return []
+                    const b = p.zone ? boiteDe(p.zone) : null
+                    return [{ nom: p.name, x: pt[0], y: pt[1], vertical: p.nomVertical, l: b?.w, h: b?.h }]
+                  })}
                   sonsMj={sonsScene}
                   empreintesMj={empreintesScene}
                   objetsMj={objetsVises}
                   /* Ce que lisent les appareils : leur lueur sur la carte. */
                   chasse={s.chasse}
                   onDeplacerObjet={editPlaceId != null ? deplacerObjet : undefined}
+                  meublesMj={meubles.meubles}
+                  onDeplacerMeuble={meubles.arme ? meubles.deplacer : undefined}
+                  onTournerMeuble={meubles.arme ? meubles.tourner : undefined}
+                  meublesEnCours={meubles.enCours}
                   onBasculerObjet={editPlaceId != null ? basculerObjet : undefined}
                   onChoisirObjet={editPlaceId != null ? choisirObjet : undefined}
                   onChoisirArticle={choisirArticle}
@@ -1664,7 +1697,16 @@ export function Pupitre(): JSX.Element {
                 Hors du cadre de la scène, qui rogne ce qui dépasse : sans volet,
                 ils se rangent dans la place libre à droite du visuel ; avec un
                 volet, ils se posent sur le coin de la carte. */}
-            <div className="pu-outils" role="toolbar" aria-label="Outils de la carte">
+            {/* Les meubles armés, la barre se réduit à leur bouton, rangé en bas à
+                gauche : posée sur le coin de la carte, elle cachait les meubles
+                qu'on voulait justement prendre. */}
+            {/* Masquable depuis Affichage › Barre d'outils. */}
+            <div
+              className={`pu-outils${meubles.arme ? ' reduit' : ''}`}
+              role="toolbar"
+              aria-label="Outils de la carte"
+              hidden={!traits.barreOutils}
+            >
               {/* Le pointeur avait son raccourci, pas son bouton : on doit
                   pouvoir l'allumer sans connaître la touche. */}
               <button
@@ -1695,6 +1737,33 @@ export function Pupitre(): JSX.Element {
                 <IconEye />
                 Leur vue
               </button>
+              {/* Les meubles du plan construit : l'étagère qu'on pousse, la table qu'on renverse. */}
+              {meubles.possible ? (
+                <button
+                  className={`btn btn-sm pu-meubles${meubles.arme ? ' btn-on' : ''}`}
+                  aria-pressed={meubles.arme}
+                  onClick={meubles.basculer}
+                  disabled={meubles.enCours}
+                  title={
+                    meubles.erreur
+                      ? meubles.erreur
+                      : meubles.enCours
+                        ? 'Le plan se redessine…'
+                        : meubles.arme
+                          ? 'Glisse un meuble pour le déplacer, clique-le pour le faire pivoter. Le plan se redessine chez les joueurs — Échap pour arrêter'
+                          : 'Déplacer un meuble du plan construit pendant la séance'
+                  }
+                >
+                  <IconPoser />
+                  {meubles.enCours
+                    ? 'Redessin…'
+                    : meubles.erreur
+                      ? 'Meubles ⚠'
+                      : meubles.arme
+                        ? 'Meubles — Échap pour finir'
+                        : 'Meubles'}
+                </button>
+              ) : null}
               <span className="pu-outils-sep" />
               <button
                 className={`btn btn-sm${galerie ? ' btn-on' : ''}`}
@@ -1724,6 +1793,8 @@ export function Pupitre(): JSX.Element {
               <span className="pu-outils-sep" />
               {/* Avant la partie : l'écran qu'on laisse pendant qu'ils s'installent. */}
               <BoutonAttente petit />
+              {/* Un dé pour le MJ seul : jamais à l'écran, hors statistiques. */}
+              <BoutonJetMj />
             </div>
           </div>
 
@@ -1842,6 +1913,15 @@ export function Pupitre(): JSX.Element {
                 ◐ Gérer les SM
               </button>
             ) : null}
+            <button
+              type="button"
+              className="btn btn-sm"
+              title="Poser un bonus ou un malus sur un ou plusieurs joueurs"
+              onClick={() => setAjoutBm(true)}
+            >
+              ± Ajouter bonus et malus
+            </button>
+            {ajoutBm ? <AjoutBonusMalus onClose={() => setAjoutBm(false)} /> : null}
 
             {/* Les gestes s'apprennent au survol ; seul l'empêchement se dit. */}
             {/* Sans lieu préparé, la taille et l'échelle ne règlent
@@ -2025,7 +2105,8 @@ const COTES = [
   { id: 'lieux', nom: 'Lieux', aide: 'ce que voient les joueurs, qui est où, et les plans à afficher', Icone: IconPlace },
   { id: 'chrono', nom: 'Chronologie', aide: 'le fil de la séance', Icone: IconTimeline },
   { id: 'annexes', nom: 'Annexes', aide: 'les documents gardés sous la main', Icone: IconDoc },
-  { id: 'portables', nom: 'Portables', aide: 'fiches, jets et pions depuis le téléphone', Icone: IconPhone }
+  { id: 'portables', nom: 'Portables', aide: 'fiches, jets et pions depuis le téléphone', Icone: IconPhone },
+  { id: 'tables', nom: 'Tables', aide: 'les tables de dés de la séance', Icone: IconDie }
 ] as const
 
 /**

@@ -15,7 +15,7 @@ import { echelleDe } from './echelle'
 import { empreintesVues } from './empreintes'
 import * as reglages from './reglages'
 import { lireCampagne } from '@shared/reglages'
-import { dansForme, formesDesMurs, pointInterieur } from '@shared/pieces'
+import { boiteDe, dansForme, formesDesMurs, ouEcrireLeNom, pointInterieur } from '@shared/pieces'
 import {
   MUR_NATURES,
   type CalqueBrouillard,
@@ -204,6 +204,18 @@ export function murCounts(): Record<number, number> {
 }
 
 /**
+ * La génération de la mémoire du brouillard, que portent tous les calques.
+ * Une séance réinitialisée en change : chaque écran — joueurs, Régie,
+ * téléphones — range alors sa mémoire sous une autre clé, et repart de rien.
+ * Une heure plutôt qu'un compteur : un téléphone resté ouvert pendant que
+ * l'application redémarre ne retrouve pas une ancienne génération.
+ */
+let memoire = 0
+export function oublierBrouillard(): void {
+  memoire = Date.now()
+}
+
+/**
  * Le calque d'ombre d'un lieu, d'un seul tenant : les murs, les ouvertures,
  * les lampes, et les deux réglages de la carte qui décident de ce qu'on
  * retient et jusqu'où l'on voit.
@@ -225,6 +237,7 @@ export function calqueDe(placeId: number | null): CalqueBrouillard {
     porteurs: lumieres.porteursDeLumiere(placeId == null ? null : echelleDe(placeId).metres),
     astre: placeId == null ? null : places.cielDe(placeId).astre,
     ambiance: placeId == null ? null : places.ambianceDe(placeId),
+    memoire,
     objets: objetsVus(placeId),
     pieces: placeId == null ? [] : piecesVues(placeId),
     empreintes: empreintesVues(placeId)
@@ -232,15 +245,18 @@ export function calqueDe(placeId: number | null): CalqueBrouillard {
 }
 
 /**
- * Les pièces de ce plan dont le MJ montre le nom : là où il les a nommées,
- * ou, à défaut, au cœur de leur contour.
+ * Les pièces de ce plan dont le MJ montre le nom : au cœur de leur contour,
+ * avec leur taille pour que le nom y tienne — à défaut de contour, là où il
+ * les a nommées.
  */
 function piecesVues(placeId: number): PieceVue[] {
   const out: PieceVue[] = []
   for (const p of places.listPlaces()) {
     if (p.parentId !== placeId || !p.nomMontre) continue
-    const pt = p.ancre ?? (p.zone ? pointInterieur(p.zone) : null)
-    if (pt) out.push({ id: p.id, nom: p.name, x: pt[0], y: pt[1] })
+    const pt = ouEcrireLeNom(p.zone, p.ancre)
+    if (!pt) continue
+    const b = p.zone ? boiteDe(p.zone) : null
+    out.push({ id: p.id, nom: p.name, x: pt[0], y: pt[1], vertical: p.nomVertical, l: b?.w, h: b?.h })
   }
   return out
 }

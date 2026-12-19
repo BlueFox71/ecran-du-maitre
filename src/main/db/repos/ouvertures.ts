@@ -7,13 +7,14 @@
  * une porte sans mur n'ouvre sur rien.
  */
 import { getDb } from '../index'
-import { OUVERTURE_NATURES, nomDePorte, type NatureOuverture, type Ouverture } from '@shared/types'
+import { OUVERTURE_NATURES, nomDePorte, type Breche, type NatureOuverture, type Ouverture } from '@shared/types'
+import { mediaUrl } from '../../vault'
 import * as reglages from './reglages'
 import { lireCampagne } from '@shared/reglages'
 
 const SELECT = `
   SELECT o.id, o.mur_id AS murId, o.nature, o.d, o.largeur, o.ouverte, o.verrouillee, o.nom,
-         o.construction_id AS constructionId
+         o.construction_id AS constructionId, o.mur_porte AS murPorte, o.breche
     FROM ouverture o`
 
 const clamp = (v: number, min = 0, max = 1): number => Math.min(max, Math.max(min, v))
@@ -31,8 +32,37 @@ function toOuverture(r: any): Ouverture {
     ouverte: !!r.ouverte,
     verrouillee: !!r.verrouillee,
     nom: typeof r.nom === 'string' && r.nom.trim() ? r.nom : null,
-    constructionId: r.constructionId ?? null
+    constructionId: r.constructionId ?? null,
+    ...(r.murPorte ? { murPorte: true, breche: lireBreche(r.breche) } : {})
   }
+}
+
+/** La brèche telle qu'elle dort en base : l'image en chemin relatif, sa place en fractions. */
+export interface BrecheEnBase {
+  rel: string
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export function brecheEnBase(brut: unknown): BrecheEnBase | null {
+  let v: any
+  try {
+    v = typeof brut === 'string' ? JSON.parse(brut) : null
+  } catch {
+    return null
+  }
+  const fini = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n)
+  if (!v || typeof v.rel !== 'string' || !v.rel || ![v.x, v.y, v.w, v.h].every(fini) || v.w <= 0 || v.h <= 0)
+    return null
+  return { rel: v.rel, x: v.x, y: v.y, w: v.w, h: v.h }
+}
+
+function lireBreche(brut: unknown): Breche | null {
+  const b = brecheEnBase(brut)
+  const url = b && mediaUrl(b.rel)
+  return b && url ? { url, x: b.x, y: b.y, w: b.w, h: b.h } : null
 }
 
 /** Un nom qu'on accepte d'écrire : celui d'une porte commence par « Porte ». */

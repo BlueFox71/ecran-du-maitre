@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { heureLocale } from '@shared/heure'
 import { modificateur, signe } from '@shared/jet'
+import { separerRate } from '@shared/competence'
+import { ditDuree } from '@shared/modifs'
 import { currentCharacter, itemById, playerOf, templateOf, useStore } from '../store'
+import { DEMARCHES, type Demarche } from '@shared/bruitages'
+import { essayer } from '../bruitages'
 import { usePoignee } from '../components/Poignee'
 import {
   IconClose,
@@ -73,24 +77,6 @@ export function Sheets(): JSX.Element {
      la feuille, et la colonne « qui il est » reste, parce qu'on équipe
      quelqu'un, pas un numéro. */
   const [onglet, setOnglet] = useState<'fiche' | 'equipement'>('fiche')
-  /* Le volet de sa feuille, à droite : on peut le ranger pour donner la
-     largeur aux chiffres. Retenu sur ce poste. */
-  const [volet, setVolet] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('fiche.volet') !== 'masque'
-    } catch {
-      return true
-    }
-  })
-  const basculerVolet = (): void => {
-    const v = !volet
-    setVolet(v)
-    try {
-      localStorage.setItem('fiche.volet', v ? 'visible' : 'masque')
-    } catch {
-      /* rien : le choix vaudra pour cette fois */
-    }
-  }
   /* Avant la séance, la page sert aussi à faire préparer les personnages :
      la même place, une autre face. */
   const [preparation, setPreparation] = useState(false)
@@ -174,17 +160,6 @@ export function Sheets(): JSX.Element {
             </button>
           </div>
         )}
-        {!preparation && onglet === 'fiche' ? (
-          <button
-            className={`btn btn-sm ${volet ? 'btn-c' : 'btn-ghost'}`}
-            aria-pressed={volet}
-            onClick={basculerVolet}
-            title={volet ? 'Ranger le volet de sa feuille, à droite' : 'Afficher le volet de sa feuille, à droite'}
-          >
-            <IconPdf />
-            {volet ? 'Masquer sa feuille' : 'Afficher sa feuille'}
-          </button>
-        ) : null}
         <button
           className={`btn btn-sm ${preparation ? 'btn-brass' : 'btn-c'}`}
           aria-pressed={preparation}
@@ -291,7 +266,7 @@ export function Sheets(): JSX.Element {
           </div>
 
           {ch && tpl ? (
-            <SheetBody ch={ch} tpl={tpl} onglet={onglet} volet={volet} />
+            <SheetBody ch={ch} tpl={tpl} onglet={onglet} />
           ) : (
             <div className="empty">Sélectionne un personnage.</div>
           )}
@@ -314,15 +289,12 @@ export function Sheets(): JSX.Element {
 function SheetBody({
   ch,
   tpl,
-  onglet,
-  volet
+  onglet
 }: {
   ch: Character
   tpl: SheetTemplate
   /** Ses chiffres, ou ce qu'il porte — le sélecteur est dans l'en-tête de vue. */
   onglet: 'fiche' | 'equipement'
-  /** Le volet de sa feuille est-il affiché ? Le bouton est dans l'en-tête de vue. */
-  volet: boolean
 }): JSX.Element {
   const s = useStore()
   const portrait = itemById(s.allItems, ch.portraitItemId)
@@ -330,8 +302,6 @@ function SheetBody({
   /* Ce personnage est-il en train d'être présenté aux joueurs ? */
   const direct = s.display?.slots[s.display.liveSlot]
   const enPresentation = direct?.type === 'presentation' && direct.characterId === ch.id
-  /* Un PNJ n'a sa colonne de feuille que si la campagne le veut (Paramètres › Table). */
-  const avecFeuille = (ch.kind !== 'pnj' || s.reglages.pnjFiche) && volet
   const colonnes = usePoignee({ variable: '--fiche-g', cle: 'fiche.largeurGauche', gauche: ':scope > .fiche-qui' })
   /** Ce qui est ouvert par-dessus la fiche : le choix d'une image, d'un PDF, ou sa lecture. */
   const [fenetre, setFenetre] = useState<
@@ -458,7 +428,7 @@ function SheetBody({
 
       <div
         ref={colonnes.ref}
-        className={`sheet-cols${avecFeuille ? '' : ' sheet-sans-feuille'}`}
+        className="sheet-cols sheet-sans-feuille"
         style={colonnes.largeur != null ? ({ '--fiche-g': `${colonnes.largeur}px` } as React.CSSProperties) : undefined}
       >
         {colonnes.poignee}
@@ -563,6 +533,27 @@ function SheetBody({
                 <NomDuJoueur ch={ch} />
               </div>
             )}
+
+            {/* Les pas qu'on entend quand son pion marche. On l'écoute en le
+                choisissant : c'est le seul moyen de savoir ce qu'on a choisi. */}
+            <label className="mene demarche" title="Les pas qu’on entend quand son pion marche sur la carte">
+              Pas
+              <select
+                value={ch.pas}
+                onChange={async (e) => {
+                  const pas = e.target.value as Demarche
+                  essayer(pas)
+                  await window.jdr.characters.demarche(ch.id, pas)
+                  await s.refreshCharacters()
+                }}
+              >
+                {DEMARCHES.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.nom}
+                  </option>
+                ))}
+              </select>
+            </label>
 
             {/* Le personnage entre en scène : il part tout de suite sur l'écran
                 des joueurs, sans passer par la préparation. */}
@@ -713,7 +704,7 @@ function SheetBody({
                           </button>
                         ) : null}
                       </span>
-                      <span className="vl">
+                      <span className="jg-val">
                         {v.value}
                         <small> / {v.max}</small>
                       </span>
@@ -770,42 +761,111 @@ function SheetBody({
               ) : (
                 prises.map((sk) => {
                   const v = ch.data.skills[sk.key] ?? 0
+                  /* La fiche compétence : carac et seuil font le jet ; sans eux,
+                     l'ancienne valeur chiffrée et son « jet » restent. */
+                  const carac = sk.caracKey ? tpl.spec.stats.find((x) => x.key === sk.caracKey) : undefined
+                  const aJet = !!carac && sk.seuil != null
+                  const image = itemById(s.allItems, sk.imageItemId ?? null)
+                  const max = aJet && sk.usagesParSeance && sk.usagesParSeance > 0 ? sk.usagesParSeance : null
+                  const faits = max
+                    ? s.rolls.filter((r) => r.characterId === ch.id && r.skillKey === sk.key).length
+                    : 0
+                  const reste = max ? Math.max(0, max - faits) : null
+                  const decoupe = separerRate(sk.effet ?? '')
+                  const reussiTexte = sk.reussite?.texte?.trim() || null
+                  const b = sk.reussite?.bonus
+                  const gain =
+                    b && b.valeur
+                      ? `${signe(b.valeur)} ${
+                          b.caracKey ? (tpl.spec.stats.find((x) => x.key === b.caracKey)?.label ?? b.caracKey) : 'tous les jets'
+                        } · ${ditDuree(b.duree)}`
+                      : null
+                  const rendre = async (): Promise<void> => {
+                    if (!aJet && v !== 0 && !confirm(`Rendre ${sk.label} ? Sa valeur (${v}) est perdue.`)) return
+                    await window.jdr.characters.pickSkill(ch.id, sk.key, false)
+                    await s.refreshCharacters()
+                  }
                   return (
-                    <div className="skill" key={sk.key}>
-                      <span className="sn">{sk.label}</span>
-                      <span className="dots" />
-                      <input
-                        type="number"
-                        value={v}
-                        onChange={async (e) => {
-                          const n = Number(e.target.value)
-                          if (Number.isNaN(n)) return
-                          await window.jdr.characters.setSkill(ch.id, sk.key, n)
-                          await s.refreshCharacters()
-                        }}
-                        aria-label={sk.label}
-                      />
-                      <button
-                        className="go"
-                        onClick={() => void roll(sk.label, v)}
-                        title={`Lancer ${sk.label}`}
-                      >
-                        jet
-                      </button>
-                      <button
-                        className="rendre"
-                        title={`Rendre ${sk.label}`}
-                        aria-label={`Rendre ${sk.label}`}
-                        onClick={async () => {
-                          if (v !== 0 && !confirm(`Rendre ${sk.label} ? Sa valeur (${v}) est perdue.`))
-                            return
-                          await window.jdr.characters.pickSkill(ch.id, sk.key, false)
-                          await s.refreshCharacters()
-                        }}
-                      >
-                        ✕
-                      </button>
-                    </div>
+                    <article
+                      className={`skill-carte${reste === 0 ? ' epuisee' : ''}`}
+                      key={sk.key}
+                      title={sk.description?.trim() || undefined}
+                    >
+                      <div className="sc-visuel">
+                        {image?.url ? (
+                          <img src={image.poster ?? image.url} alt="" draggable={false} />
+                        ) : (
+                          <span className="sc-sans" aria-hidden="true">
+                            {sk.label.trim().slice(0, 1).toUpperCase()}
+                          </span>
+                        )}
+                        <span className="sc-nom">{sk.label}</span>
+                        {reste !== null ? (
+                          <span
+                            className={`sc-usages${reste === 0 ? ' zero' : ''}`}
+                            title={`${reste} utilisation${reste > 1 ? 's' : ''} restante${reste > 1 ? 's' : ''} cette séance, sur ${max}`}
+                          >
+                            {reste}/{max}
+                          </span>
+                        ) : null}
+                        <button
+                          className="rendre"
+                          title={`Rendre ${sk.label}`}
+                          aria-label={`Rendre ${sk.label}`}
+                          onClick={() => void rendre()}
+                        >
+                          ✕
+                        </button>
+                      </div>
+                      <div className="sc-corps">
+                        {aJet ? (
+                          <span className="sc-jet">
+                            {carac!.label} <b>{signe(modificateur(ch.data.stats[carac!.key] ?? 10))}</b>
+                            <span className="sc-seuil">réussi sur {sk.seuil}+</span>
+                          </span>
+                        ) : (
+                          <span className="sc-valeur">
+                            <input
+                              type="number"
+                              value={v}
+                              onChange={async (e) => {
+                                const n = Number(e.target.value)
+                                if (Number.isNaN(n)) return
+                                await window.jdr.characters.setSkill(ch.id, sk.key, n)
+                                await s.refreshCharacters()
+                              }}
+                              aria-label={sk.label}
+                            />
+                            <button className="go" onClick={() => void roll(sk.label, v)} title={`Lancer ${sk.label}`}>
+                              jet
+                            </button>
+                          </span>
+                        )}
+                        {decoupe.effet ? (
+                          <p className="sc-effet">{decoupe.effet}</p>
+                        ) : !reussiTexte && !decoupe.rate && sk.description?.trim() ? (
+                          <p className="sc-effet sc-desc">{sk.description.trim()}</p>
+                        ) : null}
+                        {/* Réussi, raté : ce que le jet tranche, mis en face l'un de l'autre. */}
+                        {aJet && (reussiTexte || gain || decoupe.rate) ? (
+                          <div className="sc-issues">
+                            {reussiTexte || gain ? (
+                              <div className="sc-issue reussi">
+                                <span>Réussi</span>
+                                {reussiTexte ? <p>{reussiTexte}</p> : null}
+                                {gain ? <small>Posé sur sa fiche : {gain}</small> : null}
+                              </div>
+                            ) : null}
+                            {decoupe.rate ? (
+                              <div className="sc-issue rate">
+                                <span>Raté</span>
+                                <p>{decoupe.rate}</p>
+                              </div>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </div>
+                    </article>
                   )
                 })
               )}
@@ -889,37 +949,8 @@ function SheetBody({
         </div>
         ) : null}
 
-        {/*
-          La colonne de sa feuille ne disparaît plus quand rien n'est lié :
-          elle propose de la lier. Sans quoi les deux autres colonnes
-          changeaient de largeur d'un personnage à l'autre, et le geste
-          « lier sa fiche » se cherchait ailleurs à chaque fois.
-        */}
-        {onglet === 'fiche' && avecFeuille ? (
-          fiche?.url ? (
-          <ApercuFiche
-            item={fiche}
-            frame={ch.sheetFrame}
-            onFrame={(f) => void rattacher({ sheetFrame: f })}
-            onAgrandir={() => setFenetre('lecture')}
-            onChanger={() => setFenetre('fiche')}
-          />
-        ) : (
-          <div className="sheet-c">
-            <div className="apercu-tete">
-              <span className="eyebrow">Sa fiche</span>
-            </div>
-            <button className="apercu-vide" onClick={() => setFenetre('fiche')}>
-              <IconPdf />
-              <b>Lier sa fiche de compétences</b>
-              <span>
-                Le PDF, le scan ou la photo de la feuille remplie par {ch.name}. Elle se lira ici,
-                à côté de ses chiffres.
-              </span>
-            </button>
-          </div>
-          )
-        ) : null}
+        {/* La colonne « Sa fiche » (la feuille PDF liée) n'existe plus : les
+            compétences ont leur propre fiche, sur la fiche de campagne. */}
       </div>
     </div>
   )

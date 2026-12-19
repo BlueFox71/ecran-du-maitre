@@ -3,6 +3,7 @@ import { Slide } from '../shared/Slide'
 import { Pings, usePings } from '../shared/Pings'
 import { BandeauTour } from '../shared/BandeauTour'
 import { DesSurTable } from '../shared/DesSurTable'
+import { CartesCompetence } from '../shared/CartesCompetence'
 import { montreLaCarte } from '@shared/scene'
 import { FenetreChasseVue } from '../shared/chasse/FenetreChasse'
 import type {
@@ -145,6 +146,8 @@ export function Player(): JSX.Element {
             <Pings pings={ondes.pings} />
 
             {/* Les d20 lancés depuis un téléphone, au centre, jusqu'au « Vu » du MJ. */}
+            {/* Les fiches compétence qu'un joueur montre, jusqu'à ce qu'il (ou le MJ) les retire. */}
+            <CartesCompetence cartes={state.cartesCompetence ?? []} />
             <DesSurTable des={state.des ?? []} annonces={state.annoncesSm ?? []} />
 
             {state.qr ? (

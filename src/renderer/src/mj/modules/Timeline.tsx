@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../store'
 import { useRetourMoment } from '../retourMoment'
+import { relireDossier } from '../relireDossier'
 import {
   IconClose,
   IconImage,
@@ -54,14 +55,7 @@ export function Timeline(): JSX.Element {
   const relireDisque = async (): Promise<void> => {
     setRelecture(true)
     try {
-      await window.jdr.library.rescan()
-      const nouveaux = await window.jdr.timeline.adopterTextes()
-      await Promise.all([s.refreshLibrary(), s.refreshTimeline(), s.refreshAnnexes()])
-      s.toast(
-        nouveaux
-          ? `${nouveaux} moment${nouveaux > 1 ? 's' : ''} ajouté${nouveaux > 1 ? 's' : ''} depuis le dossier.`
-          : 'Textes relus.'
-      )
+      await relireDossier()
     } finally {
       setRelecture(false)
     }

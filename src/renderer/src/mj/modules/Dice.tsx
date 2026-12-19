@@ -134,14 +134,14 @@ export function Dice(): JSX.Element {
             ) : (
               <div className="choix-lig choix-carac" role="radiogroup" aria-label="Caractéristique">
                 {caracs.map((x) => (
-                  <label key={x.key} className="opt">
+                  <label key={x.key} className="opt" title={x.label}>
                     <input
                       type="radio"
                       name="jet-carac"
                       checked={x.key === caracKey}
                       onChange={() => setCaracKey(x.key)}
                     />
-                    <span className="t">{x.label}</span>
+                    <span className="t">{x.code?.trim() || x.label}</span>
                     <b className="v">{signe(bonusDe(x.key))}</b>
                   </label>
                 ))}
@@ -170,7 +170,7 @@ export function Dice(): JSX.Element {
             <p className="apercu">
               {pret ? (
                 <>
-                  <b>{perso!.player?.trim() || perso!.name}</b> · {carac!.label}
+                  <b>{perso!.player?.trim() || perso!.name}</b> · {carac!.code?.trim() || carac!.label}
                   <br />
                   <span className="som">
                     {valeur} {signe(bonus)} = <b>{valeur! + bonus}</b>
@@ -359,7 +359,8 @@ interface JetLu {
 function jetsLus(rolls: Roll[]): JetLu[] {
   const out: JetLu[] = []
   for (const r of rolls) {
-    if (r.formula !== '1d20') continue
+    /* Les jets du MJ restent au journal, jamais dans les statistiques. */
+    if (r.mj || r.formula !== '1d20') continue
     const bonus = r.target ?? 0
     const de = r.result - bonus
     if (de < 1 || de > FACES) continue
@@ -1371,8 +1372,9 @@ function RollRow({
   onTrash: () => void
 }): JSX.Element {
   /* Le dé nu se relit du total : c'est lui que le joueur a annoncé. */
-  const de = r.formula === '1d20' ? r.result - (r.target ?? 0) : r.result
-  const qui = r.playerName?.trim() || r.characterName
+  const de = r.formula === '1d20' || r.mj ? r.result - (r.target ?? 0) : r.result
+  /* Un jet MJ dit son PNJ, jamais un joueur : il n'en a pas. */
+  const qui = r.mj ? (r.characterName ? `MJ · ${r.characterName}` : null) : r.playerName?.trim() || r.characterName
   return (
     <tr className={`jr c-${r.characterColor ?? 'neutral'}${fresh ? ' fresh' : ''}`}>
       <td className="num" style={{ color: 'var(--text-faint)', fontSize: 11.5 }}>
@@ -1385,7 +1387,7 @@ function RollRow({
           </span>
           <span>
             <span className="n">{qui ?? 'Jet du MJ'}</span>
-            {r.characterName && qui !== r.characterName ? (
+            {!r.mj && r.characterName && qui !== r.characterName ? (
               <>
                 <br />
                 <span className="p">{r.characterName}</span>
@@ -1394,7 +1396,10 @@ function RollRow({
           </span>
         </span>
       </td>
-      <td>{r.label}</td>
+      <td>
+        {r.label}
+        {r.mj ? <span className="jr-mj" title="Jet du MJ : au journal, hors statistiques"> {r.formula} · hors stats</span> : null}
+      </td>
       <td className="num" style={{ color: 'var(--text-dim)' }}>
         {de}
       </td>

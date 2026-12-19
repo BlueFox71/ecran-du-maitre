@@ -4134,3 +4134,286 @@ button.m-regarde-img {
   background: none;
   color: var(--text-dim);
 }
+
+/* Les murs abattus : des morceaux de plan posés sur le plan, sous l'ombre. */
+.breches {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+/* Le lieu courant, et à sa droite le bouton qui approche la carte du pion. */
+.m-lieu-courant {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.m-zoom-pion {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+}
+.m-zoom-pion svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+/* --- Fiche : les compétences en fiches qu'on fait glisser (Competences.tsx) --- */
+.m-cpt {
+  display: grid;
+  gap: 10px;
+}
+.m-cpt-rail {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  gap: 0;
+  border-radius: 12px;
+}
+.m-cpt-rail::-webkit-scrollbar {
+  display: none;
+}
+.m-cpt-carte {
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.m-cpt-img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: linear-gradient(160deg, var(--raised), var(--sunk));
+}
+.m-cpt-sans {
+  display: grid;
+  place-items: center;
+  font-size: 64px;
+  font-weight: 600;
+  color: var(--line);
+}
+.m-cpt-corps {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px 14px;
+}
+.m-cpt-corps h3 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text);
+}
+.m-cpt-corps p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-dim);
+  white-space: pre-line;
+}
+/* L'effet, à part du récit : ce que la compétence fait en jeu. */
+.m-cpt-effet {
+  display: grid;
+  gap: 3px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--brass-line);
+  border-radius: 0 6px 6px 0;
+  background: var(--brass-wash);
+}
+.m-cpt-effet span {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--brass-ink);
+}
+.m-cpt-effet p {
+  color: var(--text);
+}
+.m-cpt-pastilles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.m-cpt-pastille {
+  font: 600 11.5px ui-monospace, 'SF Mono', Menlo, monospace;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  color: var(--text-dim);
+}
+.m-cpt-pastille.or {
+  background: var(--brass-wash);
+  border-color: var(--brass-line);
+  color: var(--brass-ink);
+}
+.m-cpt-pastille.epuisee {
+  border-style: dashed;
+  color: var(--text-faint);
+}
+.m-cpt .m-cpt-gain,
+.m-cpt-volet .m-cpt-gain {
+  font-size: 13px;
+  color: var(--moss);
+}
+.m-cpt-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.m-cpt-fleche {
+  width: 44px;
+  height: 36px;
+  border: 0;
+  background: none;
+  color: var(--text-dim);
+  font-size: 24px;
+}
+.m-cpt-fleche:disabled {
+  opacity: 0.25;
+}
+.m-cpt-points {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.m-cpt-points i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--line);
+}
+.m-cpt-points i.on {
+  background: var(--brass);
+}
+.m-cpt-gestes {
+  display: grid;
+  gap: 8px;
+}
+
+/* Le jet d'une compétence, par-dessus la fiche. */
+.m-cpt-volet {
+  position: fixed;
+  inset: 0;
+  bottom: auto;
+  height: var(--haut, 100dvh);
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 18px 24px;
+  background: rgba(8, 12, 14, 0.97);
+  overflow-y: auto;
+  --d20-taille: min(42vw, 30vh, 220px);
+}
+.m-cpt-volet-tete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.m-cpt-volet-tete .m-eyebrow {
+  margin: 0;
+  font-size: 12px;
+}
+.m-cpt-fermer {
+  border: 0;
+  background: none;
+  color: var(--text-dim);
+  font-size: 14px;
+  padding: 8px 0 8px 12px;
+}
+.m-cpt-pret,
+.m-cpt-issue {
+  display: grid;
+  gap: 14px;
+  justify-items: stretch;
+  margin: auto 0;
+}
+.m-cpt-issue {
+  justify-items: center;
+  text-align: center;
+}
+.m-cpt-issue .m-btn {
+  width: 100%;
+}
+.m-cpt-pret .m-cpt-img {
+  border-radius: 10px;
+  max-height: 26vh;
+}
+.m-cpt-calcul {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font: 500 15px ui-monospace, 'SF Mono', Menlo, monospace;
+  color: var(--text-dim);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.m-cpt-calcul.vu {
+  opacity: 1;
+}
+.m-cpt-calcul b {
+  font-size: 22px;
+  color: var(--brass-ink);
+}
+.m-cpt-issue .m-cpt-calcul b {
+  font-size: 44px;
+  color: var(--text);
+}
+.m-cpt-verdict {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0;
+  transform: scale(1.6);
+}
+.m-cpt-verdict.vu {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.3s ease,
+    transform 0.45s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.m-cpt-verdict.ok {
+  color: var(--moss);
+}
+.m-cpt-verdict.ko {
+  color: var(--blood);
+}
+.m-cpt-texte {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--text);
+  font-style: italic;
+}
+.m-cpt-dit {
+  font-size: 12px;
+  color: var(--text-faint);
+}
+.m-cpt-vrai {
+  font-size: 13px;
+}

@@ -64,6 +64,7 @@ const MODULES: Record<string, string> = {
   characters: 'Fiches',
   annexes: 'Annexes',
   sm: 'Santé mentale',
+  tablesDes: 'Tables de dés',
   surlignage: 'Surlignage',
   seance: 'Réinitialisation de la séance',
   trame: 'Arborescence',
@@ -94,6 +95,9 @@ const CANAUX_SANS_RAFALE = new Set(['construction:mesures'])
  * la préparation — ou qui touchent au disque. Ils ne font pas de pas.
  */
 const CANAUX_HORS = new Set([
+  /* Un tirage est un geste de partie, pas de préparation. */
+  'tablesDes:tirer',
+  'tablesDes:effacerTirages',
   'timeline:createSession',
   'timeline:deleteSession',
   'timeline:setActiveSession',
@@ -131,6 +135,16 @@ const INVERSES_DU_JEU = [
   /* Une empreinte révélée ou photographiée : ça se recache, ça ne s'annule pas. */
   /^UPDATE "empreinte" SET "(etat|photo|pochette_item_id)"=/
 ]
+
+/**
+ * Des canaux qui remettent la partie elle-même à son départ : leur pas garde
+ * les ordres du jeu — portes, moments, trame, empreintes —, sans quoi un
+ * Ctrl+Z après « Réinitialiser la séance » rendrait les objets et les jauges
+ * mais laisserait les portes closes. Sauf les sons : la régie qui les
+ * réarme, elle, ne revient pas.
+ */
+const CANAUX_TOUT_JEU = new Set(['seance:reinitialiser'])
+const INVERSES_JAMAIS = [/^UPDATE "son_zone" SET "joue"=/]
 
 /**
  * Une rafale — un curseur qu'on fait glisser, un mur qu'on tire — envoie des
@@ -249,8 +263,9 @@ const recolter = (): string[] => {
 const suivi = (canal: string): boolean =>
   canal in CANAUX_SUIVIS || (canal.split(':')[0] in MODULES && !CANAUX_HORS.has(canal))
 
-function noterPas(libelle: string, sqls: string[], rafale = true): void {
-  const utiles = sqls.filter((q) => !INVERSES_DU_JEU.some((r) => r.test(q)))
+function noterPas(libelle: string, sqls: string[], rafale = true, toutJeu = false): void {
+  const ecartes = toutJeu ? INVERSES_JAMAIS : INVERSES_DU_JEU
+  const utiles = sqls.filter((q) => !ecartes.some((r) => r.test(q)))
   if (!utiles.length) return
   pileRefaire = []
   if (groupe > 0) {
@@ -288,7 +303,7 @@ export function envelopper<R>(canal: string, fn: () => R): R {
   const fin = (): void => {
     actifs = Math.max(0, actifs - 1)
     if (actifs === 0) activer(false)
-    noterPas(libelle, recolter(), !CANAUX_SANS_RAFALE.has(canal))
+    noterPas(libelle, recolter(), !CANAUX_SANS_RAFALE.has(canal), CANAUX_TOUT_JEU.has(canal))
   }
   try {
     const r = fn()

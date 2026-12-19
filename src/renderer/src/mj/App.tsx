@@ -16,6 +16,7 @@ import { Sonotheque } from './modules/Sonotheque'
 import { useSons } from './sons'
 import { Ident } from './components/Ident'
 import { CacheMJ } from './components/CacheMJ'
+import { SynchroDev } from './components/SynchroDev'
 import { Home } from './components/Home'
 import { Toasts } from './components/Toasts'
 import { PupitreStats } from './components/PupitreStats'
@@ -61,8 +62,6 @@ import {
   IconPlace,
   IconPupitre,
   IconPochette,
-  IconRouage,
-  IconSearch,
   IconTimeline,
   IconTrame
 } from './components/Icons'
@@ -184,10 +183,6 @@ export function App(): JSX.Element {
         e.preventDefault()
         void window.jdr.display.blackout()
         return
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        document.querySelector<HTMLInputElement>('.topbar .search input')?.focus()
       }
       if ((e.ctrlKey || e.metaKey) && e.key === ',') {
         e.preventDefault()
@@ -345,38 +340,10 @@ export function App(): JSX.Element {
         <header className="topbar">
           {/* ← → et le fil d'Ariane : sur toutes les pages, sans exception. */}
           <Ariane sousTitre={sub} />
+          {/* Mode développeur : relire le dossier depuis n'importe quelle page. */}
+          <SynchroDev />
           {/* L'œil : voiler l'écran quand un joueur passe derrière le MJ. */}
           <CacheMJ />
-          <label className="search">
-            <IconSearch />
-            <input
-              type="text"
-              placeholder="Chercher un document"
-              aria-label="Chercher"
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  const q = e.currentTarget.value.trim()
-                  if (q) {
-                    useStore.setState({ view: 'lib' })
-                    window.dispatchEvent(new CustomEvent('jdr:search', { detail: q }))
-                  }
-                }
-              }}
-            />
-            <kbd>Ctrl K</kbd>
-          </label>
-          {/* Le rouage ferme la barre du haut, à droite de la recherche : la
-              barre de menus tient les gestes, lui tient les réglages. */}
-          <button
-            className="rouage"
-            aria-expanded={!!params}
-            aria-haspopup="dialog"
-            title="Paramètres — Ctrl ,"
-            aria-label="Paramètres"
-            onClick={() => setParams(params ? null : demande({}))}
-          >
-            <IconRouage />
-          </button>
         </header>
 
         <div className="work">

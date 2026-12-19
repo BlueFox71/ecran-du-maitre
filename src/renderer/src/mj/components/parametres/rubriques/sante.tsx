@@ -320,43 +320,6 @@ function Folie(): JSX.Element {
   )
 }
 
-function Pilules(): JSX.Element {
-  const sm = useStore((s) => s.reglages.sm)
-  const { spec } = useFiche()
-  if (!spec) return sansFiche
-  const n = sm.nausee
-  return (
-    <div className="sm-champs">
-      <Champ label="Jauge des pilules">
-        <select
-          value={sm.jaugePilules ?? ''}
-          aria-label="Jauge des pilules"
-          onChange={(e) => void poserSm({ jaugePilules: e.target.value || null })}
-        >
-          <option value="">— aucune —</option>
-          {spec.gauges.map((g) => (
-            <option key={g.key} value={g.key}>
-              {g.label}
-            </option>
-          ))}
-          {sm.jaugePilules && !spec.gauges.some((g) => g.key === sm.jaugePilules) ? (
-            <option value={sm.jaugePilules}>{sm.jaugePilules}</option>
-          ) : null}
-        </select>
-      </Champ>
-      <Champ label="Nausée si deux pilules en (min)">
-        <Num v={n.fenetreMin} label="Fenêtre de nausée" onCommit={(v) => void poserSm((sm) => ({ nausee: { ...sm.nausee, fenetreMin: v ?? 0 } }))} />
-      </Champ>
-      <Champ label="Malus">
-        <Num v={n.malus} label="Malus de nausée" onCommit={(v) => void poserSm((sm) => ({ nausee: { ...sm.nausee, malus: v ?? 0 } }))} />
-      </Champ>
-      <Champ label="Durée (min)">
-        <Num v={n.dureeMin} label="Durée de la nausée" onCommit={(v) => void poserSm((sm) => ({ nausee: { ...sm.nausee, dureeMin: v ?? 0 } }))} />
-      </Champ>
-    </div>
-  )
-}
-
 function Retablir(): JSX.Element {
   const [demande, setDemande] = useState(false)
   return (
@@ -441,10 +404,9 @@ const Recups = liste<Recup>(
       )
     },
     choix('limite', 'Limite', LIMITES),
-    oui('pilule', 'Pilule'),
     oui('calme', 'Calme la folie')
   ],
-  () => ({ id: nouvelId(), nom: '', gain: 5, limite: null, pilule: false, calme: false }),
+  () => ({ id: nouvelId(), nom: '', gain: 5, limite: null, calme: false }),
   'Un remède'
 )
 
@@ -572,20 +534,10 @@ export const reglages: Reglage[] = [
     rubrique: 'sante',
     visible: actif,
     nom: 'Les remèdes',
-    aide: 'Ce qui en rend : un gain fixe ou au dé, limité ou non. Une pilule se prend dans la jauge des pilules ; « Calme la folie » arrête une crise.',
-    mots: ['remède', 'gain', 'pilule', 'récupérer', 'encens', 'prière', 'calme', 'dé'],
+    aide: 'Ce qui en rend : un gain fixe ou au dé, limité ou non. « Calme la folie » arrête une crise.',
+    mots: ['remède', 'gain', 'récupérer', 'encens', 'prière', 'calme', 'dé'],
     pleine: true,
     Cmd: Recups
-  },
-  {
-    id: 'sm.pilules',
-    rubrique: 'sante',
-    visible: actif,
-    nom: 'Pilules et nausée',
-    aide: 'La jauge où l’on compte les pilules, et ce que fait en prendre deux trop près l’une de l’autre.',
-    mots: ['pilule', 'nausée', 'jauge', 'malus', 'médicament'],
-    pleine: true,
-    Cmd: Pilules
   },
   {
     id: 'sm.activite',

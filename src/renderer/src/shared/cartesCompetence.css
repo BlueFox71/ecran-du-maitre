@@ -1,0 +1,113 @@
+/* --- les fiches compétence montrées à la table (CartesCompetence.tsx) -----
+   Écran de la table et Régie : comme les dés, tout se compte en `cqmin`. */
+.cartes-comp {
+  position: absolute;
+  inset: 0;
+  z-index: 34;
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4cqmin;
+  padding: 5cqmin;
+  background: radial-gradient(ellipse at center, rgba(5, 8, 10, 0.75), rgba(5, 8, 10, 0.3) 75%);
+  pointer-events: none;
+  animation: cartes-comp-parait 0.35s ease;
+}
+@keyframes cartes-comp-parait {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+.carte-comp {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(56cqmin, 46cqw);
+  max-height: 90cqh;
+  overflow: hidden;
+  border-radius: 2cqmin;
+  background: #161f23;
+  border: 0.4cqmin solid var(--pion-ring, #d8a94a);
+  box-shadow: 0 2cqmin 6cqmin rgba(0, 0, 0, 0.6);
+  color: #e7e2d4;
+}
+.cartes-comp.plusieurs .carte-comp {
+  width: min(44cqmin, 30cqw);
+}
+.carte-comp-img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  flex-shrink: 1;
+  min-height: 0;
+}
+.carte-comp-corps {
+  display: grid;
+  gap: 1.4cqmin;
+  padding: 2.4cqmin 3cqmin 3cqmin;
+}
+.carte-comp-qui {
+  font-size: 2.2cqmin;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--pion-ring, #9a8a63);
+}
+.carte-comp h2 {
+  margin: 0;
+  font-size: 5cqmin;
+  font-weight: 600;
+  line-height: 1.1;
+}
+.carte-comp-jet {
+  justify-self: start;
+  font-size: 2.3cqmin;
+  font-weight: 600;
+  padding: 0.4cqmin 1.4cqmin;
+  border-radius: 0.8cqmin;
+  background: #3a2f16;
+  border: 0.25cqmin solid #6b5526;
+  color: #f0d193;
+}
+.carte-comp p {
+  margin: 0;
+  font-size: 2.7cqmin;
+  line-height: 1.45;
+  color: #b8c3c5;
+  white-space: pre-line;
+}
+/* L'effet, à part du récit : ce que la compétence fait en jeu. */
+.carte-comp-effet {
+  display: grid;
+  gap: 0.4cqmin;
+  padding: 1cqmin 1.4cqmin;
+  border-left: 0.4cqmin solid #6b5526;
+  background: rgba(58, 47, 22, 0.35);
+  border-radius: 0 0.8cqmin 0.8cqmin 0;
+}
+.carte-comp-effet span {
+  font-size: 1.8cqmin;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #f0d193;
+}
+.carte-comp-effet p {
+  color: #e7e2d4;
+}
+/* Le « Retirer » du MJ, dans la Régie : seul élément qui prend la souris. */
+.carte-comp-retirer {
+  position: absolute;
+  top: 1.4cqmin;
+  right: 1.4cqmin;
+  pointer-events: auto;
+  font-size: 2cqmin;
+  padding: 0.6cqmin 1.6cqmin;
+  border-radius: 99px;
+  border: 1px solid #2b383d;
+  background: rgba(10, 16, 19, 0.85);
+  color: #e7e2d4;
+  cursor: pointer;
+}

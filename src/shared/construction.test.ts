@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   agrandir,
+  cadreDeLaBreche,
   nomDuNiveauSuivant,
   niveauxDuLieu,
   bordsPourTaille,
@@ -259,6 +260,36 @@ describe('morceauxPleins', () => {
   })
   it('les ouvertures d’un autre mur ne comptent pas', () => {
     expect(morceauxPleins(m, [{ id: 'p', murId: 'autre', nature: 'porte', assetId: 'y', d: 0.5, largeur: 2 }])).toHaveLength(1)
+  })
+})
+
+describe('mur à abattre', () => {
+  const m = { id: 'm', assetId: 'x', pts: [[0, 0], [10, 0]] as [number, number][], epaisseur: 0.4 }
+  const mp = { id: 'p', murId: 'm', nature: 'porte' as const, assetId: '', d: 0.5, largeur: 2, murPorte: true }
+  it('debout, le mur reste entier', () => {
+    expect(morceauxPleins(m, [mp])).toEqual([[[0, 0], [10, 0]]])
+  })
+  it('abattu, il troue le mur comme une porte', () => {
+    expect(morceauxPleins(m, [mp], new Set(['p']))).toEqual([
+      [[0, 0], [4, 0]],
+      [[6, 0], [10, 0]]
+    ])
+  })
+  it('se relit sans image de battant, et part au calque comme une porte', () => {
+    const c = lireConstruction({ ...terrain(10, 10), murs: [m], ouvertures: [{ ...mp, assetId: 'ignoré' }] })
+    expect(c.ouvertures).toEqual([expect.objectContaining({ id: 'p', murPorte: true, assetId: '', nature: 'porte' })])
+    expect(deriverCalque(c).ouvertures).toEqual([expect.objectContaining({ constructionId: 'p', nature: 'porte', murPorte: true })])
+  })
+  it('une fenêtre ne peut pas en être un', () => {
+    const c = lireConstruction({ ...terrain(10, 10), murs: [m], ouvertures: [{ ...mp, nature: 'vitre' }] })
+    expect(c.ouvertures).toEqual([])
+  })
+  it('sa brèche couvre le trou et ses gravats', () => {
+    const b = cadreDeLaBreche(m, mp)
+    expect(b.x0).toBeLessThan(4)
+    expect(b.x1).toBeGreaterThan(6)
+    expect(b.y0).toBeLessThan(-0.2)
+    expect(b.y1).toBeGreaterThan(0.2)
   })
 })
 

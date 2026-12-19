@@ -102,9 +102,7 @@ beforeEach(() => {
     chronos: {},
     halluA: {},
     folies: {},
-    pilules: {},
-    recupsFaites: {},
-    nausees: {}
+    recupsFaites: {}
   })
   monde.maintenant = () => T0
   monde.de = () => 1
@@ -197,43 +195,15 @@ describe('useSm', () => {
     expect(deltasSm()).toEqual([-2])
   })
 
-  it('deux pilules en 10 min : nausée', async () => {
-    const pilule = SM_DEFAUT.recups.find((r) => r.pilule)!
+  it('un remède au dé rend sa SM, deux fois de suite sans autre effet', async () => {
+    const encens = { ...SM_DEFAUT.recups.find((r) => r.id === 'encens')!, gain: '1d10', limite: null }
     monde.de = () => 4
-    await sm().recuperer(pilule, [LEA])
-    expect(sm().alertes.some((a) => a.genre === 'nausee')).toBe(false)
+    await sm().recuperer(encens, [LEA])
     monde.maintenant = () => T0 + 10 * 60_000
-    await sm().recuperer(pilule, [LEA])
-    expect(sm().alertes).toContainEqual(expect.objectContaining({ genre: 'nausee', characterId: LEA }))
-    expect(jdr.characters.setModifsJeu).toHaveBeenLastCalledWith(
-      LEA,
-      expect.arrayContaining([expect.objectContaining({ id: 'sm-nausee', valeur: -2, caracKey: null })])
-    )
-    expect(jdr.characters.adjust).toHaveBeenCalledWith(LEA, 'pilules', -1, expect.any(String))
-    expect(fiches.get(LEA)!.data.gauges.pilules.value).toBe(1)
+    await sm().recuperer(encens, [LEA])
     expect(deltasSm()).toEqual([4, 4])
-
-    /* La nausée passe après sa durée. */
-    await sm().tick(T0 + 41 * 60_000)
-    expect(fiches.get(LEA)!.data.modifs?.some((m) => m.id === 'sm-nausee')).toBe(false)
-  })
-
-  it('la fin d’une nausée pendant une écriture de palier : malus gardé, nausée retirée', async () => {
-    const nausee: Modif = { id: 'sm-nausee', valeur: -2, raison: 'SM — Nausée', caracKey: null, duree: { genre: 'retrait' } }
-    fiches.get(LEA)!.data.modifs = [nausee]
-    useStore.setState({ characters: [copie(LEA), copie(TOM)] })
-    useSm.setState({ nausees: { [LEA]: T0 } })
-    let ouvrir!: () => void
-    barriere = new Promise((r) => (ouvrir = r))
-    /* Léa passe de 80 à 70 (Ébranlé) ; adjust est en vol quand la nausée finit. */
-    const perte = sm().appliquer(LEA, -10, 'Les yeux verts')
-    await Promise.resolve()
-    const tick = sm().tick(T0 + 1)
-    ouvrir()
-    await Promise.all([perte, tick])
-    const modifs = fiches.get(LEA)!.data.modifs ?? []
-    expect(modifs).toContainEqual(expect.objectContaining({ id: expect.stringMatching(/^sm-palier-ebranle-/), valeur: -1 }))
-    expect(modifs.some((m) => m.id === 'sm-nausee')).toBe(false)
+    expect(sm().alertes).toEqual([])
+    expect(fiches.get(LEA)!.data.gauges.pilules.value).toBe(3)
   })
 
   it('la descente dans un palier qui hallucine propose une hallucination, à envoyer ou changer', async () => {
@@ -347,14 +317,14 @@ describe('useSm', () => {
       useSm.setState({
         chronos: { [TOM]: [{ prixId: 'seul-noir', prochainA: T0 }] },
         halluA: { [TOM]: T0 },
-        pilules: { [LEA]: [T0] }
+        recupsFaites: { encens: [LEA] }
       })
       sm().declarerChoc('Ombres', 5, [LEA])
       useStore.setState((s) => ({ reglages: { ...s.reglages, sm: { ...s.reglages.sm, actif: false } } }))
       expect(sm()).toMatchObject({ chronos: {}, halluA: {}, attentes: [], alertes: [] })
-      expect(sm().pilules[LEA]).toEqual([T0])
+      expect(sm().recupsFaites.encens).toEqual([LEA])
       useStore.setState({ campaign: { id: 2, name: 'B', system: null } })
-      expect(sm().pilules).toEqual({})
+      expect(sm().recupsFaites).toEqual({})
     } finally {
       fin()
     }

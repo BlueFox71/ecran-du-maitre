@@ -3680,6 +3680,99 @@
    "theme": "Azeroth",
    "famille": "Déco et objets",
    "rayon": "Effets"
+  },
+  "objets/flaque-petite": {
+   "famille": "Déco et objets",
+   "rayon": "Flaques"
+  },
+  "objets/flaque-moyenne": {
+   "famille": "Déco et objets",
+   "rayon": "Flaques"
+  },
+  "objets/flaque-grande": {
+   "famille": "Déco et objets",
+   "rayon": "Flaques"
+  },
+  "objets/filet-eau": {
+   "famille": "Déco et objets",
+   "rayon": "Flaques"
+  },
+  "objets/flaque-ondes": {
+   "famille": "Déco et objets",
+   "rayon": "Flaques"
+  },
+  "objets/gouttes-eau": {
+   "famille": "Déco et objets",
+   "rayon": "Flaques"
+  },
+  "objets/empreintes-mouillees": {
+   "famille": "Déco et objets",
+   "rayon": "Indices"
+  },
+  "objets/eau-sous-porte": {
+   "famille": "Déco et objets",
+   "rayon": "Flaques"
+  },
+  "objets/flaque-boue": {
+   "famille": "Déco et objets",
+   "rayon": "Flaques"
+  },
+  "objets/eau-croupie": {
+   "famille": "Déco et objets",
+   "rayon": "Flaques"
+  },
+  "objets/flaque-poussiere": {
+   "famille": "Déco et objets",
+   "rayon": "Flaques"
+  },
+  "objets/flaque-rouille": {
+   "famille": "Déco et objets",
+   "rayon": "Flaques"
+  },
+  "objets/squelette-rosalind": {
+   "theme": "Speakeasy",
+   "famille": "Personnages",
+   "rayon": "Corps"
+  },
+  "objets/etagere-entretien": {
+   "theme": "Moderne",
+   "famille": "Cuisine et bain",
+   "rayon": "Entretien"
+  },
+  "objets/etagere-entretien-2": {
+   "theme": "Moderne",
+   "famille": "Cuisine et bain",
+   "rayon": "Entretien"
+  },
+  "objets/chariot-menage": {
+   "theme": "Moderne",
+   "famille": "Cuisine et bain",
+   "rayon": "Entretien"
+  },
+  "objets/balais-coin": {
+   "theme": "Moderne",
+   "famille": "Cuisine et bain",
+   "rayon": "Entretien"
+  },
+  "objets/vidoir": {
+   "theme": "Moderne",
+   "famille": "Cuisine et bain",
+   "rayon": "Entretien"
+  },
+  "objets/panneau-sol-glissant": {
+   "theme": "Moderne",
+   "famille": "Cuisine et bain",
+   "rayon": "Entretien"
+  },
+  "objets/caisse-a-outils": {
+   "theme": "Moderne",
+   "famille": "Cuisine et bain",
+   "rayon": "Entretien"
+  },
+  "objets/masse": {
+   "theme": "Enquête",
+   "famille": "Déco et objets",
+   "rayon": "Armes"
   }
  }
 }

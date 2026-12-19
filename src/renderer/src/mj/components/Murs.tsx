@@ -37,7 +37,15 @@ import {
   type Place,
   type PointMur
 } from '@shared/types'
-import { centreDe, contourDesMurs, formesDesMurs, type Forme } from '@shared/pieces'
+import {
+  boiteDe,
+  centreDe,
+  contourDesMurs,
+  formesDesMurs,
+  pointInterieur,
+  tailleDuNom,
+  type Forme
+} from '@shared/pieces'
 import {
   accrocherAuMur,
   bordsOuverture,
@@ -1381,7 +1389,7 @@ export function BarreLumiere({ m }: { m: ReturnType<typeof useMurs> }): JSX.Elem
 
 /** Ce qu'on lit d'une ouverture : son nom de porte, ou sa nature. */
 const nomOuverture = (o: Ouverture): string =>
-  (o.nature === 'porte' && o.nom) || OUVERTURE_NATURES[o.nature].label
+  (o.nature === 'porte' && o.nom) || (o.murPorte ? 'Mur à abattre' : OUVERTURE_NATURES[o.nature].label)
 
 /**
  * Le nom d'une porte ou d'une lampe. Il s'enregistre en quittant le champ ou
@@ -1773,6 +1781,7 @@ export function CalqueMurs({
   ouvVisee = null,
   lumVisee = null,
   nomDeForme,
+  verticalDeForme,
   mode,
   outil,
   nature,
@@ -1834,6 +1843,8 @@ export function CalqueMurs({
   formes?: Forme[]
   /** Le nom du lieu qui occupe cette forme, s'il en a un. */
   nomDeForme?: (f: Forme) => string | null
+  /** Le nom de cette forme s'écrit-il à la verticale ? */
+  verticalDeForme?: (f: Forme) => boolean
   /** La pièce qu'on regarde dans la liste : on l'éclaire. */
   formeVisee?: number | null
   /** La porte, la lampe qu'on nomme dans la liste : on la signale. */
@@ -2476,6 +2487,10 @@ export function CalqueMurs({
     return () => el.removeEventListener('wheel', h)
   }, [essai, onEssai, edition, outil, onGommeTaille, rayonGomme, directives, lumieres, onReglerLumiere])
 
+  /* L'emprise d'un meuble vient de la construction : elle se voit sur le plan,
+     mais ne s'attrape pas — un clic dessus vise ce qu'il y a dessous. */
+  const attrapables = useMemo(() => murs.filter((m) => !m.nature.startsWith('obstacle')), [murs])
+
   const barrieresPas = barrieres(murs, 'pas', enPx, ouvertures)
 
   /*
@@ -2864,13 +2879,13 @@ export function CalqueMurs({
       !e.altKey &&
       !lumiereSous(p) &&
       !ouvertureSous(p) &&
-      !murs.some((m) =>
+      !attrapables.some((m) =>
         m.pts.some((q) => {
           const r = enPx(q)
           return Math.hypot(p.x - r.x, p.y - r.y) < (m.id === choisi ? 13 : 9)
         })
       ) &&
-      !murSous(murs, p, enPx, 12)
+      !murSous(attrapables, p, enPx, 12)
     if (!fond.current) e.stopPropagation()
 
     /* On attend le départ : ce clic-là ne fait rien d'autre que le poser. */
@@ -2914,7 +2929,7 @@ export function CalqueMurs({
     /* On désigne : chaque clic sur un trait l'ajoute ou le retire, et rien
        d'autre ne se passe — surtout pas un tracé par mégarde. */
     if (pourPiece) {
-      const vise = murSous(murs, p, enPx, 14)
+      const vise = murSous(attrapables, p, enPx, 14)
       if (!vise) return
       onPourPiece?.(
         pourPiece.includes(vise.id)
@@ -2972,8 +2987,8 @@ export function CalqueMurs({
     /* Puis un sommet — celui du trait déjà choisi d'abord, puis n'importe
        lequel : tous se voient, tous s'attrapent. */
     const candidats = [
-      ...murs.filter((x) => x.id === choisi),
-      ...murs.filter((x) => x.id !== choisi)
+      ...attrapables.filter((x) => x.id === choisi),
+      ...attrapables.filter((x) => x.id !== choisi)
     ]
     for (const m of candidats) {
       for (let i = 0; i < m.pts.length; i++) {
@@ -2996,7 +3011,7 @@ export function CalqueMurs({
         }
       }
     }
-    const sous = murSous(murs, p, enPx, 12)
+    const sous = murSous(attrapables, p, enPx, 12)
     /* Maj + clic sur un second trait — ou le mode « Joindre en coin » armé
        depuis le volet : les deux se rejoignent en un coin. */
     if (sous && choisi != null && sous.id !== choisi && (e.shiftKey || joindre)) {
@@ -3057,7 +3072,7 @@ export function CalqueMurs({
    * prend aussitôt — on l'ajoute pour le tirer, ou pour le mettre d'équerre.
    */
   const ajouterSommet = (p: Pt): boolean => {
-    const m = murSous(murs, p, enPx, 12)
+    const m = murSous(attrapables, p, enPx, 12)
     if (!m) return false
     const pts = m.pts.map(enPx)
     let k = -1
@@ -3433,7 +3448,7 @@ export function CalqueMurs({
           <path d={d} className="halo" />
           <path d={d} className="trait" />
           {choisi === m.id ? <path d={d} className="liseré" /> : null}
-          {edition && outil === 'selection'
+          {edition && outil === 'selection' && !m.nature.startsWith('obstacle')
             ? pts.map((p, i) => (
                 <circle
                   key={i}
@@ -3646,7 +3661,12 @@ export function CalqueMurs({
   const formesSvg = (): JSX.Element[] =>
     formes.map((f, i) => {
       const nom = nomDeForme?.(f) ?? null
-      const c = enPx(f.centre)
+      const vertical = !!verticalDeForme?.(f)
+      /* Au cœur de la pièce — le centre de gravité tombe hors d'un couloir en L —
+         et assez petit pour y tenir. */
+      const c = enPx(pointInterieur(f.pts))
+      const b = boiteDe(f.pts)
+      const taille = nom ? tailleDuNom(nom, vertical, b.w * w, b.h * h, 14) : 14
       return (
         <g
           key={i}
@@ -3657,7 +3677,13 @@ export function CalqueMurs({
               l'aplat de la pièce ne se peignait jamais. */}
           <polygon points={polygone(f.pts.map(enPx))} className="aplat" />
           {nom ? (
-            <text x={c.x} y={c.y} className="nom">
+            <text
+              x={c.x}
+              y={c.y}
+              className="nom"
+              style={taille < 14 ? { fontSize: taille } : undefined}
+              transform={vertical ? `rotate(-90 ${c.x} ${c.y})` : undefined}
+            >
               {nom}
             </text>
           ) : null}
@@ -4029,6 +4055,8 @@ export type OngletMurs = 'pieces' | 'lumiere' | 'traits'
 export function VoletMurs({
   m,
   nomDeForme,
+  verticalDeForme,
+  onPivoterNom,
   onNommer,
   onEffacerPiece,
   pieceUnique = false,
@@ -4043,6 +4071,10 @@ export function VoletMurs({
   onglet?: OngletMurs
   /** Le nom du lieu qui occupe cette forme, s'il en a un. */
   nomDeForme?: (f: Forme) => string | null
+  /** Le nom de cette forme s'écrit-il à la verticale ? */
+  verticalDeForme?: (f: Forme) => boolean
+  /** Tourner le nom de cette forme d'un quart de tour, ou le remettre à plat. */
+  onPivoterNom?: (f: Forme) => void
   /** Baptiser une forme : elle devient un lieu de cet étage. */
   onNommer?: (f: Forme, nom: string) => void
   /** Effacer le lieu qui occupe cette forme — le contour, lui, reste aux murs. */
@@ -4293,6 +4325,20 @@ export function VoletMurs({
                             <span className="nom">{nom}</span>
                             <span className="n">{Math.round(f.aire * 100)} %</span>
                           </button>
+                          {onPivoterNom ? (
+                            <button
+                              className="pc-crayon"
+                              aria-pressed={!!verticalDeForme?.(f)}
+                              title={
+                                verticalDeForme?.(f)
+                                  ? 'Remettre le nom à plat'
+                                  : 'Écrire le nom à la verticale (pour un couloir étroit)'
+                              }
+                              onClick={() => onPivoterNom(f)}
+                            >
+                              <IconRotate />
+                            </button>
+                          ) : null}
                           <button
                             className="pc-crayon"
                             title="Renommer cette pièce"

@@ -257,11 +257,11 @@ export const THEMES = ['Classique', 'Moderne', 'Restaurant', 'Concert', 'Enquêt
 /** Les familles et leurs rayons, dans l'ordre des colonnes (celui des icônes). */
 export const FAMILLES: { famille: string; rayons: string[] }[] = [
   { famille: 'Mobilier', rayons: ['Assises', 'Tables', 'Lits', 'Rangements', 'Bureau', 'Cheminées', 'Tapis', 'Paravents', 'Artisanat'] },
-  { famille: 'Cuisine et bain', rayons: ['Cuisine', 'Électroménager', 'Bain', 'Bar', 'Buffet'] },
+  { famille: 'Cuisine et bain', rayons: ['Cuisine', 'Électroménager', 'Bain', 'Bar', 'Buffet', 'Entretien'] },
   { famille: 'Lumière', rayons: ['Lampes', 'Lampadaires', 'Plafonniers', 'Appliques', 'Bougies', 'Projecteurs', 'Braseros'] },
   {
     famille: 'Déco et objets',
-    rayons: ['Décoration', 'Livres et papiers', 'Vaisselle', 'Nourriture', 'Instruments', 'Sonorisation', 'Indices', 'Armes', 'Rituels', 'Échecs', 'Marqueurs', 'Effets']
+    rayons: ['Décoration', 'Livres et papiers', 'Vaisselle', 'Nourriture', 'Instruments', 'Sonorisation', 'Indices', 'Armes', 'Rituels', 'Échecs', 'Marqueurs', 'Flaques', 'Effets']
   },
   { famille: 'Nature', rayons: ['Arbres', 'Végétation', 'Rochers', 'Cristaux', 'Bois mort', 'Toiles d’araignées'] },
   { famille: 'Architecture', rayons: ['Escaliers', 'Ponts', 'Portails', 'Scène', 'Colonnes', 'Cloisons', 'Débris'] },

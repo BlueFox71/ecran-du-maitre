@@ -73,14 +73,14 @@ export function JetRapide(): JSX.Element {
         ) : (
           <div className="jr-opts jr-caracs" role="radiogroup" aria-label="Caractéristique">
             {caracs.map((x) => (
-              <label key={x.key} className="jr-opt">
+              <label key={x.key} className="jr-opt" title={x.label}>
                 <input
                   type="radio"
                   name="jr-carac"
                   checked={x.key === caracKey}
                   onChange={() => setCaracKey(x.key)}
                 />
-                <span className="t">{x.label}</span>
+                <span className="t">{x.code?.trim() || x.label}</span>
                 <b className="v">{signe(bonusDe(x.key))}</b>
               </label>
             ))}
@@ -128,7 +128,7 @@ export function JetRapide(): JSX.Element {
             /* On ne voit pas le journal d'ici : le message est la seule preuve
                que la ligne est bien partie. */
             const qui = perso?.player?.trim() || perso?.name
-            const dit = `${qui} · ${carac?.label} · ${total}`
+            const dit = `${qui} · ${carac?.code?.trim() || carac?.label} · ${total}`
             if (await enregistrer()) s.toast(`Jet noté — ${dit}`)
           }}
         >

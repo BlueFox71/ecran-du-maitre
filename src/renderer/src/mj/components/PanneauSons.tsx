@@ -6,7 +6,7 @@
  * `useTouchesSon`.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { useStore } from '../store'
+import { itemById, useStore } from '../store'
 import { emojiDe, sonsDAilleurs, useSons, viser } from '../sons'
 import { Valeur } from './Valeur'
 import { COURSE, positionDe, texteVolume, volumeDe } from '../volume'
@@ -24,6 +24,7 @@ import {
   type ZoneSon
 } from '@shared/types'
 import type { SonSurCarte } from '../../shared/Slide'
+import { EmblemeSon, fondSon, useImageSon } from './EmblemeSon'
 
 /** Les chiffres jouent les bruitages, le point fait silence — hors d'un champ, sans Ctrl ni Alt. */
 export function useTouchesSon(): void {
@@ -393,7 +394,7 @@ function Ici({ lieu, regie }: { lieu: Place | null; regie: SonsMj | null }): JSX
           const son = sonDe(z.sonId)
           return (
             <div key={z.id} className="spx-attente" {...viser({ zone: z.id })}>
-              <span className="emo">{son ? emojiDe(son) : '🔇'}</span>
+              <span className="emo">{son ? <EmblemeSon son={son} /> : '🔇'}</span>
               <span className="t">
                 <b>{z.nom || son?.nom || 'Son posé'}</b>
                 <small>{attente.get(z.id) ? `${attente.get(z.id)} est entré` : 'Un pion est entré'} — feu vert ?</small>
@@ -437,17 +438,20 @@ function Ici({ lieu, regie }: { lieu: Place | null; regie: SonsMj | null }): JSX
             const son = sonDe(z.sonId)
             const e = regie?.zones[z.id] ?? (z.quand === 'proche' ? 'ecoute' : 'arme')
             const proche = z.quand === 'proche'
+            const img = itemById(s.allItems, son?.imageItemId ?? null)
+            const fond = fondSon(img ? (img.poster ?? img.url) : null)
             return (
               <button
                 key={z.id}
-                className={`spx-tuile n-${son?.nature ?? 'bruitage'}${e === 'fait' ? ' fait' : ''}${e === 'attente' ? ' attend' : ''}`}
+                className={`spx-tuile n-${son?.nature ?? 'bruitage'}${e === 'fait' ? ' fait' : ''}${e === 'attente' ? ' attend' : ''}${fond.className}`}
+                style={fond.style}
                 disabled={!son || proche}
                 {...viser({ zone: z.id })}
                 title={proche ? 'Il suit les pions : son volume monte quand on s’approche' : e === 'fait' ? 'Déjà joué — clic pour le rejouer' : 'Le jouer maintenant'}
                 onClick={() => void window.jdr.regieSon.jouerZone(z.id)}
               >
                 {son?.touche ? <kbd>{son.touche}</kbd> : null}
-                <span className="emo">{son ? emojiDe(son) : '🔇'}</span>
+                <span className="emo">{son ? <EmblemeSon son={son} /> : '🔇'}</span>
                 <span className="nm">{z.nom || son?.nom || 'Son à choisir'}</span>
                 <span className="ou">
                   posé · {e === 'arme' ? QUAND[z.quand] : ETAT[e]}
@@ -556,10 +560,12 @@ function Tuile({ son, sous, on }: { son: Son; sous: string; on: boolean }): JSX.
       setPart((n) => n + 1)
     }
   }
+  const fond = fondSon(useImageSon(son))
   return (
     <button
       key={part}
-      className={`spx-tuile n-${son.nature}${on ? ' on' : ''}${part ? ' part' : ''}`}
+      className={`spx-tuile n-${son.nature}${on ? ' on' : ''}${part ? ' part' : ''}${fond.className}`}
+      style={fond.style}
       {...viser({ son: son.id })}
       title={`${son.nom}${son.touche ? ` — touche ${son.touche}` : ''} · ${
         son.nature === 'ambiance' ? 'faire venir en fondu' : son.nature === 'nappe' ? (on ? 'couper' : 'lancer en boucle') : 'jouer une fois'
@@ -567,7 +573,9 @@ function Tuile({ son, sous, on }: { son: Son; sous: string; on: boolean }): JSX.
       onClick={jouer}
     >
       {son.touche ? <kbd>{son.touche}</kbd> : null}
-      <span className="emo">{emojiDe(son)}</span>
+      <span className="emo">
+        <EmblemeSon son={son} />
+      </span>
       <span className="nm">{son.nom || 'Sans nom'}</span>
       <span className="ou">
         {son.vibration ? <IconVibre /> : null}

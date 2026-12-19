@@ -6,7 +6,7 @@
  */
 import { getDb } from '../index'
 import { listMurs } from './murs'
-import { listOuvertures } from './ouvertures'
+import { brecheEnBase, listOuvertures, type BrecheEnBase } from './ouvertures'
 import { constructionVide, lireConstruction, type CalqueDerive, type Construction } from '@shared/construction'
 import { planDeSynchro } from '@shared/synchro'
 import type { PointMur } from '@shared/types'
@@ -87,11 +87,12 @@ export function synchroniserCalque(placeId: number, derive: CalqueDerive): void 
     for (const { id, d } of plan.ouvertures.modifier) {
       const murId = murDe.get(d.murConstructionId)
       if (murId == null) continue
-      db.prepare(`UPDATE ouverture SET mur_id = ?, nature = ?, d = ?, largeur = ? WHERE id = ?`).run(
+      db.prepare(`UPDATE ouverture SET mur_id = ?, nature = ?, d = ?, largeur = ?, mur_porte = ? WHERE id = ?`).run(
         murId,
         d.nature,
         clamp(d.d),
         d.largeur,
+        d.murPorte ? 1 : 0,
         id
       )
     }
@@ -99,9 +100,42 @@ export function synchroniserCalque(placeId: number, derive: CalqueDerive): void 
       const murId = murDe.get(d.murConstructionId)
       if (murId == null) continue
       db.prepare(
-        `INSERT INTO ouverture (mur_id, nature, d, largeur, ouverte, verrouillee, construction_id)
-         VALUES (?, ?, ?, ?, 0, 0, ?)`
-      ).run(murId, d.nature, clamp(d.d), d.largeur, d.constructionId)
+        `INSERT INTO ouverture (mur_id, nature, d, largeur, ouverte, verrouillee, construction_id, mur_porte)
+         VALUES (?, ?, ?, ?, 0, 0, ?, ?)`
+      ).run(murId, d.nature, clamp(d.d), d.largeur, d.constructionId, d.murPorte ? 1 : 0)
     }
   })()
+}
+
+/** Les images de brèche que les murs à abattre d'un lieu portent en ce moment (chemins relatifs). */
+export function brechesDuLieu(placeId: number): string[] {
+  const out: string[] = []
+  for (const r of getDb()
+    .prepare(
+      `SELECT o.breche FROM ouverture o JOIN mur m ON m.id = o.mur_id
+        WHERE m.place_id = ? AND o.breche IS NOT NULL`
+    )
+    .all(placeId) as { breche: string }[]) {
+    const b = brecheEnBase(r.breche)
+    if (b) out.push(b.rel)
+  }
+  return out
+}
+
+/**
+ * Chaque mur à abattre du lieu reçoit sa brèche, retrouvée par son id de
+ * construction ; celui qui n'en a pas (ou plus) n'en garde aucune.
+ */
+export function poserBreches(placeId: number, breches: Map<string, BrecheEnBase>): void {
+  const db = getDb()
+  const lignes = db
+    .prepare(
+      `SELECT o.id, o.construction_id AS c, o.mur_porte AS mp FROM ouverture o JOIN mur m ON m.id = o.mur_id
+        WHERE m.place_id = ? AND (o.mur_porte = 1 OR o.breche IS NOT NULL)`
+    )
+    .all(placeId) as { id: number; c: string | null; mp: number }[]
+  for (const l of lignes) {
+    const b = l.mp && l.c ? breches.get(l.c) : undefined
+    db.prepare(`UPDATE ouverture SET breche = ? WHERE id = ?`).run(b ? JSON.stringify(b) : null, l.id)
+  }
 }

@@ -89,6 +89,12 @@ export interface OuvertureBatie {
   retourne?: boolean
   /** Les gonds à l'autre bout (l'image en miroir le long du mur). */
   miroir?: boolean
+  /**
+   * Un mur à abattre : le mur reste peint, entier, tant qu'il est fermé ; on
+   * l'ouvre en séance comme une porte, et la carte montre alors la brèche.
+   * Pas d'image de battant : `assetId` y est vide.
+   */
+  murPorte?: boolean
 }
 
 /** Un meuble, un tapis, un objet de décor. */
@@ -161,6 +167,22 @@ export interface OuvertureDerivee {
   nature: NatureOuverture
   d: number
   largeur: number
+  murPorte?: boolean
+}
+
+/**
+ * L'image d'un mur à abattre, mur à terre, telle que la construction la
+ * dessine à l'enregistrement : un morceau de la carte, et sa place en
+ * fractions de celle-ci.
+ */
+export interface BrecheExportee {
+  /** L'id de construction de l'ouverture. */
+  constructionId: string
+  png: Uint8Array
+  x: number
+  y: number
+  w: number
+  h: number
 }
 
 export interface CalqueDerive {
@@ -272,13 +294,18 @@ function troncon(pts: PointCase[], d0: number, d1: number): PointCase[] {
 /**
  * Ce qui reste plein d'un mur bâti une fois ses ouvertures percées : les
  * morceaux qu'on dessine. Une porte, ouverte ou fermée, est un trou dans la
- * maçonnerie ; c'est son battant qu'on pose dedans.
+ * maçonnerie ; c'est son battant qu'on pose dedans. Un mur à abattre, lui,
+ * reste plein — sauf `abattus`, ceux qu'on dessine à terre.
  */
-export function morceauxPleins(m: MurBati, ouvertures: OuvertureBatie[]): PointCase[][] {
+export function morceauxPleins(
+  m: MurBati,
+  ouvertures: OuvertureBatie[],
+  abattus: ReadonlySet<string> = new Set()
+): PointCase[][] {
   const L = longueur(m.pts)
   if (L <= 0) return []
   const trous = ouvertures
-    .filter((o) => o.murId === m.id)
+    .filter((o) => o.murId === m.id && (!o.murPorte || abattus.has(o.id)))
     .map((o) => intervalle(m, o))
     .sort((a, b) => a[0] - b[0])
   const out: PointCase[][] = []
@@ -301,6 +328,34 @@ export function placeOuverture(
   const u = m.pts[seg]
   const v = m.pts[seg + 1] ?? u
   return { centre: p, angle: Math.atan2(v[1] - u[1], v[0] - u[0]), largeur: b - a }
+}
+
+/**
+ * Le rectangle, en cases, que la brèche d'un mur à abattre occupe sur la
+ * carte : le trou dans le mur, avec de quoi y semer les gravats de part et
+ * d'autre. C'est ce morceau-là qu'on redessine mur à terre.
+ */
+export function cadreDeLaBreche(m: MurBati, o: OuvertureBatie): { x0: number; y0: number; x1: number; y1: number } {
+  const [a, b] = intervalle(m, o)
+  const pts = troncon(m.pts, a, b)
+  const marge = m.epaisseur / 2 + Math.max(0.6, m.epaisseur * 1.5)
+  let x0 = Infinity
+  let y0 = Infinity
+  let x1 = -Infinity
+  let y1 = -Infinity
+  for (const [x, y] of pts) {
+    x0 = Math.min(x0, x - marge)
+    y0 = Math.min(y0, y - marge)
+    x1 = Math.max(x1, x + marge)
+    y1 = Math.max(y1, y + marge)
+  }
+  return { x0, y0, x1, y1 }
+}
+
+/** Le tronçon de mur qu'un mur à abattre occupe, en cases. */
+export function tronconDeLOuverture(m: MurBati, o: OuvertureBatie): PointCase[] {
+  const [a, b] = intervalle(m, o)
+  return troncon(m.pts, a, b)
 }
 
 /**
@@ -353,7 +408,8 @@ export function deriverCalque(c: Construction): CalqueDerive {
       murConstructionId: m.id,
       nature: o.nature,
       d: (a + b) / 2 / Lf,
-      largeur: b - a
+      largeur: b - a,
+      ...(o.murPorte ? { murPorte: true } : {})
     })
   }
   return { murs, ouvertures }
@@ -594,7 +650,7 @@ export function lireConstruction(brut: unknown): Construction {
       texte(o?.id) &&
       texte(o?.murId) &&
       (o.nature === 'porte' || o.nature === 'vitre') &&
-      texte(o.assetId) &&
+      (texte(o.assetId) || (o.murPorte && o.nature === 'porte')) &&
       fini(o.d) &&
       fini(o.largeur) &&
       o.largeur > 0
@@ -607,7 +663,8 @@ export function lireConstruction(brut: unknown): Construction {
         d: Math.min(1, Math.max(0, o.d)),
         largeur: o.largeur,
         retourne: !!o.retourne,
-        miroir: !!o.miroir
+        miroir: !!o.miroir,
+        ...(o.murPorte && o.nature === 'porte' ? { murPorte: true, assetId: '' } : {})
       })
   }
   const objets: ObjetPose[] = []

@@ -2313,5 +2313,115 @@ export const MIGRATIONS: Migration[] = [
     CREATE UNIQUE INDEX idx_annexe_item ON annexe(session_id, item_id);
     CREATE INDEX idx_annexe_ord ON annexe(session_id, ord);
     `
+  },
+  {
+    id: 111,
+    /* La démarche d'un pion — les pas qu'on entend quand il marche. Sur la
+       fiche du personnage, pour qu'elle le suive de lieu en lieu ; sur le
+       pion, pour celui qui n'a pas de fiche. Vide : la démarche normale. */
+    sql: `
+    ALTER TABLE character ADD COLUMN pas TEXT;
+    ALTER TABLE pion ADD COLUMN pas TEXT;
+    `
+  },
+  {
+    id: 112,
+    /* Le mur à abattre : une ouverture de la construction qui reste un mur
+       tant qu'on ne l'a pas ouverte. breche : l'image du mur à terre et sa
+       place sur la carte (JSON : rel, x, y, w, h en fractions), dessinée à
+       l'enregistrement du plan. */
+    sql: `
+    ALTER TABLE ouverture ADD COLUMN mur_porte INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE ouverture ADD COLUMN breche TEXT;
+    `
+  },
+  {
+    id: 113,
+    /* Le nom d'une pièce écrit en long, tourné d'un quart de tour : un couloir
+       étroit le tient debout. Sur tous les plans, celui du MJ comme ceux des
+       joueurs. */
+    sql: `
+    ALTER TABLE place ADD COLUMN nom_vertical INTEGER NOT NULL DEFAULT 0;
+    `
+  },
+  {
+    id: 114,
+    sql: `
+    /* Les tables de dés du Paravent. Les types d'effets appartiennent à la
+       campagne : un « Choc » veut dire la même chose d'une séance à l'autre.
+       Groupes, tables et tirages appartiennent à leur séance et s'en vont
+       avec elle. Les lignes d'une table (plage, titre, description, effets)
+       vivent en JSON dans la table ; sortis : les lignes déjà sorties, pour
+       « Pas deux fois le même ». Un tirage garde le nom de sa table, qu'on la
+       supprime ou non. */
+    CREATE TABLE effet_type (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      campaign_id INTEGER NOT NULL REFERENCES campaign(id) ON DELETE CASCADE,
+      ord         INTEGER NOT NULL DEFAULT 0,
+      nom         TEXT NOT NULL,
+      couleur     TEXT NOT NULL DEFAULT 'gris',
+      prefixe     INTEGER NOT NULL DEFAULT 1,
+      explication TEXT NOT NULL DEFAULT ''
+    );
+    CREATE TABLE de_groupe (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      campaign_id INTEGER NOT NULL REFERENCES campaign(id) ON DELETE CASCADE,
+      session_id  INTEGER NOT NULL REFERENCES game_session(id) ON DELETE CASCADE,
+      ord         INTEGER NOT NULL DEFAULT 0,
+      nom         TEXT NOT NULL
+    );
+    CREATE INDEX idx_de_groupe ON de_groupe(session_id, ord);
+    CREATE TABLE de_table (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      campaign_id INTEGER NOT NULL REFERENCES campaign(id) ON DELETE CASCADE,
+      session_id  INTEGER NOT NULL REFERENCES game_session(id) ON DELETE CASCADE,
+      groupe_id   INTEGER NOT NULL REFERENCES de_groupe(id) ON DELETE CASCADE,
+      ord         INTEGER NOT NULL DEFAULT 0,
+      nom         TEXT NOT NULL,
+      note        TEXT NOT NULL DEFAULT '',
+      faces       INTEGER NOT NULL DEFAULT 20,
+      lignes      TEXT NOT NULL DEFAULT '[]',
+      sortis      TEXT NOT NULL DEFAULT '[]'
+    );
+    CREATE INDEX idx_de_table ON de_table(groupe_id, ord);
+    CREATE INDEX idx_de_table_session ON de_table(session_id);
+    CREATE TABLE de_tirage (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      session_id  INTEGER NOT NULL REFERENCES game_session(id) ON DELETE CASCADE,
+      table_id    INTEGER REFERENCES de_table(id) ON DELETE SET NULL,
+      table_nom   TEXT NOT NULL,
+      n           INTEGER NOT NULL,
+      titre       TEXT NOT NULL,
+      at          TEXT NOT NULL
+    );
+    CREATE INDEX idx_de_tirage ON de_tirage(session_id, id);
+    `
+  },
+  {
+    /*
+     * La fiche de campagne, figée par séance. Changer la liste des
+     * caractéristiques (ou des jauges, des compétences, des règles) vaut pour
+     * la séance ouverte et les suivantes ; les séances d'avant gardent la leur,
+     * telle qu'elle était. NULL : la séance suit la fiche de la campagne.
+     */
+    id: 115,
+    sql: `ALTER TABLE game_session ADD COLUMN sheet_spec TEXT;`
+  },
+  {
+    /*
+     * Les jets du MJ, lancés depuis le Paravent : au journal comme les autres,
+     * mais jamais dans les statistiques.
+     */
+    id: 116,
+    sql: `ALTER TABLE roll ADD COLUMN mj INTEGER NOT NULL DEFAULT 0;`
+  },
+  {
+    /*
+     * La compétence qu'un jet a utilisée : les utilisations par séance se
+     * comptent sur elle, et un renommage de la compétence ne casse pas le compte.
+     */
+    id: 117,
+    sql: `ALTER TABLE roll ADD COLUMN skill_key TEXT;
+          CREATE INDEX idx_roll_skill ON roll(session_id, character_id, skill_key);`
   }
 ]

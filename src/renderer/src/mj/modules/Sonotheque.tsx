@@ -10,7 +10,7 @@
  * réglage de celui qu'on a choisi.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useStore } from '../store'
+import { itemById, useStore } from '../store'
 import { arreterApercu, duree, ecouter, emojiDe, sonsDAilleurs, useSons, volumeApercu } from '../sons'
 import { BarreSon } from '../components/BarreSon'
 import { LieuxDuSon, type UsageSon } from '../components/LieuxDuSon'
@@ -30,6 +30,7 @@ import {
   IconVibre
 } from '../components/Icons'
 import { MOTIFS_VIBRATION, NATURES_SON, type MotifVibration, type NatureSon, type Son } from '@shared/types'
+import { EmblemeSon, fondSon, useImageSon } from '../components/EmblemeSon'
 
 const NATURES: NatureSon[] = ['ambiance', 'nappe', 'bruitage']
 /** La planche « tout », et celle des sons rangés nulle part. */
@@ -114,6 +115,8 @@ export function Sonotheque(): JSX.Element {
   const ordre = NATURES.flatMap((n) => visibles.filter((x) => x.nature === n))
   const pris = choix.filter((id) => liste.some((x) => x.id === id))
   const plusieurs = pris.length > 1
+  /** Tous les sons affichés sont pris : le bouton propose alors de les lâcher. */
+  const tousPris = plusieurs && ordre.every((x) => pris.includes(x.id))
 
   const prendre = (id: number, e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }, bascule = false): void => {
     setConfirmer(false)
@@ -126,7 +129,9 @@ export function Sonotheque(): JSX.Element {
         return
       }
     }
-    if (bascule || e.ctrlKey || e.metaKey) {
+    /* Une sélection de plusieurs sons est en cours : un clic simple coche ou
+       décoche la carte, sans lâcher les autres. Échap en sort. */
+    if (bascule || plusieurs || e.ctrlKey || e.metaKey) {
       const base = pris.length ? pris : choisi != null ? [choisi] : []
       const n = base.includes(id) ? base.filter((x) => x !== id) : [...base, id]
       setChoix(n)
@@ -365,6 +370,31 @@ export function Sonotheque(): JSX.Element {
                 Sans lieu
               </button>
             </div>
+            {ordre.length > 1 ? (
+              tousPris ? (
+                <button
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => {
+                    setChoix(choisi != null ? [choisi] : [])
+                    setConfirmer(false)
+                  }}
+                  title="Échap"
+                >
+                  Lâcher la sélection
+                </button>
+              ) : (
+                <button
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => {
+                    setConfirmer(false)
+                    setChoix(ordre.map((x) => x.id))
+                  }}
+                  title="Prendre tous les sons affichés, pour les supprimer d’un coup — Ctrl+A"
+                >
+                  Tout sélectionner
+                </button>
+              )
+            ) : null}
             <div className="spacer" />
             <input
               className="snd-cherche"
@@ -491,13 +521,15 @@ function SonsChoisis({
       <div className="snd-choisis-liste">
         {sons.map((x) => (
           <span key={x.id} className={`n-${x.nature}`}>
-            <span className="emo">{emojiDe(x)}</span>
+            <span className="emo">
+              <EmblemeSon son={x} />
+            </span>
             {x.nom || 'Sans nom'}
           </span>
         ))}
       </div>
       <p className="snd-aide">
-        Ctrl+clic ajoute ou retire un son, Maj+clic prend un intervalle, Ctrl+A tout ce qui est affiché, Échap lâche
+        Un clic coche ou décoche un son, Maj+clic prend un intervalle, Ctrl+A tout ce qui est affiché, Échap lâche
         la sélection.
       </p>
       <div className="snd-pied">
@@ -613,9 +645,11 @@ function CarteSon({
   onChoisir: (e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }, bascule?: boolean) => void
 }): JSX.Element {
   const d = son.fichiers[0]?.duree ?? null
+  const fond = fondSon(useImageSon(son))
   return (
     <div
-      className={`snd-carte n-${son.nature}${choisi ? ' on' : ''}${ecoute ? ' joue' : ''}${plusieurs ? ' multi' : ''}`}
+      className={`snd-carte n-${son.nature}${choisi ? ' on' : ''}${ecoute ? ' joue' : ''}${plusieurs ? ' multi' : ''}${fond.className}`}
+      style={fond.style}
       role="button"
       tabIndex={0}
       aria-pressed={choisi}
@@ -640,7 +674,9 @@ function CarteSon({
           }}
           onChange={() => undefined}
         />
-        <span className="emo">{emojiDe(son)}</span>
+        <span className="emo">
+          <EmblemeSon son={son} />
+        </span>
         <span className="nm">{son.nom || 'Sans nom'}</span>
         <button
           className="snd-lire"
@@ -678,6 +714,9 @@ function CarteSon({
    Le réglage d'un son
    ============================================================ */
 
+/** Sous-dossier où ranger les images collées sur la fiche d'un son. */
+const DOSSIER_IMAGES = 'Images son'
+
 function ReglageSon({
   son,
   planches,
@@ -688,6 +727,13 @@ function ReglageSon({
   onRetire: () => void
 }): JSX.Element {
   const s = useStore()
+  /* L'image collée va à côté du fichier son, dans « Images son ». */
+  const dossierImages = (x: Son): string | null => {
+    const rel = itemById(s.allItems, x.fichiers[0]?.itemId ?? null)?.relPath
+    if (!rel) return null
+    const dossier = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : ''
+    return dossier ? `${dossier}/${DOSSIER_IMAGES}` : DOSSIER_IMAGES
+  }
   const apercu = useSons((x) => x.apercu)
   const apercuFichier = useSons((x) => x.apercuFichier)
   /** Combien de téléphones ont reçu le dernier « Essayer » ; null avant. */
@@ -791,6 +837,8 @@ function ReglageSon({
 
         <IllustrationFiche
           allure="bloc"
+          collerAuClavier
+          dossierCollage={dossierImages(son)}
           imageItemId={son.imageItemId}
           nom={son.nom}
           onChanger={(id) => void regler({ imageItemId: id })}

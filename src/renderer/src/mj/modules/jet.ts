@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { templateOf, useStore } from '../store'
-import type { SkillSpec } from '@shared/types'
+import type { StatSpec } from '@shared/types'
 import { modificateur } from '@shared/jet'
 import { bonusDuJet, sommeBonus, type LigneBonus } from '@shared/modifs'
 
@@ -25,10 +25,10 @@ export function useSaisieJet(): {
   perso: ReturnType<typeof useStore.getState>['characters'][number] | null
   charId: number | null
   setCharId: (id: number) => void
-  caracs: SkillSpec[]
+  caracs: StatSpec[]
   caracKey: string
   setCaracKey: (k: string) => void
-  carac: SkillSpec | null
+  carac: StatSpec | null
   valeurDe: (key: string) => number
   /** Ce que le jet ajoute au dé : le modificateur de la carac, plus ses bonus et malus. */
   bonusDe: (key: string) => number
@@ -65,8 +65,8 @@ export function useSaisieJet(): {
    * maison n'appuie pas les jets sur les compétences — un d20, la carac du
    * personnage, et rien d'autre à choisir.
    */
-  const caracs: SkillSpec[] = useMemo(
-    () => (tpl?.spec.stats ?? []).map((st) => ({ key: st.key, label: st.label })),
+  const caracs: StatSpec[] = useMemo(
+    () => (tpl?.spec.stats ?? []).map((st) => ({ key: st.key, label: st.label, code: st.code })),
     [tpl]
   )
 

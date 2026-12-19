@@ -116,7 +116,7 @@ function DeTombe({ d, onVu }: { d: DeSurTable; onVu?: (id: number) => void }): J
   return (
     <div className={`des-table-de c-${d.couleur ?? 'neutral'}`}>
       <span className="des-table-qui">
-        <b>{d.perso || d.joueur}</b> · {d.carac}
+        <b>{d.perso || d.joueur}</b> · {d.competence?.nom ?? d.carac}
       </span>
       <D20
         valeur={d.de}
@@ -128,7 +128,14 @@ function DeTombe({ d, onVu }: { d: DeSurTable; onVu?: (id: number) => void }): J
       />
       <span className={`des-table-calc${pose ? ' vu' : ''}`}>
         {d.de} {signe(d.bonus)} {d.code ?? ''} = <b>{d.total}</b>
+        {d.competence ? <span className="des-comp-seuil"> · seuil {d.competence.seuil}</span> : null}
       </span>
+      {/* Un jet de compétence : le verdict éclate une fois le dé posé. */}
+      {d.competence ? (
+        <span className={`des-comp-verdict ${d.competence.reussi ? 'ok' : 'ko'}${pose ? ' vu' : ''}`}>
+          {d.competence.reussi ? 'Réussi' : 'Raté'}
+        </span>
+      ) : null}
       {onVu ? (
         <button className="des-table-vu" onClick={() => onVu(d.id)}>
           Vu

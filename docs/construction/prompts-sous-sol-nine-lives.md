@@ -143,3 +143,37 @@ DOORS, left to right, top to bottom:
 | 4 | `porte-capitonnee` | Porte capitonnée | porte |
 | 5 | `porte-cave-pourrie` | Porte de cave pourrie | porte |
 | 6 | `porte-art-deco` | Porte double Art déco | porte |
+
+## 3. `lot 77.png` — Rosalind en squelette ✅
+
+Une image seule (1254 × 1254), couchée sur le dos et vue de dessus : `squelette-rosalind`,
+« Squelette en robe des années 20 », 0,35 case de large (la longueur du `squelette-soldat`).
+`corps-rosalind`, assise, reste au catalogue. Le générateur avait peint un liseré rouge
+sombre au bord des franges : `bordRouge: 30` dans `decouper.ts` le ramène au gris.
+
+```
+Create ONE image, 1024x1024, a single asset for a top-down tabletop RPG battle map of a
+1920s prohibition speakeasy walled up for a hundred years (realistic hand-painted
+digital art, finely detailed, like premium battle map assets, eerie and melancholic
+but not gory).
+
+BACKGROUND: solid pure magenta (#FF00FF) everywhere around the item. ABSOLUTELY NO
+pink, magenta, purple or violet inside the item.
+
+CAMERA: strictly orthographic, seen from DIRECTLY ABOVE (90°), as if looking down from
+the ceiling, no perspective, no front view, no three-quarter view. Flat even lighting
+from directly above: NO cast shadow, NO glow. No text, no letters, no numbers, no
+logos, no grid.
+
+ITEM: the SKELETON of a young woman from the 1920s, LYING ON HER BACK on the floor,
+seen from above: arms along her body, one bony hand resting on her ribcage and closed,
+legs straight, slightly apart. Clean aged bones, ivory to yellowish brown, the skull
+facing up, ribs visible through the torn dress, no skin, no flesh. Remains of short
+dark brown hair in a 1920s bob still clinging to the skull, compact and close to the
+head, with no loose strands floating out. A faded jade green flapper dress with
+tarnished beads and a fringed hem, torn, full of holes and dusty, hanging loose over
+the bones. A long string of pearls around the neck bones, broken, a few pearls
+scattered on the floor just beside her (touching or very close to the body). T-strap
+1920s shoes on the foot bones. A thin layer of grey dust and a few cobwebs on her.
+The whole body fills most of the image, head at the top.
+```

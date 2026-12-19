@@ -4437,6 +4437,9 @@ input[type='range']::-webkit-slider-thumb {
 .fiche-qui .mene.sans-joueur {
   color: var(--text-faint);
 }
+.fiche-qui .mene.demarche select {
+  font-size: 12px;
+}
 
 /* Les blocs qui suivent le portrait : états, notes, butin. */
 .bloc {
@@ -4716,39 +4719,46 @@ input[type='range']::-webkit-slider-thumb {
   color: var(--text-faint);
 }
 
-/* Les jauges : en bandeau sous les caractéristiques, valeur lisible de loin. */
+/* Les jauges : en bandeau sous les caractéristiques, valeur lisible de loin.
+   Chacune à sa hauteur naturelle (la colonne peut être plus haute qu'elles :
+   sans `align-content: start`, les cartes s'étiraient en grands blocs vides),
+   teintée de sa couleur. */
 .jauges {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(164px, 1fr));
   gap: 10px;
+  align-content: start;
+  align-items: start;
 }
 .jauge {
-  background: var(--sunk);
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  padding: 9px 11px 10px;
+  background: color-mix(in oklab, var(--g, var(--text-faint)) 9%, var(--sunk));
+  border: 1px solid color-mix(in oklab, var(--g, var(--line)) 32%, var(--line));
+  border-radius: 9px;
+  padding: 10px 12px 12px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 3px 8px;
+  gap: 4px 8px;
   align-items: center;
 }
 .jauge .nm {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: color-mix(in oklab, var(--g, var(--text-dim)) 65%, var(--text));
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.jauge .vl {
+.jauge .jg-val {
   font-family: 'IBM Plex Mono', monospace;
   font-variant-numeric: tabular-nums;
   font-size: 21px;
   font-weight: 600;
   line-height: 1;
 }
-.jauge .vl small {
+.jauge .jg-val small {
   font-size: 11px;
   font-weight: 400;
   color: var(--text-faint);
@@ -4759,8 +4769,28 @@ input[type='range']::-webkit-slider-thumb {
 }
 .jauge .bar {
   grid-column: 1 / -1;
-  margin-top: 4px;
+  margin-top: 6px;
+  height: 8px;
 }
+.jauge .bar i {
+  box-shadow: 0 0 8px color-mix(in oklab, var(--g, transparent) 45%, transparent);
+}
+/* La teinte de chaque jauge, pour sa carte entière. */
+.jauge.g-blood { --g: var(--blood); }
+.jauge.g-iris { --g: var(--iris); }
+.jauge.g-brass { --g: var(--brass); }
+.jauge.g-moss { --g: var(--moss); }
+.jauge.g-orange { --g: var(--orange); }
+.jauge.g-argile { --g: var(--argile); }
+.jauge.g-olive { --g: var(--olive); }
+.jauge.g-fougere { --g: var(--fougere); }
+.jauge.g-jade { --g: var(--jade); }
+.jauge.g-azur { --g: var(--azur); }
+.jauge.g-ardoise { --g: var(--ardoise); }
+.jauge.g-outremer { --g: var(--outremer); }
+.jauge.g-amethyste { --g: var(--amethyste); }
+.jauge.g-prune { --g: var(--prune); }
+.jauge.g-bruyere { --g: var(--bruyere); }
 .bar {
   height: 6px;
   border-radius: 4px;
@@ -9066,8 +9096,8 @@ input[type='range']::-webkit-slider-thumb {
    d'une section à moitié vide. */
 .skills-liste {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 0 18px;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
   align-content: start;
 }
 .skills-liste .rien {
@@ -9098,6 +9128,209 @@ input[type='range']::-webkit-slider-thumb {
 }
 .skill .rendre:hover {
   background: var(--sunk);
+  color: var(--blood);
+}
+
+/* Une compétence prise, en carte — comme sur le téléphone : l'image en
+   bandeau, le nom posé dessus, puis le jet et l'effet. Le « Rendre » attend
+   le survol, comme avant. */
+.skill-carte {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.skill-carte.epuisee .sc-visuel {
+  filter: grayscale(0.85) brightness(0.7);
+}
+.skill-carte .sc-visuel {
+  position: relative;
+  /* Les images de compétence sont carrées : on les voit en entier. */
+  aspect-ratio: 1 / 1;
+  flex: none;
+  background: var(--sunk);
+}
+.skill-carte .sc-visuel img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.skill-carte .sc-visuel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(8, 10, 12, 0.92), rgba(8, 10, 12, 0.1) 30%, transparent 45%);
+  pointer-events: none;
+}
+.skill-carte .sc-sans {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font: 600 54px Georgia, serif;
+  color: var(--text-faint);
+}
+.skill-carte .sc-nom {
+  position: absolute;
+  z-index: 1;
+  left: 12px;
+  right: 52px;
+  bottom: 8px;
+  font: 600 15px Georgia, serif;
+  color: #f3ead8;
+  line-height: 1.2;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+.skill-carte .sc-usages {
+  position: absolute;
+  z-index: 1;
+  right: 10px;
+  bottom: 9px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: rgba(8, 10, 12, 0.7);
+  border: 1px solid var(--brass-line);
+  font: 600 11px 'IBM Plex Mono', monospace;
+  color: #f0d193;
+}
+.skill-carte .sc-usages.zero {
+  border-style: dashed;
+  color: #9a9a9a;
+}
+.skill-carte .rendre {
+  position: absolute;
+  z-index: 1;
+  top: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: rgba(8, 10, 12, 0.7);
+  color: #d8d2c4;
+  font-size: 11px;
+  line-height: 1;
+  opacity: 0;
+}
+.skill-carte:hover .rendre,
+.skill-carte:focus-within .rendre {
+  opacity: 1;
+}
+.skill-carte .rendre:hover {
+  color: var(--blood);
+}
+.skill-carte .sc-corps {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 9px 12px 11px;
+  min-width: 0;
+}
+.skill-carte .sc-jet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.skill-carte .sc-jet b {
+  font-family: 'IBM Plex Mono', monospace;
+  color: var(--text);
+}
+.skill-carte .sc-seuil {
+  margin-left: auto;
+  color: var(--brass);
+  font-size: 11.5px;
+}
+.skill-carte .sc-valeur {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.skill-carte .sc-valeur input {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12.5px;
+  font-weight: 600;
+  width: 44px;
+  background: none;
+  border: 0;
+  border-bottom: 1px dotted var(--line);
+  padding: 0;
+}
+.skill-carte .sc-valeur .go {
+  border-radius: 3px;
+  padding: 0 4px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--brass);
+}
+.skill-carte .sc-effet {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-dim);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.skill-carte .sc-desc {
+  font-style: italic;
+  color: var(--text-faint);
+}
+/* Réussi en vert, raté en rouge : ce que le jet tranche, d'un coup d'œil. */
+.skill-carte .sc-issues {
+  display: grid;
+  gap: 6px;
+}
+.skill-carte .sc-issue {
+  display: grid;
+  gap: 2px;
+  padding: 6px 9px;
+  border-left: 3px solid;
+  border-radius: 0 6px 6px 0;
+}
+.skill-carte .sc-issue span {
+  font: 700 10px 'IBM Plex Mono', monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.skill-carte .sc-issue p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+/* « Raté : la carte reste muette » : détaché de « Raté : », il prend sa majuscule. */
+.skill-carte .sc-issue p::first-letter {
+  text-transform: uppercase;
+}
+.skill-carte .sc-issue small {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.skill-carte .sc-issue.reussi {
+  border-color: var(--moss);
+  background: color-mix(in oklab, var(--moss) 12%, transparent);
+}
+.skill-carte .sc-issue.reussi span {
+  color: var(--moss);
+}
+.skill-carte .sc-issue.rate {
+  border-color: var(--blood);
+  background: color-mix(in oklab, var(--blood) 12%, transparent);
+}
+.skill-carte .sc-issue.rate span {
   color: var(--blood);
 }
 
@@ -11045,6 +11278,19 @@ input[type='range']::-webkit-slider-thumb {
   border: 0;
   border-top: 1px solid var(--line-soft);
   margin: 4px 6px;
+}
+.menu-pion-pas {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 9px;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.menu-pion-pas select {
+  margin-left: auto;
+  min-width: 0;
+  font-size: 12px;
 }
 
 /* La jauge qui tient lieu de santé mentale, dans l'en-tête des jauges — même
@@ -13658,9 +13904,14 @@ input[type='range']::-webkit-slider-thumb {
   color: var(--text-faint);
   opacity: 0.55;
 }
-.murs-pieces .pc-crayon:hover {
+.murs-pieces .pc-crayon:hover,
+.murs-pieces .pc-crayon[aria-pressed='true'] {
   opacity: 1;
   color: var(--brass-ink);
+}
+/* Le pivot allumé : le nom de la pièce s'écrit à la verticale. */
+.murs-pieces .pc-crayon[aria-pressed='true'] svg {
+  transform: rotate(90deg);
 }
 .murs-pieces .pc-crayon svg {
   width: 13px;
@@ -21755,6 +22006,32 @@ button.fdc-vig:hover {
 .cache-mj-oeil + .search {
   margin-left: 0;
 }
+/* Mode développeur : « Synchroniser le projet », juste à gauche de l'œil. C'est
+   lui qui pousse alors l'œil et la recherche à droite. */
+.synchro-dev {
+  flex: none;
+  margin-left: auto;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--raised);
+  color: var(--text-dim);
+  font-size: 12px;
+  white-space: nowrap;
+  transition: color 0.12s, border-color 0.12s, background 0.12s;
+}
+.synchro-dev:hover:not(:disabled) {
+  color: var(--brass-ink);
+  border-color: var(--brass);
+  background: var(--brass-wash);
+}
+.synchro-dev:disabled {
+  opacity: 0.6;
+}
+.synchro-dev + .cache-mj-oeil {
+  margin-left: 0;
+}
 .cache-mj-oeil:hover {
   color: var(--brass-ink);
   border-color: var(--brass);
@@ -25112,7 +25389,9 @@ button.fdc-vig:hover {
   position: absolute;
   top: 10px;
   right: 10px;
-  z-index: 3;
+  /* Au premier plan : les calques de la carte (encart, fenêtres, dés, menus
+     des meubles) montent jusqu'à 30 ; la barre reste toujours par-dessus. */
+  z-index: 50;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -29442,4 +29721,787 @@ button.at-titre:hover {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+/* L'outil « Meubles » armé : la barre ne garde que son bouton, en bas à gauche
+   de la carte, pour ne cacher aucun meuble du coin d'en haut. */
+.pupitre .pu-outils.reduit,
+.pupitre .pu-avec-tableau:not(:has(> .tableau)) > .pu-outils.reduit {
+  top: auto;
+  right: auto;
+  bottom: 10px;
+  left: 10px;
+  max-height: none;
+  background: color-mix(in srgb, var(--sunk) 90%, transparent);
+}
+.pupitre .pu-outils.reduit > :not(.pu-meubles) {
+  display: none;
+}
+/* Affichage › Barre d'outils décochée : la barre s'efface de la carte. */
+.pupitre .pu-outils[hidden] {
+  display: none;
+}
+
+/* La vignette d'un son à la place de son emoji (EmblemeSon) : même place, carrée. */
+.emo > .emo-img {
+  display: block;
+  width: 1.45em;
+  height: 1.45em;
+  margin: 0 auto;
+  object-fit: cover;
+  border-radius: 4px;
+}
+
+/* Une carte ou une tuile de son couverte par son image (fondSon) : l'image
+   remplit tout, un voile sombre garde le nom lisible ; l'emoji s'efface. */
+.snd-carte.a-fond,
+.spx-tuile.a-fond {
+  background-image:
+    linear-gradient(to top, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.4) 55%, rgba(0, 0, 0, 0.15)),
+    var(--fond-son);
+  background-size: cover;
+  background-position: center;
+  color: #fff;
+}
+.snd-carte.a-fond .emo,
+.spx-tuile.a-fond .emo {
+  display: none;
+}
+.snd-carte.a-fond .nm,
+.spx-tuile.a-fond .nm {
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+.snd-carte.a-fond .meta,
+.spx-tuile.a-fond .ou {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+/* « Ajouter bonus et malus » du Paravent : les joueurs en boutons, puis le
+   même formulaire que sur la fiche d'un pion. */
+.ajout-bm {
+  width: min(440px, 100%);
+}
+.ajout-bm-qui {
+  display: grid;
+  gap: 6px;
+}
+.ajout-bm-joueurs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+/* ============================================================
+   Tables de dés — les effets, le Paravent, les Paramètres
+   Les couleurs se mêlent au thème : lisibles sur le papier comme dans le noir.
+   ============================================================ */
+.td-eff {
+  --td-c: #7d8589;
+  display: inline-block;
+  margin: 2px 6px 2px 0;
+  padding: 2px 9px;
+  border: 1px solid color-mix(in srgb, var(--td-c) 45%, var(--line));
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--td-c) 14%, var(--surface));
+  color: color-mix(in srgb, var(--td-c) 70%, var(--text));
+  font-size: 13px;
+  line-height: 1.4;
+}
+.td-eff b {
+  font-weight: 600;
+}
+.td-eff-rouge { --td-c: #c4553f; }
+.td-eff-ambre { --td-c: #c9962a; }
+.td-eff-vert { --td-c: #4f8f4b; }
+.td-eff-bleu { --td-c: #4f7fb0; }
+.td-eff-violet { --td-c: #8a6cc0; }
+.td-eff-gris { --td-c: #7d8589; }
+.td-eff-sans {
+  border-color: transparent;
+  background: none;
+  color: var(--text-faint);
+  padding-left: 0;
+}
+.td-pastille {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--td-c) 60%, var(--line));
+  background: var(--td-c);
+  vertical-align: middle;
+}
+.td-note-p {
+  margin: 0 0 6px;
+}
+.td-note-p:last-child {
+  margin-bottom: 0;
+}
+.td-long {
+  width: min(560px, 64vw);
+  resize: vertical;
+  line-height: 1.4;
+  font: inherit;
+}
+.td-couleurs {
+  display: inline-flex;
+  gap: 4px;
+}
+.td-couleur {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+.td-couleur.on {
+  border-color: var(--brass);
+}
+.td-groupe {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.td-groupe-tete {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.td-table-ed {
+  border-top: 1px solid var(--line-soft);
+  padding-top: 6px;
+}
+.td-table-tete {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.td-table-nom {
+  flex: 1 1 auto;
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.td-table-info {
+  color: var(--text-faint);
+  font-size: 12px;
+}
+.td-editeur {
+  display: grid;
+  gap: 8px;
+  padding: 6px 0 4px 18px;
+}
+.td-lignes {
+  display: grid;
+  gap: 6px;
+}
+.td-ligne {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  background: var(--raised);
+}
+.td-plage {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.td-plage .sm-num {
+  width: 56px;
+}
+.td-ligne-corps {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.td-ligne-corps .td-long {
+  width: 100%;
+}
+.td-effet-ed {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.td-effet-ed input[type='text'] {
+  flex: 1 1 auto;
+}
+.td-avertir {
+  margin: 0;
+  color: var(--brass-ink);
+  font-size: 12px;
+}
+/* ---- au Paravent ---- */
+.td-fil {
+  display: grid;
+  gap: 12px;
+}
+.td-fil-groupe {
+  display: grid;
+  gap: 6px;
+}
+.td-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.td-chip {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.td-chip:hover {
+  border-color: var(--brass-line);
+}
+.td-chip.on {
+  border-color: var(--brass);
+  background: var(--brass);
+  color: var(--surface);
+  font-weight: 600;
+}
+.td-lecture {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+.td-note {
+  padding: 8px 12px;
+  border-left: 3px solid var(--brass-line);
+  border-radius: 4px;
+  background: var(--brass-wash);
+  color: var(--text-dim);
+  font-size: 14px;
+}
+.td-lancer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: center;
+}
+.td-bouton {
+  padding: 9px 20px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.td-opt {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--text-dim);
+  font-size: 13px;
+  cursor: pointer;
+}
+.td-resultat {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  min-height: 110px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--raised);
+}
+/* La petite scène où tombe le d20 : il entre par le haut à gauche, rognée
+   par le cadre, et se pose au fond. */
+.td-de {
+  flex: 0 0 104px;
+  height: 92px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 0 6px 4px 0;
+  overflow: hidden;
+  border-radius: 8px;
+  background: radial-gradient(ellipse at 60% 85%, color-mix(in oklab, var(--brass) 14%, transparent), transparent 70%);
+  --d20-taille: 68px;
+}
+.td-de-vide {
+  align-self: center;
+  margin: 0 auto;
+  font: 700 30px Georgia, serif;
+  color: var(--text-faint);
+}
+.td-res {
+  min-width: 0;
+}
+.td-res h4 {
+  margin: 2px 0 6px;
+  font: 600 19px Georgia, serif;
+}
+.td-res p {
+  margin: 0 0 8px;
+}
+.td-attente {
+  color: var(--text-faint);
+  font-style: italic;
+}
+.td-complete {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.td-complete td {
+  padding: 6px 8px;
+  border-top: 1px solid var(--line-soft);
+  vertical-align: top;
+}
+.td-complete tr.tiree td {
+  background: var(--brass-wash);
+}
+.td-num {
+  display: inline-block;
+  min-width: 26px;
+  color: var(--brass);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.td-complete td.td-num {
+  display: table-cell;
+  width: 52px;
+}
+.td-historique ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.td-historique li {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.td-quand {
+  display: block;
+  color: var(--text-faint);
+  font-size: 11px;
+}
+.td-legende summary {
+  color: var(--text-dim);
+  font-size: 13px;
+  cursor: pointer;
+}
+.td-legende-un {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 8px;
+  font-size: 13px;
+}
+.td-legende-un .td-pastille {
+  margin-top: 3px;
+  flex: none;
+}
+
+/* ============================================================
+   La fiche compétence (FicheCompetence.tsx) — dans la fiche de campagne
+   ============================================================ */
+.fc-comp {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.fc-comp:hover .fc-comp-nom b {
+  color: var(--brass);
+}
+.fc-comp-img {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 6px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--sunk);
+  border: 1px solid var(--line-soft);
+  color: var(--text-faint);
+  font-size: 20px;
+  font-weight: 600;
+}
+.fc-comp-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.fc-comp-texte {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.fc-comp-nom {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.fc-comp-nom b {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fc-comp-nom em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+.fc-comp-desc {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-dim);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.fc-comp-desc.vide {
+  color: var(--text-faint);
+  font-style: italic;
+}
+.fc-comp-jet {
+  flex: none;
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  font: 600 10.5px 'IBM Plex Mono', monospace;
+  letter-spacing: 0.04em;
+}
+.fc-comp-jet .or {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--brass-wash, var(--raised));
+  border: 1px solid var(--brass-line, var(--line));
+  color: var(--brass);
+}
+.fc-comp-jet .vide {
+  color: var(--text-faint);
+  font-weight: 400;
+}
+.fc-comp-jet .gain {
+  color: var(--moss);
+}
+.modal.fiche-comp {
+  width: min(680px, 94vw);
+}
+.fiche-comp .body {
+  display: grid;
+  gap: 16px;
+}
+.fcp-haut {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: 14px;
+  align-items: start;
+}
+.fcp-image {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 4 / 3;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 8px;
+  border: 1px dashed var(--line);
+  background: var(--sunk);
+  color: var(--text-faint);
+  cursor: pointer;
+}
+.fcp-image:hover {
+  border-color: var(--brass);
+}
+.fcp-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.fcp-image span {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.fcp-ligne .fcp-aide {
+  font-size: 11.5px;
+  color: var(--text-faint);
+}
+.fcp-image .fcp-coller {
+  font-size: 11px;
+  opacity: 0.75;
+}
+.fcp-description {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.fcp-description textarea {
+  width: 100%;
+}
+.fcp-bloc {
+  display: grid;
+  gap: 8px;
+}
+.fcp-ligne {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.fcp-ligne .input {
+  width: auto;
+}
+.fcp-ligne .input.n {
+  width: 64px;
+}
+.fcp-ligne .v {
+  min-width: 26px;
+  text-align: center;
+}
+.fcp-ligne .v.plus {
+  color: var(--moss);
+}
+.fcp-ligne .v.moins {
+  color: var(--blood);
+}
+.fcp-case {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+/* Elle s'ouvre depuis la fiche de campagne (.scrim.plein, 95) : au-dessus d'elle. */
+.scrim.fcp-scrim {
+  z-index: 100;
+}
+/* Le bouton d'ajout des compétences, au bout de l'en-tête de la liste. */
+.fc-ajout-comp {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+/* « 13 personnages suivent cette fiche » : un clic dit lesquels. */
+.fc-qui {
+  display: inline;
+}
+.fc-qui summary {
+  display: inline;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.fc-qui-liste {
+  display: grid;
+  gap: 3px;
+  margin: 6px 0;
+  max-height: 120px;
+  overflow-y: auto;
+}
+.fc-qui-liste em {
+  font-style: normal;
+  color: var(--text-faint);
+}
+/* Au-dessus des caractéristiques : quel champ reçoit l'abrégé, lequel le nom complet. */
+.fc-tete-colonnes,
+.fc-tete-colonnes:hover {
+  background: none;
+  border-color: transparent;
+  padding-bottom: 0;
+}
+.fc-tete-colonnes .poignee {
+  visibility: hidden;
+}
+.fc-code-tete,
+.fc-nom-tete {
+  font: 600 9.5px 'IBM Plex Mono', monospace;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+.fc-code-tete {
+  width: 52px;
+  flex: none;
+  text-align: center;
+}
+/* Les caractéristiques archivées : grisées, sous la liste, avec « Rétablir ». */
+.fc-archives {
+  display: grid;
+  gap: 2px;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line-soft);
+}
+.fc-archives .eyebrow {
+  padding: 0 6px 4px;
+}
+.fc-archivee {
+  opacity: 0.5;
+}
+.fc-archivee:hover {
+  opacity: 0.85;
+}
+.fc-archivee .poignee {
+  visibility: hidden;
+}
+.fc-archivee .nom {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  text-decoration: line-through;
+  text-decoration-color: var(--text-faint);
+}
+
+/* ---------- le jet de dés du MJ, au Paravent ---------- */
+.modal.jet-mj {
+  width: min(540px, 94vw);
+}
+.jet-mj .jm-sous {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.jet-mj .body {
+  display: grid;
+  gap: 12px;
+}
+.jet-mj .jr-bloc {
+  display: grid;
+  gap: 6px;
+}
+.jet-mj .rien {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+.jet-mj .jr-opt {
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: 12.5px;
+}
+.jet-mj .jr-caracs {
+  max-height: 120px;
+}
+.jet-mj .jm-pnj {
+  max-width: 320px;
+}
+.jm-lancer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.jm-formule {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 13px;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Le mini-écran : un tapis sombre où le d20 tombe, le total à côté. */
+.jm-ecran {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: end;
+  height: 200px;
+  padding: 0 18px 14px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background:
+    radial-gradient(ellipse at 40% 90%, color-mix(in oklab, var(--brass) 18%, transparent), transparent 65%),
+    #14110d;
+  --d20-taille: 112px;
+}
+.jm-de {
+  justify-self: end;
+}
+/* Sans PNJ, le dé reste en or : la classe c-neutral le grisait. */
+.jm-de.jm-or {
+  --pion-ring: #d8a94a;
+}
+.jm-total {
+  align-self: center;
+  justify-self: start;
+  display: grid;
+  gap: 2px;
+  padding-left: 18px;
+  color: #f3ead8;
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity 0.25s ease-out,
+    transform 0.25s ease-out;
+}
+.jm-total.on {
+  opacity: 1;
+  transform: none;
+}
+.jm-total .num {
+  font-size: 18px;
+  color: #cdbf9f;
+}
+.jm-total b.num {
+  font: 800 44px 'Segoe UI', system-ui, sans-serif;
+  color: #f3ead8;
+}
+.jm-total small {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #9a8e76;
+}
+.jm-attente {
+  grid-column: 1 / -1;
+  align-self: center;
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  color: #9a8e76;
+}
+/* Au journal : un jet du MJ se dit hors statistiques. */
+.jr-mj {
+  font-size: 11px;
+  color: var(--text-faint);
 }

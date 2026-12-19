@@ -28,15 +28,89 @@ function duree(g: Genre, n: number): DureeModif {
   return { genre: g, reste: Math.max(1, Math.round(n)) }
 }
 
-export function BonusMalus({ ch, stats }: { ch: Character; stats: StatSpec[] }): JSX.Element {
-  const s = useStore()
-  const modifs = ch.data.modifs ?? []
-  const [ouvert, setOuvert] = useState(false)
+/**
+ * Le formulaire d'un bonus ou malus neuf : la valeur, la raison, sur quel jet,
+ * combien de temps. Partagé par la fiche d'un pion et par « Ajouter bonus et
+ * malus » du Paravent, qui le pose sur plusieurs joueurs d'un coup.
+ * `modif()` rend le bonus prêt à poser (sans id : un par fiche), ou `null`
+ * tant que la valeur est nulle ; `vider()` remet la raison à blanc.
+ */
+export function useFormModif(
+  stats: StatSpec[],
+  onEntree: () => void
+): { champs: JSX.Element; modif: () => Omit<Modif, 'id'> | null; vider: () => void } {
   const [valeur, setValeur] = useState(1)
   const [raison, setRaison] = useState('')
   const [carac, setCarac] = useState<string>('')
   const [genre, setGenre] = useState<Genre>('prochain')
   const [n, setN] = useState(2)
+
+  const modif = (): Omit<Modif, 'id'> | null =>
+    valeur
+      ? {
+          valeur,
+          raison: raison.trim() || (valeur > 0 ? 'Bonus' : 'Malus'),
+          caracKey: carac || null,
+          duree: duree(genre, n)
+        }
+      : null
+
+  const champs = (
+    <>
+      <span className="ligne">
+        <button className="btn btn-sm btn-ico" onClick={() => setValeur((v) => (v - 1 === 0 ? -1 : v - 1))} aria-label="Moins">
+          −
+        </button>
+        <b className={`num v ${valeur > 0 ? 'plus' : 'moins'}`}>{signe(valeur)}</b>
+        <button className="btn btn-sm btn-ico" onClick={() => setValeur((v) => (v + 1 === 0 ? 1 : v + 1))} aria-label="Plus">
+          +
+        </button>
+        <input
+          className="input"
+          placeholder={valeur > 0 ? 'Béni, inspiré…' : 'Blessé, épuisé…'}
+          value={raison}
+          onChange={(e) => setRaison(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && onEntree()}
+          autoFocus
+        />
+      </span>
+      <span className="ligne">
+        <select className="input" value={carac} onChange={(e) => setCarac(e.target.value)} aria-label="Sur quel jet">
+          <option value="">Tous les jets</option>
+          {stats.map((st) => (
+            <option key={st.key} value={st.key}>
+              {st.label}
+            </option>
+          ))}
+        </select>
+        <select className="input" value={genre} onChange={(e) => setGenre(e.target.value as Genre)} aria-label="Combien de temps">
+          {DUREES.map((d) => (
+            <option key={d.k} value={d.k}>
+              {d.l}
+            </option>
+          ))}
+        </select>
+        {genre === 'jets' || genre === 'tours' ? (
+          <input
+            className="input n"
+            type="number"
+            min={1}
+            value={n}
+            onChange={(e) => setN(Number(e.target.value))}
+            aria-label={genre === 'jets' ? 'Combien de jets' : 'Combien de tours'}
+          />
+        ) : null}
+      </span>
+    </>
+  )
+  return { champs, modif, vider: () => setRaison('') }
+}
+
+export function BonusMalus({ ch, stats }: { ch: Character; stats: StatSpec[] }): JSX.Element {
+  const s = useStore()
+  const modifs = ch.data.modifs ?? []
+  const [ouvert, setOuvert] = useState(false)
+  const form = useFormModif(stats, () => void ajouter())
 
   const nomCarac = (k: string | null): string => {
     if (k == null) return 'tous les jets'
@@ -57,17 +131,11 @@ export function BonusMalus({ ch, stats }: { ch: Character; stats: StatSpec[] }):
     await window.jdr.characters.setModifs(ch.id, liste)
     await s.refreshCharacters()
   }
-  const ajouter = async (): Promise<void> => {
-    if (!valeur) return
-    const m: Modif = {
-      id: crypto.randomUUID(),
-      valeur,
-      raison: raison.trim() || (valeur > 0 ? 'Bonus' : 'Malus'),
-      caracKey: carac || null,
-      duree: duree(genre, n)
-    }
-    await ecrire([...modifs, m])
-    setRaison('')
+  async function ajouter(): Promise<void> {
+    const m = form.modif()
+    if (!m) return
+    await ecrire([...modifs, { id: crypto.randomUUID(), ...m }])
+    form.vider()
     setOuvert(false)
   }
 
@@ -104,50 +172,7 @@ export function BonusMalus({ ch, stats }: { ch: Character; stats: StatSpec[] }):
       ) : null}
       {ouvert ? (
         <div className="dp-modif-neuf">
-          <span className="ligne">
-            <button className="btn btn-sm btn-ico" onClick={() => setValeur((v) => (v - 1 === 0 ? -1 : v - 1))} aria-label="Moins">
-              −
-            </button>
-            <b className={`num v ${valeur > 0 ? 'plus' : 'moins'}`}>{signe(valeur)}</b>
-            <button className="btn btn-sm btn-ico" onClick={() => setValeur((v) => (v + 1 === 0 ? 1 : v + 1))} aria-label="Plus">
-              +
-            </button>
-            <input
-              className="input"
-              placeholder={valeur > 0 ? 'Béni, inspiré…' : 'Blessé, épuisé…'}
-              value={raison}
-              onChange={(e) => setRaison(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && void ajouter()}
-              autoFocus
-            />
-          </span>
-          <span className="ligne">
-            <select className="input" value={carac} onChange={(e) => setCarac(e.target.value)} aria-label="Sur quel jet">
-              <option value="">Tous les jets</option>
-              {stats.map((st) => (
-                <option key={st.key} value={st.key}>
-                  {st.label}
-                </option>
-              ))}
-            </select>
-            <select className="input" value={genre} onChange={(e) => setGenre(e.target.value as Genre)} aria-label="Combien de temps">
-              {DUREES.map((d) => (
-                <option key={d.k} value={d.k}>
-                  {d.l}
-                </option>
-              ))}
-            </select>
-            {genre === 'jets' || genre === 'tours' ? (
-              <input
-                className="input n"
-                type="number"
-                min={1}
-                value={n}
-                onChange={(e) => setN(Number(e.target.value))}
-                aria-label={genre === 'jets' ? 'Combien de jets' : 'Combien de tours'}
-              />
-            ) : null}
-          </span>
+          {form.champs}
           <span className="ligne">
             <button className="btn btn-sm btn-brass" onClick={() => void ajouter()}>
               Ajouter

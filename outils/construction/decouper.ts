@@ -557,6 +557,12 @@ interface Planche {
   fond: 'magenta' | 'magenta-violet' | 'noir' | 'aucun' | 'alpha'
   /** Fond `alpha` : l'opacité en dessous de laquelle un pixel est du fond. */
   seuil?: number
+  /**
+   * Un liseré rouge sombre peint par le générateur au bord des objets (des
+   * franges sur le magenta) : à cette distance du fond, en pixels, un rouge
+   * sans jaune ni bleu (vert et bleu égaux) est ramené au gris de ses voisins.
+   */
+  bordRouge?: number
   cols: number
   rows: number
   type: TypeAsset | ((c: Case) => TypeAsset)
@@ -3107,6 +3113,69 @@ const PLANCHES: Planche[] = [
     ]
   },
   {
+    /* Les flaques d'eau (2e essai : le 1er reflétait un néon). Les flaques débordent
+       de leur case de grille : une zone chacune. Rendues semi-transparentes, pour que
+       le sol se devine dessous. */
+    fichier: 'planches/lot 76.png',
+    fond: 'magenta',
+    cols: 1,
+    rows: 1,
+    type: 'objet',
+    categorie: 'Déco et objets',
+    sousCategorie: 'Flaques',
+    dossier: 'objets',
+    cases: [
+      { id: 'flaque-petite', nom: 'Petite flaque d’eau', l: 0.6, opacite: 0.8, zone: [40, 112, 208, 148] },
+      { id: 'flaque-moyenne', nom: 'Flaque d’eau', l: 1.2, opacite: 0.8, zone: [312, 84, 248, 212] },
+      { id: 'flaque-grande', nom: 'Grande flaque d’eau', l: 2.5, opacite: 0.8, zone: [620, 36, 456, 288] },
+      { id: 'filet-eau', nom: 'Filet d’eau', l: 2, opacite: 0.8, zone: [1128, 136, 392, 92] },
+      { id: 'flaque-ondes', nom: 'Flaque où tombe une goutte', l: 1, opacite: 0.8, zone: [24, 372, 280, 260] },
+      { id: 'gouttes-eau', nom: 'Gouttes d’eau', l: 0.8, opacite: 0.85, zone: [348, 400, 236, 220] },
+      { id: 'empreintes-mouillees', nom: 'Empreintes de pas mouillées', l: 2, opacite: 0.85, zone: [640, 440, 448, 120] },
+      { id: 'eau-sous-porte', nom: 'Eau qui filtre sous une porte', l: 1.2, opacite: 0.8, zone: [1116, 460, 404, 116] },
+      { id: 'flaque-boue', nom: 'Flaque de boue', l: 1.2, opacite: 0.9, zone: [12, 712, 292, 256] },
+      { id: 'eau-croupie', nom: 'Eau croupie', l: 1.5, opacite: 0.85, zone: [328, 700, 356, 268] },
+      { id: 'flaque-poussiere', nom: 'Flaque d’eau poussiéreuse', l: 1.2, opacite: 0.85, zone: [716, 704, 340, 280] },
+      { id: 'flaque-rouille', nom: 'Flaque d’eau rouillée', l: 1.8, opacite: 0.85, zone: [1092, 692, 428, 292] }
+    ]
+  },
+  {
+    /* Rosalind en squelette, couchée et vue de dessus (l'autre version, assise,
+       reste dans lot 46). Pas d'isoler : les perles tombées à côté restent. */
+    fichier: 'planches/lot 77.png',
+    fond: 'magenta',
+    bordRouge: 30,
+    cols: 1,
+    rows: 1,
+    type: 'objet',
+    categorie: 'Speakeasy',
+    sousCategorie: 'The Nine Lives',
+    dossier: 'objets',
+    cases: [{ id: 'squelette-rosalind', nom: 'Squelette en robe des années 20', l: 0.35 }]
+  },
+  {
+    /* Le local d'entretien du Jardin de Jade (séance 5). ChatGPT n'a pas tenu la
+       grille 4 × 2 : chaque objet a sa zone. Le pied-de-biche existe déjà. */
+    fichier: 'planches/lot 78.png',
+    fond: 'magenta',
+    cols: 4,
+    rows: 2,
+    type: 'objet',
+    categorie: 'Cuisine et bain',
+    sousCategorie: 'Entretien',
+    dossier: 'objets',
+    cases: [
+      { id: 'etagere-entretien', nom: 'Étagère d’entretien', l: 0.8, pas: true, zone: [5, 200, 412, 240] },
+      { id: 'etagere-entretien-2', nom: 'Étagère de réserve', l: 0.8, pas: true, zone: [418, 200, 406, 240] },
+      { id: 'chariot-menage', nom: 'Chariot de ménage', l: 0.67, pas: true, zone: [828, 120, 465, 320] },
+      { id: 'balais-coin', nom: 'Balais et raclette', l: 0.33, zone: [1296, 80, 235, 400] },
+      { id: 'vidoir', nom: 'Vidoir', l: 0.4, pas: true, zone: [5, 600, 310, 330] },
+      { id: 'masse', nom: 'Masse', l: 0.6, zone: [322, 680, 580, 160] },
+      { id: 'panneau-sol-glissant', nom: 'Panneau « sol glissant »', l: 0.25, zone: [905, 585, 240, 345] },
+      { id: 'caisse-a-outils', nom: 'Caisse à outils', l: 0.35, zone: [1150, 660, 380, 210] }
+    ]
+  },
+  {
     fichier: 'planches/icones 1.png',
     fond: 'magenta',
     icones: true,
@@ -3303,6 +3372,7 @@ for (const pl of PLANCHES) {
         : pl.fond === 'noir'
           ? lumiereEnAlpha(px)
           : px
+  if (pl.bordRouge) eteindreBordRouge(net, img.width, img.height, pl.bordRouge)
   img.data = Buffer.from(net.buffer, net.byteOffset, net.length)
 
   const cw = img.width / pl.cols
@@ -3430,6 +3500,38 @@ for (const pl of PLANCHES) {
 /* Le détourage magenta ôte à chaque pixel ce qu'il a de rose : un violet y perd son rouge et
    vire au bleu. Ici, on ne détoure que le fond (le magenta franc relié au bord ou au magenta pur)
    et une bande de quelques pixels autour ; le dedans des objets garde ses couleurs. */
+/** Voir `Planche.bordRouge`. */
+function eteindreBordRouge(px: Uint8ClampedArray, w: number, h: number, portee: number): void {
+  /* La distance au fond, case par case, jusqu'à `portee`. */
+  const dist = new Uint8Array(w * h).fill(255)
+  let front: number[] = []
+  for (let i = 0; i < w * h; i++) if (px[i * 4 + 3] === 0) dist[i] = 0
+  for (let i = 0; i < w * h; i++) if (dist[i] === 0) front.push(i)
+  for (let d = 1; d <= portee && front.length; d++) {
+    const suivant: number[] = []
+    for (const i of front) {
+      const x = i % w
+      for (const j of [i - 1, i + 1, i - w, i + w]) {
+        if (j < 0 || j >= w * h || (j === i - 1 && x === 0) || (j === i + 1 && x === w - 1)) continue
+        if (dist[j] === 255) {
+          dist[j] = d
+          suivant.push(j)
+        }
+      }
+    }
+    front = suivant
+  }
+  for (let i = 0; i < w * h; i++) {
+    if (dist[i] === 0 || dist[i] === 255) continue
+    const o = i * 4
+    const r = px[o]
+    const g = px[o + 1]
+    const b = px[o + 2]
+    const haut = Math.max(g, b)
+    if (r - haut > 25 && Math.abs(g - b) < 30) px[o] = haut + Math.round((r - haut) * 0.2)
+  }
+}
+
 function detourerMagentaViolet(px: Uint8ClampedArray, w: number, h: number): Uint8ClampedArray {
   const FRANC = 150
   const PUR = 225

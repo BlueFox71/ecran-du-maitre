@@ -18,6 +18,7 @@ import type { Cherchable } from './chercher'
 import * as campagne from './rubriques/campagne'
 import * as regles from './rubriques/regles'
 import * as sante from './rubriques/sante'
+import * as tablesDes from './rubriques/tablesDes'
 import * as carnet from './rubriques/carnet'
 import * as ecran from './rubriques/ecran'
 import * as attente from './rubriques/attente'
@@ -40,6 +41,7 @@ export type Rubrique =
   | 'campagne'
   | 'regles'
   | 'sante'
+  | 'tables'
   | 'carnet'
   | 'ecran'
   | 'attente'
@@ -101,6 +103,12 @@ export const RUBRIQUES: InfoRubrique[] = [
     nom: 'Santé mentale',
     icone: <IconEye />,
     quoi: 'L’assistance du Paravent pour la santé mentale : le jet, les paliers et ce qu’ils changent, la folie, les hallucinations, les pertes et les remèdes.'
+  },
+  {
+    id: 'tables',
+    nom: 'Tables de dés',
+    icone: <IconDie />,
+    quoi: 'Les tables qu’on lance au Paravent, séance par séance, et les types d’effets qu’elles citent.'
   },
   {
     id: 'carnet',
@@ -176,6 +184,7 @@ export const REGLAGES: Reglage[] = [
   ...campagne.reglages,
   ...regles.reglages,
   ...sante.reglages,
+  ...tablesDes.reglages,
   ...carnet.reglages,
   ...ecran.reglages,
   ...attente.reglages,

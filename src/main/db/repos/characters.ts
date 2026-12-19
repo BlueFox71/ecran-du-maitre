@@ -4,6 +4,7 @@ import { fixerInitial } from './objets'
 import { rattacherASeance } from './copieSeance'
 import { couleurLibre, lisCadreCarre } from '@shared/types'
 import { emojisDe } from '@shared/emojis'
+import { lireDemarche, type Demarche } from '@shared/bruitages'
 import type { Monnaie } from '@shared/monnaies'
 import type { Modif } from '@shared/modifs'
 import type {
@@ -22,8 +23,36 @@ import type {
 
 /* ---------------- gabarits ---------------- */
 
+/**
+ * La fiche figée d'une séance, ou `null` : elle suit celle de la campagne.
+ *
+ * Une séance se fige quand la fiche change alors qu'elle est **avant** la
+ * séance ouverte : elle garde la liste qu'elle avait. Voir `saveCampaignSheet`.
+ */
+function specFigee(sessionId: number): TemplateSpec | null {
+  const r = getDb().prepare(`SELECT sheet_spec AS s FROM game_session WHERE id = ?`).get(sessionId) as
+    | { s: string | null }
+    | undefined
+  if (!r?.s) return null
+  try {
+    return JSON.parse(r.s) as TemplateSpec
+  } catch {
+    return null
+  }
+}
+
+/** L'id de la fiche de la campagne ouverte, sans rien créer. */
+function idFicheCampagne(): number | null {
+  const r = getDb()
+    .prepare(`SELECT sheet_template_id AS id FROM campaign WHERE id = ?`)
+    .get(activeCampaignId()) as { id: number | null } | undefined
+  return r?.id ?? null
+}
+
 export function listTemplates(): SheetTemplate[] {
   const cid = activeCampaignId()
+  const idCampagne = idFicheCampagne()
+  const figee = specFigee(activeSessionId())
   return (
     getDb()
       .prepare(
@@ -35,7 +64,8 @@ export function listTemplates(): SheetTemplate[] {
   ).map((r) => ({
     id: r.id,
     name: r.name,
-    spec: JSON.parse(r.spec) as TemplateSpec,
+    /* La fiche de la campagne se lit comme la séance ouverte la voit. */
+    spec: (r.id === idCampagne ? figee : null) ?? (JSON.parse(r.spec) as TemplateSpec),
     builtin: !!r.builtin
   }))
 }
@@ -80,7 +110,9 @@ export function campaignSheet(): SheetTemplate {
     .get(cid) as any
 
   if (row) {
-    return { id: row.id, name: row.name, spec: JSON.parse(row.spec), builtin: !!row.builtin }
+    /* Une séance d'avant un changement de fiche garde la sienne. */
+    const spec = specFigee(activeSessionId()) ?? JSON.parse(row.spec)
+    return { id: row.id, name: row.name, spec, builtin: !!row.builtin }
   }
 
   const nom = (db.prepare(`SELECT name FROM campaign WHERE id = ?`).get(cid) as any)?.name ?? 'la campagne'
@@ -104,30 +136,59 @@ export function campaignSheet(): SheetTemplate {
 /**
  * Enregistrer la fiche de la campagne.
  *
- * Les personnages suivent dans la foulée : ce qui reste garde sa valeur, ce
- * qui a disparu de la fiche la perd. C'est la seule opération destructrice de
- * l'écran — l'interface prévient avant de l'appeler.
+ * Elle vaut pour la séance ouverte **et les suivantes** ; les séances d'avant
+ * gardent la fiche qu'elles avaient, figée telle quelle (`sheet_spec`), avec
+ * les valeurs de leurs personnages. Rouvrir une ancienne séance la montre
+ * donc comme elle était.
+ *
+ * Dans la séance ouverte et les suivantes, les personnages suivent : ce qui
+ * reste garde sa valeur, ce qui a disparu de la fiche la perd — l'interface
+ * prévient avant. La fiche de base d'un personnage (celle des PNJ, qui n'ont
+ * pas de copie par séance) ne perd rien : une ancienne séance doit pouvoir la
+ * relire.
  */
 export function saveCampaignSheet(input: { name: string; spec: TemplateSpec }): SheetTemplate {
   const db = getDb()
   const fiche = campaignSheet()
+  const cid = activeCampaignId()
+  const ouverte = activeSessionId()
+  const brute = db.prepare(`SELECT spec FROM sheet_template WHERE id = ?`).get(fiche.id) as { spec: string }
+
+  /* L'ordre des séances : leur rang dans la campagne, puis leur création. */
+  const seances = db
+    .prepare(`SELECT id, sheet_spec AS figee FROM game_session WHERE campaign_id = ? ORDER BY ord, id`)
+    .all(cid) as { id: number; figee: string | null }[]
+  const rang = seances.findIndex((x) => x.id === ouverte)
+  const avant = rang < 0 ? [] : seances.slice(0, rang)
+  const dorenavant = new Set((rang < 0 ? seances : seances.slice(rang)).map((x) => x.id))
 
   db.transaction(() => {
+    /* Les séances d'avant qui suivaient la campagne se figent sur la fiche
+       d'avant. Leur liste ne bouge plus, mais le nom des caractéristiques
+       qu'elles ont en commun avec la nouvelle fiche, si : renommer « FOR » en
+       « Force » vaut pour toutes les séances. */
+    const figer = db.prepare(`UPDATE game_session SET sheet_spec = ? WHERE id = ?`)
+    for (const x of avant)
+      figer.run(JSON.stringify(renommerCaracs(JSON.parse(x.figee ?? brute.spec), input.spec)), x.id)
+    /* La séance ouverte et les suivantes suivent la campagne, et donc la nouvelle fiche. */
+    const suivre = db.prepare(`UPDATE game_session SET sheet_spec = NULL WHERE id = ?`)
+    for (const id of dorenavant) suivre.run(id)
+
     db.prepare(`UPDATE sheet_template SET name = ?, spec = ? WHERE id = ?`).run(
       input.name.trim() || fiche.name,
       JSON.stringify(input.spec),
       fiche.id
     )
-    /* Toutes les copies suivent : la fiche de base de chacun, et son état dans
-       chaque séance — une séance passée ne doit pas garder une jauge que la
-       fiche n'a plus. */
+    /* La fiche de base de chacun : complétée, jamais amputée. */
     const maj = db.prepare(
       `UPDATE character SET template_id = ?, data = ?, updated_at = datetime('now') WHERE id = ?`
     )
     for (const r of db
       .prepare(`SELECT id, data FROM character WHERE campaign_id = ?`)
-      .all(activeCampaignId()) as { id: number; data: string }[])
-      maj.run(fiche.id, JSON.stringify(recadre(JSON.parse(r.data), input.spec)), r.id)
+      .all(cid) as { id: number; data: string }[])
+      maj.run(fiche.id, JSON.stringify(complete(JSON.parse(r.data), input.spec)), r.id)
+    /* Son état dans la séance ouverte et les suivantes suit la nouvelle fiche ;
+       celui des séances d'avant n'est pas touché. */
     const majSeance = db.prepare(
       `UPDATE character_seance SET data = ? WHERE character_id = ? AND session_id = ?`
     )
@@ -136,11 +197,40 @@ export function saveCampaignSheet(input: { name: string; spec: TemplateSpec }): 
         `SELECT cs.character_id AS c, cs.session_id AS s, cs.data FROM character_seance cs
            JOIN character ch ON ch.id = cs.character_id WHERE ch.campaign_id = ?`
       )
-      .all(activeCampaignId()) as { c: number; s: number; data: string }[])
-      majSeance.run(JSON.stringify(recadre(JSON.parse(r.data), input.spec)), r.c, r.s)
+      .all(cid) as { c: number; s: number; data: string }[])
+      if (dorenavant.has(r.s)) majSeance.run(JSON.stringify(recadre(JSON.parse(r.data), input.spec)), r.c, r.s)
   })()
 
   return campaignSheet()
+}
+
+/**
+ * Les caractéristiques d'une fiche figée prennent le nom complet et l'abrégé
+ * qu'elles ont dans la nouvelle fiche ; celles qu'elle n'a plus restent telles
+ * quelles, et la liste ne change pas.
+ */
+function renommerCaracs(figee: TemplateSpec, neuve: TemplateSpec): TemplateSpec {
+  return {
+    ...figee,
+    stats: figee.stats.map((st) => {
+      const n = neuve.stats.find((x) => x.key === st.key)
+      return n ? { ...st, label: n.label, code: n.code } : st
+    })
+  }
+}
+
+/**
+ * Comme `recadre`, mais sans rien retirer : ce qui manque à la nouvelle fiche
+ * est ajouté, ce qu'elle n'a plus reste là — une ancienne séance le relira.
+ */
+function complete(data: CharacterData, spec: TemplateSpec): CharacterData {
+  const neuf = recadre(data, spec)
+  return {
+    ...neuf,
+    gauges: { ...data.gauges, ...neuf.gauges },
+    stats: { ...data.stats, ...neuf.stats },
+    skills: { ...data.skills, ...neuf.skills }
+  }
 }
 
 /**
@@ -152,7 +242,9 @@ export function saveCampaignSheet(input: { name: string; spec: TemplateSpec }): 
  * celles que le joueur avait prises restent, les autres n'ont jamais existé
  * sur sa fiche.
  */
-function recadre(data: CharacterData, spec: TemplateSpec): CharacterData {
+function recadre(brut: CharacterData, spec: TemplateSpec): CharacterData {
+  /* Une fiche ancienne ou écrite à la main peut manquer d'une rubrique. */
+  const data: CharacterData = { ...brut, gauges: brut.gauges ?? {}, stats: brut.stats ?? {}, skills: brut.skills ?? {} }
   const gauges: CharacterData['gauges'] = {}
   for (const g of spec.gauges) {
     const old = data.gauges[g.key]
@@ -160,6 +252,8 @@ function recadre(data: CharacterData, spec: TemplateSpec): CharacterData {
   }
   const stats: Record<string, number> = {}
   for (const st of spec.stats) stats[st.key] = data.stats[st.key] ?? 10
+  /* Une caractéristique archivée garde sa valeur : on pourra la rétablir. */
+  for (const st of spec.statsArchivees ?? []) if (st.key in data.stats) stats[st.key] = data.stats[st.key]
   const skills: Record<string, number> = {}
   for (const sk of spec.skills) if (sk.key in data.skills) skills[sk.key] = data.skills[sk.key]
   /* La bourse ne dépend pas de la fiche : les monnaies sont à la campagne. */
@@ -237,6 +331,7 @@ function toCharacter(r: any): Character {
     notes: r.notes ?? null,
     butin: lisButin(r.butin),
     etatVisible: !!r.etat_visible,
+    pas: lireDemarche(r.pas),
     horsJeu: !!r.hors_jeu,
     /* Hors-jeu, on n'est plus à la table — ni présent, ni absent : parti. */
     present: (r.present === undefined ? true : !!r.present) && !r.hors_jeu,
@@ -251,7 +346,7 @@ function toCharacter(r: any): Character {
  */
 const SELECT_PERSO = `
   SELECT c.id, c.template_id, c.name, c.player, c.occupation, c.portrait_item_id,
-         c.portrait_cadre, c.sheet_item_id, c.sheet_frame, c.age, c.biographie, c.lieu_naissance, c.ville, c.emojis, c.color, c.kind, c.sexe, c.notes, c.butin, c.etat_visible,
+         c.portrait_cadre, c.sheet_item_id, c.sheet_frame, c.age, c.biographie, c.lieu_naissance, c.ville, c.emojis, c.color, c.kind, c.sexe, c.notes, c.butin, c.etat_visible, c.pas,
          CASE WHEN c.kind = 'pj'
               THEN COALESCE((SELECT cs.data FROM character_seance cs
                               WHERE cs.character_id = c.id AND cs.session_id = @sid), c.data)
@@ -378,6 +473,13 @@ export function preparerSeance(sessionId: number): void {
     | { ord: number; id: number }
     | undefined
   if (!sienne) return
+  /* La fiche que cette séance suit : la sienne si elle est figée, sinon celle de la campagne. */
+  const idFiche = idFicheCampagne()
+  const brute =
+    idFiche != null
+      ? (db.prepare(`SELECT spec FROM sheet_template WHERE id = ?`).get(idFiche) as { spec: string } | undefined)
+      : undefined
+  const spec: TemplateSpec | null = specFigee(sessionId) ?? (brute ? JSON.parse(brute.spec) : null)
 
   db.transaction(() => {
     const joueurs = db
@@ -399,9 +501,15 @@ export function preparerSeance(sessionId: number): void {
         )
         .get(j.id, sienne.ord, sienne.ord, sienne.id) as { sid: number; data: string } | undefined
 
+      /* La séance d'avant a pu garder une fiche plus ancienne : la copie se
+         remet à la fiche de celle-ci. */
       db.prepare(
         `INSERT INTO character_seance (character_id, session_id, data) VALUES (?, ?, ?)`
-      ).run(j.id, sessionId, avant?.data ?? j.data)
+      ).run(
+        j.id,
+        sessionId,
+        spec ? JSON.stringify(recadre(JSON.parse(avant?.data ?? j.data), spec)) : (avant?.data ?? j.data)
+      )
     }
   })()
 }
@@ -669,6 +777,14 @@ export function vieillirModifs(f: (m: Modif[]) => Modif[]): boolean {
     change = true
   }
   return change
+}
+
+/** Sa démarche : les pas que font tous ses pions. */
+export function setPas(characterId: number, pas: Demarche): Character | null {
+  getDb()
+    .prepare(`UPDATE character SET pas = ?, updated_at = datetime('now') WHERE id = ?`)
+    .run(lireDemarche(pas), characterId)
+  return getCharacter(characterId)
 }
 
 /** Montrer ou taire l'état d'un PNJ sur son pion. */

@@ -66,6 +66,7 @@ import {
   PARENT_TIERS,
   PION_COULEURS,
   TIER_LABEL,
+  porteConnue,
   ventDe,
   type Annotation,
   type Astre,
@@ -2674,7 +2675,7 @@ function FicheLieu({
     const enPx = (q: PointMur): Pt => ({ x: q[0] * cadre.w, y: q[1] * cadre.h })
     const portes: PortePx[] = []
     for (const o of mu.ouvertures) {
-      const m = o.nature === 'porte' ? mu.liste.find((x) => x.id === o.murId) : undefined
+      const m = porteConnue(o) ? mu.liste.find((x) => x.id === o.murId) : undefined
       if (!m) continue
       const { a, b } = bordsOuverture(m, o)
       portes.push({ a: enPx(a), b: enPx(b) })
@@ -3101,6 +3102,14 @@ function FicheLieu({
     /* La même règle que dans la construction : pièce unique renommée, sinon le lieu
        devient étage et la pièce y naît (ou est renommée). Voir ../pieces.ts. */
     if (await nommerPiece(p, s.places, f.pts, f.centre, nom, s.toast)) await onRelire()
+  }
+
+  /** Tourner le nom de la pièce d'un quart de tour — ou le remettre à plat. */
+  const pivoterNom = async (f: Forme): Promise<void> => {
+    const lieu = unique ? p : lieuDeLaForme(f)
+    if (!lieu) return
+    await window.jdr.places.nomVertical(lieu.id, !lieu.nomVertical)
+    await onRelire()
   }
 
   /**
@@ -3835,6 +3844,7 @@ function FicheLieu({
                   ouvVisee={mu.ouvVisee}
                   lumVisee={mu.lumVisee}
                   nomDeForme={(f) => (unique ? p.name : (lieuDeLaForme(f)?.name ?? null))}
+                  verticalDeForme={(f) => !!(unique ? p : lieuDeLaForme(f))?.nomVertical}
                   ouvChoisie={mu.ouvChoisie}
                   onOuvChoisie={mu.setOuvChoisie}
                   onPoserOuverture={(murId, n, d) => void mu.poserOuverture(murId, n, d)}
@@ -4368,6 +4378,8 @@ function FicheLieu({
               <VoletMurs
                 m={mu}
                 nomDeForme={(f) => (unique ? p.name : (lieuDeLaForme(f)?.name ?? null))}
+                verticalDeForme={(f) => !!(unique ? p : lieuDeLaForme(f))?.nomVertical}
+                onPivoterNom={(f) => void pivoterNom(f)}
                 onNommer={(f, nom) => void nommerForme(f, nom)}
                 onEffacerPiece={(f) => void effacerPiece(f)}
                 pieceUnique={unique}

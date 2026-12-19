@@ -59,6 +59,19 @@ export interface ReglagesCampagne {
    * l'écran les demande à l'ouverture (et se comporte en chasse aux fantômes).
    */
   regles: Regles | null
+  /** Les bruitages de la table — voir `@shared/bruitages`. */
+  bruitages: ReglageBruitages
+}
+
+export interface ReglageBruitages {
+  /** Le d20 qu'un joueur lance depuis son téléphone. */
+  des: boolean
+  /** Une porte du lieu à l'écran qui s'ouvre ou se ferme. */
+  portes: boolean
+  /** Les pas d'un pion qui marche. */
+  pas: boolean
+  /** Leur volume, de 0 à 1, sous le volume général des sons. */
+  volume: number
 }
 
 export const CAMPAGNE_DEFAUT: ReglagesCampagne = {
@@ -79,7 +92,8 @@ export const CAMPAGNE_DEFAUT: ReglagesCampagne = {
      tant que le MJ n'a rien réglé. */
   sacCapacite: 0,
   sm: SM_DEFAUT,
-  regles: null
+  regles: null,
+  bruitages: { des: true, portes: true, pas: true, volume: 0.6 }
 }
 
 export function lireCampagne(b: Brut): ReglagesCampagne {
@@ -99,7 +113,13 @@ export function lireCampagne(b: Brut): ReglagesCampagne {
     monnaies: lireMonnaies(b['monnaies'], b['objets.unite']),
     sacCapacite: Math.round(nombre(b, 'sac.capacite', CAMPAGNE_DEFAUT.sacCapacite, 0, 999)),
     sm: lireSm(b['sm']),
-    regles: b['regles'] === 'wow' || b['regles'] === 'fantomes' ? b['regles'] : null
+    regles: b['regles'] === 'wow' || b['regles'] === 'fantomes' ? b['regles'] : null,
+    bruitages: {
+      des: oui(b, 'bruitages.des', CAMPAGNE_DEFAUT.bruitages.des),
+      portes: oui(b, 'bruitages.portes', CAMPAGNE_DEFAUT.bruitages.portes),
+      pas: oui(b, 'bruitages.pas', CAMPAGNE_DEFAUT.bruitages.pas),
+      volume: nombre(b, 'bruitages.volume', CAMPAGNE_DEFAUT.bruitages.volume, 0, 1)
+    }
   }
 }
 

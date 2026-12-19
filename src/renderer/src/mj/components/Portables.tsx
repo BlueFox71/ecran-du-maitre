@@ -315,18 +315,37 @@ export function DesALaTable(): JSX.Element | null {
   /* Pas de `?? []` dans le sélecteur : un tableau neuf à chaque lecture ferait
      croire au store que tout a changé, et le rendu bouclerait. */
   const des = useStore((s) => s.display?.des)
-  if (!des?.length) return null
+  const cartes = useStore((s) => s.display?.cartesCompetence)
+  if (!des?.length && !cartes?.length) return null
   return (
     <div className="pt-des" role="region" aria-label="Dés sur l’écran de la table">
       <span className="pt-des-titre">Sur l’écran de la table</span>
-      {des.map((d) => (
+      {/* Les fiches compétence montrées par les joueurs : le MJ peut les retirer d'ici. */}
+      {(cartes ?? []).map((c) => (
+        <div className={`pt-de c-${c.couleur ?? 'neutral'}`} key={`c${c.id}`}>
+          <span className="pip teinte" />
+          <span className="pt-de-qui">
+            <b>{c.perso || c.joueur}</b> montre {c.nom}
+          </span>
+          <span className="pt-de-calc" />
+          <button className="btn btn-sm btn-brass" onClick={() => void window.jdr.display.retirerCompetence(c.id)}>
+            Retirer
+          </button>
+        </div>
+      ))}
+      {(des ?? []).map((d) => (
         <div className={`pt-de c-${d.couleur ?? 'neutral'}`} key={d.id}>
           <span className="pip teinte" />
           <span className="pt-de-qui">
-            <b>{d.perso || d.joueur}</b> {d.code ?? d.carac}
+            <b>{d.perso || d.joueur}</b> {d.competence?.nom ?? d.code ?? d.carac}
           </span>
           <span className="pt-de-calc">
             {d.de} {signe(d.bonus)} = <b>{d.total}</b>
+            {d.competence ? (
+              <em className={d.competence.reussi ? 'crit' : 'mal'}>
+                {d.competence.reussi ? 'réussi' : 'raté'} ({d.competence.seuil})
+              </em>
+            ) : null}
             {d.de === 20 ? <em className="crit">20 naturel</em> : d.de === 1 ? <em className="mal">1 naturel</em> : null}
           </span>
           <button className="btn btn-sm btn-brass" onClick={() => void window.jdr.display.retirerDe(d.id)}>
@@ -334,7 +353,7 @@ export function DesALaTable(): JSX.Element | null {
           </button>
         </div>
       ))}
-      {des.length > 1 ? (
+      {(des?.length ?? 0) > 1 ? (
         <button className="btn btn-sm btn-ghost pt-des-tout" onClick={() => void window.jdr.display.retirerDe()}>
           Tout vu
         </button>
@@ -378,7 +397,7 @@ export function EcouteDesPortables(): null {
         useStore.setState((e) => ({
           mobileRolls: [
             ...e.mobileRolls,
-            { id, nom: r.playerName, texte: `${r.label} → ${r.total}`, couleur: r.color }
+            { id, nom: r.playerName, texte: `${r.label} → ${r.total}${r.reussi == null ? '' : r.reussi ? ' · réussi' : ' · raté'}`, couleur: r.color }
           ]
         }))
         /* Six secondes : le temps de lever les yeux si on regardait ailleurs. */

@@ -1,6 +1,8 @@
 import { useEffect } from 'react'
 import type { Pion } from '@shared/types'
 import { useEchap } from '../echap'
+import { DEMARCHES, type Demarche } from '@shared/bruitages'
+import { essayer } from '../bruitages'
 
 /**
  * Le menu d'un pion — clic droit sur un jeton, dans la Régie ou au Pupitre.
@@ -83,6 +85,32 @@ export function MenuPion({
       ) : (
         <button onClick={geste(() => window.jdr.pions.focus(p.id))}>Suivre à l’écran</button>
       )}
+      <hr />
+
+      {/* Les pas qu'on entend quand il marche. Ceux d'un personnage vont sur
+          sa fiche : ils le suivent de lieu en lieu. */}
+      <label
+        className="menu-pion-pas"
+        title={p.characterId != null ? 'Rangée sur sa fiche : elle vaut pour tous ses pions' : 'Les pas qu’on entend quand il marche'}
+      >
+        Pas
+        <select
+          value={p.pas}
+          onChange={async (e) => {
+            const pas = e.target.value as Demarche
+            essayer(pas)
+            onFerme()
+            await window.jdr.pions.demarche(p.id, pas)
+            await onFait()
+          }}
+        >
+          {DEMARCHES.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.nom}
+            </option>
+          ))}
+        </select>
+      </label>
       <hr />
 
       {/* Le seul geste de ce menu qui engage l'écran des joueurs : on dit ce

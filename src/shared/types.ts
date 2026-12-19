@@ -1,9 +1,10 @@
 /** Types partagés entre le processus principal, le préchargement et les interfaces. */
-import type { Modif } from './modifs'
+import type { DureeModif, Modif } from './modifs'
 import type { OutilChasse, OutilObjet } from './chasse'
 import type { FenetreChasse, ParoleObjet } from './parole'
 import type { Ambiance } from './ambiance'
 import type { EmpreinteVue } from './empreintes'
+import type { Demarche } from './bruitages'
 
 export type ItemKind = 'doc' | 'image' | 'video' | 'audio' | 'pdf' | 'other'
 
@@ -169,6 +170,8 @@ export interface Place {
   epingleArrivees: boolean
   /** Son nom s'écrit sur le plan des joueurs — une pièce seulement, au choix du MJ. */
   nomMontre: boolean
+  /** Son nom s'écrit tourné d'un quart de tour, de bas en haut — pour un couloir étroit. */
+  nomVertical: boolean
   /**
    * Jusqu'où un regard porte sur cette carte, en part de sa largeur.
    *
@@ -336,6 +339,12 @@ export interface CalqueBrouillard {
   /** La teinte générale et le temps qu'il fait ; absent d'un poste plus ancien. */
   ambiance?: Ambiance | null
   /**
+   * La génération de la mémoire du brouillard : elle change quand la séance
+   * est réinitialisée, et chaque écran oublie alors ce que la table avait vu.
+   * Absente d'un poste plus ancien : 0.
+   */
+  memoire?: number
+  /**
    * Les objets que la table sait là : trouvés, et posés en un point du plan —
    * dans le lieu même ou l'une de ses pièces. Ce que l'objet cache, sa fiche,
    * reste au MJ : seuls voyagent son nom et sa place.
@@ -357,6 +366,11 @@ export interface PieceVue {
   /** En fractions de la carte. */
   x: number
   y: number
+  /** Écrit tourné d'un quart de tour. Absent d'un poste plus ancien : à plat. */
+  vertical?: boolean
+  /** La largeur et la hauteur de la pièce, en fractions : le nom s'y ajuste. Absentes, taille d'office. */
+  l?: number
+  h?: number
 }
 
 /** Un objet posé sur le plan, tel que les joueurs le voient. */
@@ -656,6 +670,53 @@ export interface SkillSpec {
    * classer ses compétences reste parfaitement lisible.
    */
   group?: string
+  /* ---- La fiche compétence : ce que le joueur parcourt sur son téléphone ---- */
+  /** Son image, un fichier de la bibliothèque. */
+  imageItemId?: number | null
+  /** Ce qu'elle est, lu par le joueur sur la carte : son récit. */
+  description?: string
+  /** Ce qu'elle fait en jeu, lu à part : « Relance un dé raté ». */
+  effet?: string
+  /** La caractéristique dont le modificateur s'ajoute au d20. Sans elle, pas de jet. */
+  caracKey?: string | null
+  /** Le total à atteindre : d20 + carac ≥ seuil, c'est réussi. Sans lui, pas de jet. */
+  seuil?: number | null
+  /** Ce que la réussite apporte. */
+  reussite?: ReussiteCompetence | null
+  /** Combien de jets par séance ; absent ou null, sans limite. */
+  usagesParSeance?: number | null
+}
+
+/**
+ * Ce qu'un jet de compétence réussi apporte : un texte que le joueur lit, et
+ * un bonus posé tout seul sur sa fiche — l'un, l'autre, ou les deux.
+ */
+export interface ReussiteCompetence {
+  /** « Les cartes te répondent. » */
+  texte?: string
+  /** Le bonus posé à la réussite, au nom de la compétence. */
+  bonus?: { caracKey: string | null; valeur: number; duree: DureeModif } | null
+}
+
+/** Une fiche compétence qu'un joueur montre sur l'écran de la table. */
+export interface CarteCompetence {
+  id: number
+  /** La compétence montrée, par sa clé de fiche. */
+  cle: string
+  /** Le joueur qui la montre : il est seul (avec le MJ) à la retirer. */
+  playerId: number
+  joueur: string
+  perso: string
+  couleur: string | null
+  nom: string
+  description: string | null
+  /** Ce qu'elle fait en jeu ; absent d'un état plus ancien. */
+  effet?: string | null
+  /** L'image en jdr://media/… pour l'écran de la table. */
+  image: string | null
+  /** « DEX » ; null quand la compétence ne se jette pas. */
+  code: string | null
+  seuil: number | null
 }
 
 export interface TemplateSpec {
@@ -675,6 +736,13 @@ export interface TemplateSpec {
   sanityGauge?: string | null
   gauges: GaugeSpec[]
   stats: StatSpec[]
+  /**
+   * Les caractéristiques mises de côté : déjà servies dans la campagne, on ne
+   * les supprime pas, on les archive. Elles ne sont plus nulle part (fiches,
+   * téléphones, jets), mais les valeurs des personnages restent, et le MJ peut
+   * les rétablir. Absent : aucune.
+   */
+  statsArchivees?: StatSpec[]
   /**
    * Les compétences que la campagne propose. Elles ne sont pas toutes portées
    * par tous : chaque joueur choisit les siennes sur sa fiche, dans la limite
@@ -901,6 +969,8 @@ export interface Character {
   butin: ButinLigne[]
   /** PNJ : son état (blessé, à terre) se lit sur son pion, chez les joueurs aussi. */
   etatVisible: boolean
+  /** Les pas qu'on entend quand son pion marche — voir `@shared/bruitages`. */
+  pas: Demarche
   data: CharacterData
 }
 
@@ -1310,6 +1380,10 @@ export interface Roll {
   result: number
   detail: string | null
   level: RollLevel
+  /** 1 : lancé par le MJ depuis le Paravent — au journal, jamais dans les statistiques. */
+  mj: number
+  /** Un jet de compétence : sa clé, qui compte les utilisations de la séance. */
+  skillKey?: string | null
 }
 
 /** Ce que « Réinitialiser la séance » remet à son départ : une case chacun. */
@@ -1322,8 +1396,12 @@ export interface ChoixReinit {
   modifs: boolean
   /** L'historique des jauges (et le journal SM qui le lit). */
   journalJauges: boolean
-  /** Les jets de la séance active. */
+  /** Les jets des joueurs de la séance active. */
   journalJets: boolean
+  /** Les jets lancés par le MJ au Paravent, dans la séance active. */
+  jetsMj: boolean
+  /** Les tirages des tables de dés de la séance active, et leurs « déjà sortis ». */
+  tiragesTables: boolean
   /** Chronos, jets attendus, alertes, remèdes déjà pris — rien en base, côté MJ. */
   etatSm: boolean
   /** Les surlignages du Paravent, de toute la campagne. */
@@ -1334,6 +1412,18 @@ export interface ChoixReinit {
   sons: boolean
   /** Les mots secrets envoyés : repris des téléphones, de nouveau gardés sur leur moment. */
   mots: boolean
+  /** Les lieux de la séance redeviennent « pas encore découverts », et le brouillard oublie ce qu'il a vu. */
+  lieux: boolean
+  /** Portes, fenêtres et murs à abattre de la séance refermés ; les verrous préparés restent. */
+  portes: boolean
+  /** Les empreintes UV de la séance de nouveau cachées. */
+  empreintes: boolean
+  /** Les documents de la Pochette de nouveau cachés, et personne ne les a lus. */
+  pochette: boolean
+  /** Moments, trame et fiches des lieux (scénarios, découvertes, déclencheurs) décochés. */
+  coches: boolean
+  /** Les marques des joueurs dans le carnet des chasseurs, effacées. */
+  carnet: boolean
 }
 
 /** Un jet de personnage noté : ce que la santé mentale lit pour réagir. */
@@ -1370,6 +1460,8 @@ export interface RollRecord extends RollRequest {
   caracKey?: string
   /** Le détail lu au journal, quand le compte en dit plus que « d20=14 +3 ». */
   detail?: string
+  /** Un jet de compétence : la clé de la compétence, qui compte ses utilisations. */
+  skillKey?: string
 }
 
 /* ---------- Annotations d'un lieu — pour le MJ seul ---------- */
@@ -1530,6 +1622,37 @@ export interface Ouverture {
   nom: string | null
   /** L'ouverture vient de la construction (voir `Mur.constructionId`). */
   constructionId?: string | null
+  /**
+   * Un mur à abattre : un pan de mur qui s'ouvre comme une porte. Fermé, ce
+   * n'est qu'un mur pour les joueurs — pas de trait de porte, pas de bouton
+   * sur le téléphone ; le MJ seul l'ouvre, le jour où on l'a abattu.
+   */
+  murPorte?: boolean
+  /**
+   * L'image du mur abattu (le sol, les gravats), dessinée à l'enregistrement
+   * de la construction : posée sur la carte, à cet endroit, tant que le mur
+   * est ouvert. En fractions de la carte, comme tout le calque.
+   */
+  breche?: Breche | null
+}
+
+/** Le morceau de carte qui montre un mur abattu. */
+export interface Breche {
+  /** L'image, à l'adresse que l'écran sait lire (`jdr://media/…`, `/media/…` sur le téléphone). */
+  url: string
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+/**
+ * Une porte que les joueurs connaissent : elle se marque à l'écran, l'aimant
+ * des flèches la cherche, le téléphone la pousse. Un mur à abattre n'en est
+ * pas une : debout, c'est un mur ; à terre, un trou dans le mur.
+ */
+export function porteConnue(o: Ouverture): boolean {
+  return o.nature === 'porte' && !o.murPorte
 }
 
 /**
@@ -1900,6 +2023,12 @@ export type SlidePayload = (
        * l'apparence, et `itemId` reste la carte — les pions s'y posent toujours.
        */
       apparence?: number
+      /**
+       * Une carte redessinée (un meuble déplacé en séance) continue la
+       * précédente : elle en garde l'identité d'affichage — l'écran ne se
+       * recharge pas, le cadrage du MJ tient. C'est l'`itemId` de la première.
+       */
+      suite?: number
     }
   | {
       type: 'video'
@@ -2062,6 +2191,12 @@ export interface Pion {
    * vision d'un joueur, il paraît ; hors de vue, il n'est pas dessiné chez eux.
    */
   regard: boolean
+  /**
+   * Ce que ses pas font entendre quand il marche. Celle d'un personnage est
+   * rangée sur sa fiche — elle le suit de lieu en lieu ; celle d'un pion
+   * sans fiche, sur le pion.
+   */
+  pas: Demarche
 }
 
 /**
@@ -2566,6 +2701,12 @@ export interface DisplayState {
    * état plus ancien.
    */
   annoncesSm?: AnnonceSm[]
+  /**
+   * Les fiches compétence que les joueurs montrent à la table, une au plus
+   * par joueur. Elles restent jusqu'à ce que le joueur ou le MJ les retire.
+   * Absent d'un état plus ancien.
+   */
+  cartesCompetence?: CarteCompetence[]
 }
 
 /** Un d20 lancé par l'application, tel que la table le voit tomber. */
@@ -2585,6 +2726,8 @@ export interface DeSurTable {
   faces?: number
   /** Un jet de l'Aventure WoW : il se montre à la manière du jeu, avec son verdict. */
   wow?: { dd: number | null; issue: 'crit' | 'ok' | 'ko' | null }
+  /** Un jet de compétence : son nom, le seuil à atteindre, et le verdict. */
+  competence?: { nom: string; seuil: number; reussi: boolean }
 }
 
 /** Un gain ou une perte de santé mentale, annoncé à la table. */
@@ -2839,4 +2982,6 @@ export interface MobileRoll {
   label: string
   die: number
   total: number
+  /** Un jet de compétence : réussi ou raté contre son seuil. */
+  reussi?: boolean
 }

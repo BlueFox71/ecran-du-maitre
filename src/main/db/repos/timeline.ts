@@ -3,6 +3,7 @@ import { getItem } from './library'
 import { copierLieu } from './places'
 import { copierPnj } from './characters'
 import { copierLigne } from '../copie'
+import { copierTablesSeance } from './tablesDes'
 import { copierTarot } from './tarot'
 import { ranger } from './objets'
 import { copierDoc, copierFamille, copierInventaire, copierObjet, copierOnglet, nouvelleCorrespondance, rattacherASeance } from './copieSeance'
@@ -261,6 +262,9 @@ export function dupliquerSeance(
          SELECT campaign_id, ?, ord, nom, note, perte, jet, tous
            FROM sm_evenement WHERE session_id = ? ORDER BY ord, id`
     ).run(nid, srcId)
+
+    /* Les tables de dés, dans leurs groupes ; la suite garde ce qui est sorti. */
+    copierTablesSeance(srcId, nid, suite)
 
     /* Le double d'un fichier rattaché à un lieu l'est à la copie de ce lieu,
        et garde la page de PDF choisie pour sa vignette. */

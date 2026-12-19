@@ -25,7 +25,7 @@ import { BrowserWindow, app } from 'electron'
 import { toDataURL } from 'qrcode'
 import { activeCampaignId, activeSessionId, getDb, isDbOpen } from './db'
 import { absOf, insideRoot } from './library'
-import { copieReduite, vignettesDir } from './vault'
+import { copieReduite, mediaUrl, vignettesDir } from './vault'
 import { plageDemandee } from './plage'
 import * as chars from './db/repos/characters'
 import * as players from './db/repos/players'
@@ -41,7 +41,7 @@ import type { Terrain, PortePx } from '@shared/fleches'
 import { barrieres, cheminContraint, distanceAuSegment, RAYON_PION, type Pt } from '@shared/murs'
 import { bordsOuverture, DEVANT_LA_PORTE } from '@shared/ouvertures'
 import { classerAdresses } from '@shared/adresses'
-import { porteFranchissable, type DemandePorte, type Ouverture, type PointMur } from '@shared/types'
+import { porteConnue, porteFranchissable, type DemandePorte, type Ouverture, type PointMur } from '@shared/types'
 import * as ouvertures from './db/repos/ouvertures'
 import * as poche from './db/repos/pochette'
 import * as motsRepo from './db/repos/mots'
@@ -55,18 +55,20 @@ import { refusSac } from '@shared/sac'
 import { modificateur, naturel } from '@shared/jet'
 import * as reglagesCampagne from './db/repos/reglages'
 import * as display from './display'
+import * as bruitages from './bruitages'
 import * as wowFiches from './wowFiches'
 import { portActuel as portDuJeuWow } from './wowServeur'
 import { slugJoueurWow } from '@shared/wow'
 import * as prepa from './preparation'
+import { exigenceDe } from '@shared/preparation'
 import * as chasse from './chasse'
 import * as parole from './parole'
 import { bonusParCarac, noterJet } from './jetDuPerso'
 import * as rolls from './db/repos/rolls'
-import { bonusDuPerso } from '@shared/modifs'
+import { bonusDuPerso, ditDuree } from '@shared/modifs'
 import { EMPLACEMENTS_OBJET, PION_COULEURS, etatDeVie } from '@shared/types'
 import { AbonneSse } from './fluxSse'
-import type { EchellePlan, CadreCarre, MobileInfo, MobileDevice, MobileNudge, MobilePing, StatsEcran } from '@shared/types'
+import type { SkillSpec, StatSpec, EchellePlan, CadreCarre, MobileInfo, MobileDevice, MobileNudge, MobilePing, StatsEcran } from '@shared/types'
 
 /**
  * Le port et le nombre d'appareils sont des réglages du poste : ils se lisent
@@ -522,7 +524,8 @@ function porteDevant(
   const portee = Math.max(w, h) * DEVANT_LA_PORTE * marge
   let meilleure: { o: Ouverture; d: number } | null = null
   for (const o of cal.ouvertures) {
-    if (o.nature !== 'porte' || !garder(o)) continue
+    /* Un mur à abattre ne se pousse pas : c'est le MJ qui l'ouvre. */
+    if (!porteConnue(o) || !garder(o)) continue
     const m = murs.get(o.murId)
     if (!m) continue
     const { a, b } = bordsOuverture(m, o)
@@ -574,7 +577,8 @@ export function repondrePorte(playerId: number, ouvrir: boolean): void {
   const d = demandesPorte.get(playerId)
   if (!d) return
   if (ouvrir) {
-    ouvertures.updateOuverture(d.ouvertureId, { ouverte: true, verrouillee: false })
+    const avant = ouvertures.getOuverture(d.ouvertureId)
+    bruitages.porteABouge(avant, ouvertures.updateOuverture(d.ouvertureId, { ouverte: true, verrouillee: false }))
     demandesPorte.delete(playerId)
     porteABouge()
   } else d.refusee = true
@@ -614,7 +618,7 @@ function basculerPorte(res: ServerResponse, url: URL, corps: any): void {
   if (!o) return json(res, 409, { erreur: 'Ton pion n’est plus devant cette porte.' })
   if (o.verrouillee) return json(res, 403, { erreur: 'Porte verrouillée : le maître du jeu est prévenu.' })
   if (o.ouverte !== ouvrir) {
-    ouvertures.updateOuverture(o.id, { ouverte: ouvrir })
+    bruitages.porteABouge(o, ouvertures.updateOuverture(o.id, { ouverte: ouvrir }))
     porteABouge()
   }
   json(res, 200, { ok: true })
@@ -821,6 +825,8 @@ function etatJoueur(
       : null,
     /* Les couleurs déjà prises par un autre de la séance, et par qui : le
        téléphone les barre plutôt que de laisser essayer et refuser ensuite. */
+    /* La compétence qu'il montre à la table : son téléphone propose de la retirer. */
+    competenceMontree: (d.cartesCompetence ?? []).find((c) => c.playerId === playerId)?.cle ?? null,
     couleursPrises: joueursDeLaSeance()
       .filter((p) => p.id !== playerId && p.color)
       .map((p) => ({ cle: p.color!, par: p.name })),
@@ -860,7 +866,7 @@ function etatJoueur(
             ? null
             : fiche.spec.skills
                 .filter((sk) => sk.key in perso.data.skills)
-                .map((sk) => ({ key: sk.key, label: sk.label, valeur: perso.data.skills[sk.key] })),
+                .map((sk) => ficheCompetence(sk, fiche.spec.stats, perso.data.skills[sk.key], perso.id)),
           /* Sa bourse, à lire seulement : c'est le MJ qui encaisse et qui
              paie. Vide quand la campagne n'a pas d'argent. */
           bourse: monnaiesActives(lireCampagne(reglagesCampagne.tous()).monnaies).map((m) => ({
@@ -1222,6 +1228,8 @@ function router(req: IncomingMessage, res: ServerResponse): void {
     if (chemin === '/api/pair') return void lireJson(req, res, (b) => pair(res, url, b))
     if (chemin === '/api/stream') return stream(req, res, url)
     if (chemin === '/api/roll') return void lireJson(req, res, (b) => roll(res, url, b))
+    if (chemin === '/api/competence/montrer') return void lireJson(req, res, (b) => montrerCompetence(res, url, b))
+    if (chemin === '/api/competence/retirer') return void lireJson(req, res, () => retirerCompetence(res, url))
     if (chemin === '/api/roll/supprimer') return void lireJson(req, res, (b) => supprimerJet(res, url, b))
     if (chemin === '/api/preparation') return void lireJson(req, res, (b) => preparer(res, url, b))
     if (chemin === '/api/calque') return calque(res, url)
@@ -1860,7 +1868,23 @@ function roll(res: ServerResponse, url: URL, corps: any): void {
   if (!perso) return json(res, 409, { erreur: 'Aucun personnage ne t’est attribué.' })
 
   const fiche = chars.campaignSheet()
-  const carac = fiche.spec.stats.find((st) => st.key === String(corps.caracKey))
+  /* Un jet de compétence : la carac et le seuil viennent de sa fiche, jamais
+     du téléphone — et il faut l'avoir prise. */
+  const comp =
+    corps.competenceKey != null && !fiche.spec.sansCompetences
+      ? (fiche.spec.skills.find((sk) => sk.key === String(corps.competenceKey)) ?? null)
+      : null
+  if (corps.competenceKey != null) {
+    if (!comp || !(comp.key in perso.data.skills))
+      return json(res, 400, { erreur: 'Compétence inconnue.' })
+    if (!comp.caracKey || comp.seuil == null)
+      return json(res, 400, { erreur: 'Cette compétence ne se lance pas.' })
+    /* Les utilisations par séance : le téléphone grise déjà le bouton, le
+       poste tranche quand même. */
+    if (restantes(comp, perso.id) === 0)
+      return json(res, 409, { erreur: 'Plus d’utilisation de cette compétence pour cette séance.' })
+  }
+  const carac = fiche.spec.stats.find((st) => st.key === String(comp ? comp.caracKey : corps.caracKey))
   /* « Lancer le dé » : le poste tire le d20 lui-même — le téléphone ne fait
      qu'animer le chiffre qu'on lui rend, et personne ne choisit son résultat. */
   const lance = corps.lancer === true
@@ -1868,14 +1892,30 @@ function roll(res: ServerResponse, url: URL, corps: any): void {
   if (!carac) return json(res, 400, { erreur: 'Caractéristique inconnue.' })
   if (!Number.isInteger(de) || de < 1 || de > 20) return json(res, 400, { erreur: 'Valeur de dé impossible.' })
 
-  const fait = noterJet(perso, carac.key, de)
+  const nomComp = comp ? nomCompetence(comp, fiche.spec.stats) : null
+  const fait = noterJet(
+    perso,
+    carac.key,
+    de,
+    comp && nomComp ? { nom: nomComp, seuil: comp.seuil!, key: comp.key } : undefined
+  )
   if (!fait) return json(res, 400, { erreur: 'Caractéristique inconnue.' })
+  /* Réussi : la compétence pose son bonus, à son nom — après le jet, qui ne
+     l'use donc pas. Deux réussites, deux bonus. */
+  const gain = comp && fait.reussi ? comp.reussite?.bonus : null
+  if (gain && gain.valeur) {
+    const frais = chars.getCharacter(perso.id)
+    chars.setModifs(perso.id, [
+      ...(frais?.data.modifs ?? []),
+      { id: randomUUID(), valeur: gain.valeur, raison: nomComp!, caracKey: gain.caracKey, duree: gain.duree }
+    ])
+  }
   /* Un bonus « prochain jet » vient de s'user : la fiche du MJ et le
      téléphone doivent le perdre aussi. */
-  if (fait.use) {
+  if (fait.use || gain) {
     versMj('characters:relus', null)
     broadcast()
-  }
+  } else if (comp?.usagesParSeance) broadcast() /* une utilisation de moins à afficher */
 
   /* Un dé lancé dans l'application tombe aussi sur l'écran de la table ; une
      valeur recopiée d'un vrai dé, toute la table l'a déjà vue rouler. */
@@ -1888,7 +1928,8 @@ function roll(res: ServerResponse, url: URL, corps: any): void {
       code: carac.code ?? null,
       de,
       bonus: fait.bonus,
-      total: fait.total
+      total: fait.total,
+      ...(comp && nomComp ? { competence: { nom: nomComp, seuil: comp.seuil!, reussi: !!fait.reussi } } : {})
     })
   }
 
@@ -1896,9 +1937,10 @@ function roll(res: ServerResponse, url: URL, corps: any): void {
     playerName: joueur!.name,
     characterName: perso.name,
     color: joueur!.color,
-    label: carac.label,
+    label: nomComp ?? carac.label,
     die: de,
-    total: fait.total
+    total: fait.total,
+    ...(fait.reussi != null ? { reussi: fait.reussi } : {})
   })
   /* Le détail revient au joueur : son dé, ce qui s'y ajoute et pourquoi, et
      un 1 ou un 20 naturel dit tel quel — sinon « 17 » passait pour une réussite. */
@@ -1913,8 +1955,91 @@ function roll(res: ServerResponse, url: URL, corps: any): void {
     lignes: fait.lignes,
     total: fait.total,
     naturel: naturel(de),
-    lance
+    lance,
+    /* Un jet de compétence : le verdict, et ce que la réussite apporte. */
+    ...(comp
+      ? {
+          reussi: !!fait.reussi,
+          seuil: comp.seuil,
+          texte: fait.reussi ? comp.reussite?.texte?.trim() || null : null,
+          gain: gain && gain.valeur ? texteGain(gain, fiche.spec.stats) : null
+        }
+      : {})
   })
+}
+
+/** Le nom d'une compétence, sans l'exigence qui y est parfois écrite (« — perception ≥ 11 »). */
+function nomCompetence(sk: SkillSpec, stats: StatSpec[]): string {
+  return exigenceDe(sk, stats).nom
+}
+
+/** « +2 Dextérité · 3 jets » : le bonus d'une réussite, dit au joueur. */
+function texteGain(g: NonNullable<NonNullable<SkillSpec['reussite']>['bonus']>, stats: StatSpec[]): string {
+  const cible = g.caracKey == null ? 'tous les jets' : (stats.find((x) => x.key === g.caracKey)?.label ?? g.caracKey)
+  return `${g.valeur > 0 ? '+' : '−'}${Math.abs(g.valeur)} ${cible} · ${ditDuree(g.duree)}`
+}
+
+/** Les utilisations qui restent dans la séance ; null, sans limite. */
+function restantes(sk: SkillSpec, characterId: number): number | null {
+  const max = sk.usagesParSeance
+  if (!max || max < 1) return null
+  return Math.max(0, max - rolls.usagesCompetence(characterId, sk.key))
+}
+
+/** Une compétence prise, telle que le téléphone la montre : sa fiche entière. */
+function ficheCompetence(sk: SkillSpec, stats: StatSpec[], valeur: number, characterId: number) {
+  const carac = sk.caracKey ? stats.find((x) => x.key === sk.caracKey) : undefined
+  const g = sk.reussite?.bonus
+  return {
+    key: sk.key,
+    label: nomCompetence(sk, stats),
+    valeur,
+    image: httpMedia(portraitDe(sk.imageItemId ?? null)),
+    description: sk.description?.trim() || null,
+    effet: sk.effet?.trim() || null,
+    /* Sans carac ni seuil, la compétence se lit mais ne se lance pas. */
+    caracKey: carac && sk.seuil != null ? carac.key : null,
+    seuil: carac && sk.seuil != null ? sk.seuil : null,
+    gain: g && g.valeur ? texteGain(g, stats) : null,
+    /* Les utilisations par séance : null, sans limite. */
+    usages: sk.usagesParSeance && sk.usagesParSeance > 0 ? { max: sk.usagesParSeance, restantes: restantes(sk, characterId)! } : null
+  }
+}
+
+/** Le joueur montre une de ses compétences sur l'écran de la table. */
+function montrerCompetence(res: ServerResponse, url: URL, corps: any): void {
+  const ap = exige(res, url)
+  if (!ap) return
+  const joueur = players.getPlayer(ap.playerId)
+  const perso = joueur?.characterId != null ? chars.getCharacter(joueur.characterId) : null
+  if (!joueur || !perso) return json(res, 409, { erreur: 'Aucun personnage ne t’est attribué.' })
+  const fiche = chars.campaignSheet()
+  const sk = fiche.spec.skills.find((x) => x.key === String(corps.key))
+  if (!sk || !(sk.key in perso.data.skills) || fiche.spec.sansCompetences)
+    return json(res, 400, { erreur: 'Compétence inconnue.' })
+  const carac = sk.caracKey ? fiche.spec.stats.find((x) => x.key === sk.caracKey) : undefined
+  display.montrerCompetence({
+    cle: sk.key,
+    playerId: joueur.id,
+    joueur: joueur.name,
+    perso: perso.name,
+    couleur: joueur.color,
+    nom: nomCompetence(sk, fiche.spec.stats),
+    description: sk.description?.trim() || null,
+    effet: sk.effet?.trim() || null,
+    image: mediaUrl(portraitDe(sk.imageItemId ?? null)),
+    code: carac && sk.seuil != null ? (carac.code ?? carac.label) : null,
+    seuil: carac && sk.seuil != null ? sk.seuil : null
+  })
+  json(res, 200, { ok: true })
+}
+
+/** Le joueur retire la compétence qu'il montrait. */
+function retirerCompetence(res: ServerResponse, url: URL): void {
+  const ap = exige(res, url)
+  if (!ap) return
+  display.retirerCompetence({ playerId: ap.playerId })
+  json(res, 200, { ok: true })
 }
 
 /**
@@ -1939,6 +2064,12 @@ function supprimerJet(res: ServerResponse, url: URL, corps: any): void {
       )
       .get(id, activeCampaignId(), joueur.characterId)
   if (!sien) return json(res, 404, { erreur: 'Ce jet n’est plus au journal.' })
+  /* Un jet de compétence limitée ne se retire pas du téléphone : il rendrait
+     son utilisation. Le MJ, lui, le peut. */
+  const skill = (getDb().prepare(`SELECT skill_key AS k FROM roll WHERE id = ?`).get(id) as { k: string | null }).k
+  const limitee = skill ? chars.campaignSheet().spec.skills.find((sk) => sk.key === skill)?.usagesParSeance : null
+  if (limitee && limitee > 0)
+    return json(res, 409, { erreur: 'Ce jet a utilisé ta compétence : seul le MJ peut le retirer.' })
   rolls.trashRoll(id)
   versMj('mobile:jetRetire', { playerName: joueur!.name, color: joueur!.color })
   json(res, 200, { ok: true })
@@ -1988,7 +2119,15 @@ function calque(res: ServerResponse, url: URL): void {
   json(res, 200, {
     placeId: d.placeId,
     ...cal,
-    ouvertures: cal.ouvertures.map((o) => ({ ...o, nom: null })),
+    /* Un mur à abattre encore debout n'est qu'un mur : le téléphone n'en
+       saura rien (fermé, il arrête tout, comme le mur sans lui). Abattu, il
+       part avec l'image de sa brèche, à l'adresse du serveur. */
+    ouvertures: cal.ouvertures
+      .filter((o) => !o.murPorte || o.ouverte)
+      .map((o) => {
+        const breche = o.breche ? httpMedia(relDeUrl(o.breche.url)) : null
+        return { ...o, nom: null, breche: o.breche && breche ? { ...o.breche, url: breche } : null }
+      }),
     objets: cal.objets.map((o) => ({ ...o, image: httpMedia(relDeUrl(o.image ?? null)) })),
     empreintes: (cal.empreintes ?? []).flatMap((e) => {
       const url = httpMedia(relDeUrl(e.url))
@@ -2111,7 +2250,7 @@ export function terrainDuLieu(placeId: number, traverse: boolean): Terrain {
   const murs = new Map(cal.murs.map((m) => [m.id, m]))
   const portes: PortePx[] = []
   for (const o of cal.ouvertures) {
-    const m = o.nature === 'porte' ? murs.get(o.murId) : undefined
+    const m = porteConnue(o) ? murs.get(o.murId) : undefined
     if (!m) continue
     const { a, b } = bordsOuverture(m, o)
     portes.push({ a: enPx(a), b: enPx(b) })

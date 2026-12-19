@@ -49,7 +49,8 @@ export function resolve(
 const SELECT = `
   SELECT r.id, r.character_id AS characterId, c.name AS characterName, c.player AS playerName,
          c.color AS characterColor,
-         r.at, r.label, r.formula, r.target, r.result, r.detail, r.level
+         r.at, r.label, r.formula, r.target, r.result, r.detail, r.level, r.mj,
+         r.skill_key AS skillKey
     FROM roll r LEFT JOIN character c ON c.id = r.character_id`
 
 /** Les jets encore au journal — la corbeille n'en fait plus partie. */
@@ -123,14 +124,14 @@ export function emptyTrash(): void {
 
 /** Écrit la ligne du journal. Tirage et saisie y arrivent par le même chemin. */
 function saveRoll(
-  req: RollRequest,
+  req: RollRequest & { skillKey?: string },
   { result, detail, level }: { result: number; detail: string; level: RollLevel }
 ): Roll {
   const formula = req.system === 'd20-plus' ? '1d20' : '1d100'
   const info = getDb()
     .prepare(
-      `INSERT INTO roll (campaign_id, session_id, character_id, label, formula, target, result, detail, level)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO roll (campaign_id, session_id, character_id, label, formula, target, result, detail, level, skill_key)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       activeCampaignId(),
@@ -141,7 +142,8 @@ function saveRoll(
       req.target,
       result,
       detail,
-      level
+      level,
+      req.skillKey ?? null
     )
   return getDb().prepare(`${SELECT} WHERE r.id = ?`).get(Number(info.lastInsertRowid)) as Roll
 }
@@ -162,6 +164,48 @@ export function recordRoll(req: RollRecord): Roll {
   const d = Math.min(faces, Math.max(1, Math.round(req.die)))
   const r = resolve(req, d)
   return saveRoll(req, req.detail ? { ...r, detail: req.detail } : r)
+}
+
+/**
+ * Combien de fois ce personnage a utilisé cette compétence dans la séance
+ * ouverte : ses jets encore au journal. Un jet mis à la corbeille rend son
+ * utilisation.
+ */
+export function usagesCompetence(characterId: number, skillKey: string): number {
+  const r = getDb()
+    .prepare(
+      `SELECT COUNT(*) AS n FROM roll
+        WHERE session_id = ? AND character_id = ? AND skill_key = ? AND trashed_at IS NULL`
+    )
+    .get(activeSessionId(), characterId, skillKey) as { n: number }
+  return r.n
+}
+
+/** Les dés que le MJ peut lancer depuis le Paravent. */
+export const FACES_MJ = [4, 6, 8, 10, 12, 20, 100]
+
+/**
+ * Jet **du MJ**, tiré par l'application : un dé de `faces`, plus un bonus
+ * (celui d'un PNJ, ou zéro). Il va au journal marqué `mj`, et les
+ * statistiques ne le comptent jamais. Seul le d20 connaît critique et
+ * maladresse. `donne` sert aux essais : il remplace le tirage.
+ */
+export function rollMj(
+  req: { faces: number; characterId: number | null; label: string; bonus: number; detail?: string },
+  donne?: number
+): Roll {
+  const faces = FACES_MJ.includes(req.faces) ? req.faces : 20
+  const d = donne ?? die(faces)
+  const bonus = Math.round(req.bonus) || 0
+  const level: RollLevel = faces === 20 ? (d === 20 ? 'critique' : d === 1 ? 'maladresse' : 'neutre') : 'neutre'
+  const detail = req.detail ?? `d${faces}=${d}${bonus ? ` ${bonus > 0 ? '+' : '−'}${Math.abs(bonus)}` : ''}`
+  const info = getDb()
+    .prepare(
+      `INSERT INTO roll (campaign_id, session_id, character_id, label, formula, target, result, detail, level, mj)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
+    )
+    .run(activeCampaignId(), activeSessionId(), req.characterId, req.label, `1d${faces}`, bonus, d + bonus, detail, level)
+  return getDb().prepare(`${SELECT} WHERE r.id = ?`).get(Number(info.lastInsertRowid)) as Roll
 }
 
 /** Jet libre : « 2d6+3 », « 1d100 », « 3d8 ». */
@@ -202,7 +246,7 @@ export function rollStats(): {
   const rows = getDb()
     .prepare(
       `SELECT level, COUNT(*) AS n FROM roll
-        WHERE session_id = ? AND target IS NOT NULL AND trashed_at IS NULL
+        WHERE session_id = ? AND target IS NOT NULL AND trashed_at IS NULL AND mj = 0
         GROUP BY level`
     )
     .all(activeSessionId()) as { level: RollLevel; n: number }[]
@@ -219,8 +263,13 @@ export function rollStats(): {
   return { total, judged, success, fumble, rate: judged ? Math.round((success / judged) * 100) : 0 }
 }
 
-export function clearSessionRolls(): void {
-  getDb().prepare(`DELETE FROM roll WHERE session_id = ?`).run(activeSessionId())
+/**
+ * Vider le journal de la séance active. Sans précision, tout part ; `joueurs`
+ * ne prend que les jets des joueurs, `mj` que ceux lancés par le MJ.
+ */
+export function clearSessionRolls(quoi?: 'joueurs' | 'mj'): void {
+  const filtre = quoi === 'joueurs' ? ' AND mj = 0' : quoi === 'mj' ? ' AND mj = 1' : ''
+  getDb().prepare(`DELETE FROM roll WHERE session_id = ?${filtre}`).run(activeSessionId())
 }
 
 export function rollsCsv(): string {

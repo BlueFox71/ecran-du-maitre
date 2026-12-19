@@ -6,9 +6,15 @@
  * n'a touché la base, et Ctrl+Z ne fait que revenir sur un geste d'ici.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { agrandir as agrandirC, composerCadres, type Cadre, type Construction } from '@shared/construction'
+import {
+  agrandir as agrandirC,
+  composerCadres,
+  type Cadre,
+  type Construction,
+  type ObjetPose
+} from '@shared/construction'
 import { assetsManquants, type AssetConstruction } from '@shared/constructionAssets'
-import { exporterPng } from './rendu'
+import { exporterBreches, exporterPng } from './rendu'
 import type { ImagesConstruction } from './images'
 
 const HISTOIRE = 100
@@ -19,6 +25,20 @@ const HISTOIRE = 100
  * est où on l'a laissé. Elles ne survivent pas à la fermeture de l'app.
  */
 const brouillons = new Map<number, { c: Construction; cadre: Cadre | null }>()
+
+/**
+ * Un meuble déplacé ou tourné en séance l'est aussi dans le chantier resté
+ * ouvert sur ce lieu : sans quoi son prochain enregistrement le remettrait
+ * comme avant.
+ */
+export function meubleDansLeBrouillon(placeId: number, objetId: string, f: (o: ObjetPose) => ObjetPose): void {
+  const b = brouillons.get(placeId)
+  if (!b) return
+  brouillons.set(placeId, {
+    ...b,
+    c: { ...b.c, objets: b.c.objets.map((o) => (o.id === objetId ? f(o) : o)) }
+  })
+}
 
 export interface ConstructionOuverte {
   c: Construction | null
@@ -167,7 +187,8 @@ export function useConstruction(
     setEnregistrement(true)
     try {
       const png = await exporterPng(cur, assets, images)
-      await window.jdr.construction.enregistrer(placeId, cur, png, envoye)
+      const breches = await exporterBreches(cur, assets, images)
+      await window.jdr.construction.enregistrer(placeId, cur, png, envoye, breches)
       /* Ce qu'on a modifié pendant l'export n'est pas enregistré, lui. */
       if (courant.current === cur) {
         brouillons.delete(placeId)

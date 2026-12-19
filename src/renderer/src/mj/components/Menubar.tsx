@@ -3,7 +3,7 @@ import { useStore } from '../store'
 import { enCourt } from './Ident'
 import { IconCheck } from './Icons'
 import { useEchap } from '../echap'
-import type { Rubrique } from './parametres/registre'
+import { RUBRIQUES, type Rubrique } from './parametres/registre'
 import { MATIERES_RAIL } from '@shared/reglages'
 import { nouvelleCampagne } from './NouvelleCampagne'
 
@@ -11,9 +11,8 @@ import { nouvelleCampagne } from './NouvelleCampagne'
  * La barre de menus, en haut à gauche — là où tous les logiciels la mettent.
  *
  * Elle tient les **gestes** : ouvrir une campagne, changer de séance, tendre
- * le voile noir. Le rouage, à l'autre bout de la fenêtre, tient les
- * **réglages**. La règle vaut la peine d'être écrite : si ça se fait, c'est
- * ici ; si ça se pose une fois pour toutes, c'est là-bas.
+ * le voile noir. Son dernier menu, tout à droite, mène aux **réglages** :
+ * la fenêtre des paramètres, ou directement l'une de ses rubriques.
  *
  * Elle double le menu natif d'Electron plutôt que de le remplacer. Celui-ci
  * reste, caché, parce qu'il tient les accélérateurs du clavier ; celui-là est
@@ -161,22 +160,6 @@ export function Menubar({
         <Mi label="Dupliquer une séance…" on={() => onFiche('dupliquer')} />
       </Menu>
 
-      <Menu nom="Écran joueurs" id="ecranj" ouvert={ouvert} onOuvrir={setOuvert}>
-        <Mi
-          label={s.display?.playerOpen ? 'Fermer l’écran' : 'Projeter l’écran'}
-          acc="F5"
-          on={() => void window.jdr.display.togglePlayer()}
-        />
-        <Mi label="Voile noir" acc="Ctrl B" on={() => void window.jdr.display.blackout()} />
-        <Mi
-          label={s.display?.frozen ? 'Rendre au direct' : 'Figer l’écran'}
-          coche={!!s.display?.frozen}
-          on={() => void window.jdr.display.freeze(!s.display?.frozen)}
-        />
-        <hr />
-        <Mi label="Réglages de l’écran…" on={() => onParametres('ecran')} />
-      </Menu>
-
       <Menu nom="Affichage" id="affichage" ouvert={ouvert} onOuvrir={setOuvert}>
         <Mi label="Recharger" acc="Ctrl R" on={cmd('recharger')} />
         <Mi label="Outils de développement" acc="F12" on={cmd('outils')} />
@@ -233,9 +216,18 @@ export function Menubar({
         </Menu>
       ) : null}
 
-      <Menu nom="Aide" id="aide" droite ouvert={ouvert} onOuvrir={setOuvert}>
-        <Mi label="Raccourcis de table…" on={() => onParametres('touches')} />
-        <Mi label="Paramètres…" on={() => onParametres()} />
+      {/* Les rubriques dans l'ordre de la fenêtre : celles de la campagne, puis
+          celles du poste. Une rubrique déclarée dans le registre y paraît seule. */}
+      <Menu nom="Paramètres" id="parametres" droite ouvert={ouvert} onOuvrir={setOuvert}>
+        <Mi label="Ouvrir les paramètres…" acc="Ctrl ," on={() => onParametres()} />
+        <hr />
+        {RUBRIQUES.filter((r) => !r.poste).map((r) => (
+          <Mi key={r.id} label={r.nom} on={() => onParametres(r.id)} />
+        ))}
+        <hr />
+        {RUBRIQUES.filter((r) => r.poste).map((r) => (
+          <Mi key={r.id} label={r.nom} on={() => onParametres(r.id)} />
+        ))}
         <hr />
         <Mi label="Écran du Maître" acc={s.version || '—'} on={() => undefined} />
       </Menu>

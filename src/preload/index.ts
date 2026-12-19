@@ -3,6 +3,7 @@ import type { FenetreChasse, ParoleObjet, Passage, TextePrepare, TexteTarot } fr
 import type { CarnetVu, GenreCarnet, GrimoireCarnet, OutilIndice } from '@shared/carnetChasse'
 import type { Brut } from '@shared/reglages'
 import type { Direction } from '@shared/fleches'
+import type { Demarche, BruitageSignal } from '@shared/bruitages'
 import type {
   CatalogueObjetWow,
   EffetFicheWow,
@@ -16,8 +17,9 @@ import type {
 } from '@shared/wow'
 import type { Modif } from '@shared/modifs'
 import type { EvenementSm } from '@shared/santeMentale'
+import type { ContenuDes, ResultatTirage, TableDes, TirageDes, TypeEffet } from '@shared/tablesDes'
 import type { Cible, Plage } from '@shared/surlignage'
-import type { Cadre, Construction } from '@shared/construction'
+import type { BrecheExportee, Cadre, Construction } from '@shared/construction'
 import type { AppareilChasse, OutilChasse, OutilObjet } from '@shared/chasse'
 import type { AssetConstruction } from '@shared/constructionAssets'
 import type { NaturePoint, PointPassage } from '@shared/passages'
@@ -327,6 +329,31 @@ const api = {
     reorder: (itemIds: number[]) => call<UiItem[]>('annexes:reorder', itemIds)
   },
 
+  /** Les tables de dés : les types d’effets de la campagne, et les tables de chaque séance. */
+  tablesDes: {
+    listTypes: () => call<TypeEffet[]>('tablesDes:listTypes'),
+    ecrireType: (t: Omit<TypeEffet, 'id' | 'ord'> & { id?: number }) => call<TypeEffet[]>('tablesDes:ecrireType', t),
+    effacerType: (id: number) => call<TypeEffet[]>('tablesDes:effacerType', id),
+    rangerTypes: (ids: number[]) => call<TypeEffet[]>('tablesDes:rangerTypes', ids),
+    /** Combien d’effets citent ce type, dans toute la campagne. */
+    usagesType: (id: number) => call<number>('tablesDes:usagesType', id),
+    contenu: (sessionId: number) => call<ContenuDes>('tablesDes:contenu', sessionId),
+    ecrireGroupe: (g: { id?: number; sessionId: number; nom: string }) => call<ContenuDes>('tablesDes:ecrireGroupe', g),
+    /** Emporte ses tables. */
+    effacerGroupe: (id: number) => call<ContenuDes>('tablesDes:effacerGroupe', id),
+    rangerGroupes: (sessionId: number, ids: number[]) => call<ContenuDes>('tablesDes:rangerGroupes', sessionId, ids),
+    ecrireTable: (t: Omit<TableDes, 'id' | 'ord' | 'sortis' | 'sessionId'> & { id?: number }) =>
+      call<ContenuDes>('tablesDes:ecrireTable', t),
+    effacerTable: (id: number) => call<ContenuDes>('tablesDes:effacerTable', id),
+    rangerTables: (groupeId: number, ids: number[]) => call<ContenuDes>('tablesDes:rangerTables', groupeId, ids),
+    /** En fin du groupe du même nom de l’autre séance, créé au besoin. */
+    copierTable: (id: number, versSessionId: number) => call<void>('tablesDes:copierTable', id, versSessionId),
+    /** Un jet pour le MJ seul : noté dans l’historique de la séance. */
+    tirer: (tableId: number, sansRepetition: boolean) => call<ResultatTirage>('tablesDes:tirer', tableId, sansRepetition),
+    tirages: (sessionId: number) => call<TirageDes[]>('tablesDes:tirages', sessionId),
+    effacerTirages: (sessionId: number) => call<number>('tablesDes:effacerTirages', sessionId)
+  },
+
   /** La santé mentale : les événements de chaque séance. */
   sm: {
     evenements: (sessionId: number) => call<EvenementSm[]>('sm:evenements', sessionId),
@@ -422,6 +449,9 @@ const api = {
     rename: (rel: string, name: string) => call<string>('items:rename', rel, name),
     trash: (rel: string) => call<void>('items:trash', rel),
     importFiles: (folderRel = '') => call<UiItem[]>('items:import', folderRel),
+    /** Une image du presse-papiers, enregistrée dans `folderRel` sous le nom `nom` (`ext` : « .png »…). */
+    collerImage: (folderRel: string, nom: string, octets: Uint8Array, ext = '.png') =>
+      call<UiItem | null>('items:collerImage', folderRel, nom, octets, ext),
     reveal: (relPath: string) => call<void>('items:reveal', relPath),
     /** Ouvrir le fichier avec le logiciel de Windows (Word pour un .docx…). */
     openWith: (relPath: string) => call<void>('items:openWith', relPath),
@@ -560,6 +590,8 @@ const api = {
     anonyme: (id: number, anonyme: boolean) => call<DisplayState>('pions:anonyme', id, anonyme),
     /** Ne le montrer qu'à la portée des regards des joueurs. */
     regard: (id: number, on: boolean) => call<DisplayState>('pions:regard', id, on),
+    /** Sa démarche : les pas qu'on entend quand il marche. */
+    demarche: (id: number, pas: Demarche) => call<DisplayState>('pions:demarche', id, pas),
     /** Lui faire une fiche : il devient un PNJ, sans bouger de la carte. */
     promote: (id: number) => call<DisplayState>('pions:promote', id),
     remove: (id: number) => call<DisplayState>('pions:remove', id),
@@ -667,6 +699,7 @@ const api = {
       call<Place | null>('places:epingleArrivees', id, oui),
     /** Le nom de cette pièce s'écrit sur le plan des joueurs. */
     nomMontre: (id: number, oui: boolean) => call<Place | null>('places:nomMontre', id, oui),
+    nomVertical: (id: number, oui: boolean) => call<Place | null>('places:nomVertical', id, oui),
     /** Le soleil ou la lune, et d'où vient sa lumière ; `null`, aucun. */
     astre: (id: number, astre: Astre | null) => call<Place | null>('places:astre', id, astre),
     cielEspace: (id: number, astre: Astre | null) =>
@@ -942,8 +975,13 @@ const api = {
      * L'image devient la carte, le calque suit. `cadre` : où se place
      * l'ancienne carte dans la nouvelle, si le terrain a grandi.
      */
-    enregistrer: (placeId: number, c: Construction, png: Uint8Array, cadre?: Cadre | null) =>
-      call<Place>('construction:enregistrer', placeId, c, png, cadre ?? null),
+    enregistrer: (
+      placeId: number,
+      c: Construction,
+      png: Uint8Array,
+      cadre?: Cadre | null,
+      breches?: BrecheExportee[]
+    ) => call<Place>('construction:enregistrer', placeId, c, png, cadre ?? null, breches ?? []),
     /** Le pack livré puis les imports du MJ. Image : `jdr://construction/<source>/<fichier>`. */
     assets: () => call<AssetConstruction[]>('construction:assets'),
     /** L'image est déjà recadrée et raccordée par la construction. */
@@ -1043,6 +1081,12 @@ const api = {
       const h = (): void => cb()
       ipcRenderer.on('sons:silence', h)
       return (): void => void ipcRenderer.removeListener('sons:silence', h)
+    },
+    /** Une porte du lieu à l'écran vient de s'ouvrir ou de se fermer. */
+    onBruitage: (cb: (b: BruitageSignal) => void) => {
+      const h = (_e: unknown, b: BruitageSignal): void => cb(b)
+      ipcRenderer.on('sons:bruitage', h)
+      return (): void => void ipcRenderer.removeListener('sons:bruitage', h)
     }
   },
 
@@ -1344,6 +1388,8 @@ const api = {
       call<Character>('characters:setButin', id, lignes),
     /** Un PNJ montre-t-il son état (blessé, à terre) sur son pion ? */
     etatVisible: (id: number, on: boolean) => call<Character>('characters:etatVisible', id, on),
+    /** Sa démarche : les pas qu'on entend quand son pion marche. */
+    demarche: (id: number, pas: Demarche) => call<Character>('characters:demarche', id, pas),
     remove: (id: number) => call<void>('characters:remove', id),
     adjust: (id: number, key: string, delta: number, reason?: string | null, maxDelta = 0) =>
       call<{ character: Character; log: CharacterLogEntry[] }>(
@@ -1395,6 +1441,14 @@ const api = {
     /** Noter le jet qu'un joueur vient de faire, dé en main. */
     record: (req: RollRecord) => call<Roll>('rolls:record', req),
     formula: (formula: string, label?: string) => call<Roll>('rolls:formula', formula, label),
+    /** Le jet du MJ : tiré ici, au journal mais hors statistiques, jamais montré aux joueurs. */
+    mj: (faces: number, characterId: number | null, caracKey: string | null) =>
+      call<{ roll: Roll; de: number; bonus: number; total: number; faces: number }>(
+        'rolls:mj',
+        faces,
+        characterId,
+        caracKey
+      ),
     stats: () =>
       call<{ total: number; judged: number; success: number; fumble: number; rate: number }>(
         'rolls:stats'
@@ -1414,7 +1468,7 @@ const api = {
   seance: {
     /** Remettre la séance à son départ, case par case ; un Ctrl+Z la rend. */
     reinitialiser: (choix: ChoixReinit) =>
-      call<{ objets: number; jauges: number; surlignages: number; pions: number }>('seance:reinitialiser', choix),
+      call<Record<string, number>>('seance:reinitialiser', choix),
     /** Importer depuis une séance précédente — des copies, dans la séance ouverte. */
     importSource: (srcId: number) => call<ImportSource>('seance:importSource', srcId),
     importer: (srcId: number, choix: ImportChoix) => call<ImportBilan>('seance:importer', srcId, choix)
@@ -1499,6 +1553,8 @@ const api = {
     fermerFenetre: (itemId?: number) => call<DisplayState>('display:fermerFenetre', itemId),
     /** « Vu » : retire un d20 de l'écran de la table, ou tous sans identifiant. */
     retirerDe: (id?: number) => call<DisplayState>('display:retirerDe', id),
+    /** Retirer une fiche compétence montrée par un joueur, ou toutes sans identifiant. */
+    retirerCompetence: (id?: number) => call<DisplayState>('display:retirerCompetence', id),
     /** Un gain ou une perte de santé mentale, posé sur l'écran de la table. */
     annoncerSm: (a: Omit<AnnonceSm, 'id'>) => call<AnnonceSm>('display:annoncerSm', a),
     retirerAnnonceSm: (id?: number) => call<DisplayState>('display:retirerAnnonceSm', id),

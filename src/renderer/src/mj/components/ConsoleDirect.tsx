@@ -4,6 +4,7 @@ import { emojiDe, useSons } from '../sons'
 import { useEchap } from '../echap'
 import { COURSE, positionDe, texteVolume, volumeDe } from '../volume'
 import { IconAudio, IconLecture, IconPause, IconStop } from './Icons'
+import { EmblemeSon } from './EmblemeSon'
 
 /**
  * L'ambiance du direct, dans la barre du Paravent (27/11/2026) : la bande
@@ -108,7 +109,9 @@ function ChoixAmbiance({ nom, sonId }: { nom: string | null; sonId: number | nul
                     void window.jdr.regieSon.ambiance(x.id)
                   }}
                 >
-                  <span className="emo">{emojiDe(x)}</span>
+                  <span className="emo">
+                    <EmblemeSon son={x} />
+                  </span>
                   <span className="nm">{x.nom || 'Sans nom'}</span>
                   {x.planche ? <small>{x.planche}</small> : null}
                 </button>

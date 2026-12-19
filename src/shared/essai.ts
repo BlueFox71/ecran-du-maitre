@@ -32,7 +32,8 @@ export function calqueDEssai(
       ouverte: o.nature === 'porte' && ouvertes.has(o.constructionId),
       verrouillee: false,
       nom: null,
-      constructionId: o.constructionId
+      constructionId: o.constructionId,
+      ...(o.murPorte ? { murPorte: true } : {})
     }))
   return { ...lieu, murs, ouvertures }
 }

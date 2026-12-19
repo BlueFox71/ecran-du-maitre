@@ -23,6 +23,7 @@ import { ObjetsDuPion, type AppareilAPortee } from './Outils'
 import { Carnet, type CarnetTel } from './Carnet'
 import { D20 } from '../shared/D20'
 import { barrieres, distanceAuSegment, RAYON_PION, seCroisent, type Pt } from '@shared/murs'
+import { tailleDuNom } from '@shared/pieces'
 import { CAP, DIRECTIONS, faireUnPas, VECTEUR, voiesOuvertes, type Direction, type Terrain } from '@shared/fleches'
 import { creerGlisseur, departDuPas } from '../shared/glisser'
 import { RosesFleches } from '../shared/RosesFleches'
@@ -37,11 +38,14 @@ import {
   type ReglePreparation
 } from '@shared/preparation'
 import type { CadreCarre, CalqueBrouillard, MobilePing, Ouverture, PointMur, StatsEcran } from '@shared/types'
+import { porteConnue } from '@shared/types'
+import { Breches } from '../shared/Breches'
 import { imageDuGroupe, imageDuJoueur } from './imageStats'
 import { heureLocale } from '@shared/heure'
 import { ditPlaces, ditSac, sacPlein } from '@shared/sac'
 import { sommeBonus, type BonusDuPerso, type LigneBonus } from '@shared/modifs'
 import { ErreurCopiable } from '../shared/BoutonCopier'
+import { Competences } from './Competences'
 
 /**
  * L'application du joueur, sur son téléphone.
@@ -87,11 +91,11 @@ const PORT = ((): string => {
     return vu ?? '7777'
   }
 })()
-const API = location.port === PORT ? '' : `${location.protocol}//${location.hostname}:${PORT}`
+export const API = location.port === PORT ? '' : `${location.protocol}//${location.hostname}:${PORT}`
 
 interface Jauge { key: string; label: string; color: string; value: number; max: number }
 /** `mod` : ce que le jet ajoute au dé. Absent d'un serveur plus ancien, on le calcule. */
-interface Carac {
+export interface Carac {
   key: string
   label: string
   code: string | null
@@ -100,7 +104,23 @@ interface Carac {
   /** Ses bonus et malus sur cette carac — posés par le MJ, ou d'un objet porté. */
   bonus?: LigneBonus[]
 }
-interface Comp { key: string; label: string; valeur: number }
+export interface Comp {
+  key: string
+  label: string
+  valeur: number
+  /* La fiche compétence — absents d'un serveur plus ancien. */
+  image?: string | null
+  description?: string | null
+  /** Ce qu'elle fait en jeu, à part du récit. */
+  effet?: string | null
+  /** La carac du jet et son seuil ; null : elle se lit mais ne se lance pas. */
+  caracKey?: string | null
+  seuil?: number | null
+  /** « +2 Dextérité · 3 jets » : ce que la réussite pose. */
+  gain?: string | null
+  /** Les utilisations par séance ; null ou absent, sans limite. */
+  usages?: { max: number; restantes: number } | null
+}
 interface PionVu {
   id: number
   label: string
@@ -202,6 +222,8 @@ interface Etat {
   joueur: { id: number; nom: string; couleur: string | null } | null
   /** Les couleurs des autres joueurs. Absent d'un serveur plus ancien. */
   couleursPrises?: { cle: string; par: string }[]
+  /** La compétence qu'il montre sur l'écran de la table, par sa clé. */
+  competenceMontree?: string | null
   perso: {
     id: number
     nom: string
@@ -1595,15 +1617,14 @@ function Fiche({ etat, jeton }: { etat: Etat; jeton: string }): JSX.Element {
         {p.comps.length === 0 ? (
           <p className="m-note m-gauche">Aucune compétence prise.</p>
         ) : (
-          <div className="m-comps">
-            {p.comps.map((c) => (
-              <div className="m-cp" key={c.key}>
-                <span>{c.label}</span>
-                <span className="m-pts" />
-                <b>{c.valeur}</b>
-              </div>
-            ))}
-          </div>
+          <Competences
+            comps={p.comps}
+            caracs={p.caracs}
+            jeton={jeton}
+            couleur={etat.joueur?.couleur ?? null}
+            montree={etat.competenceMontree ?? null}
+            spectateur={!!etat.spectateur}
+          />
         )}
       </section>
       )}
@@ -2610,10 +2631,10 @@ function natureDite(genre: string): string {
 /** Le modificateur de la carac seul, tel que la fiche le lit. */
 const modDe = (c: Carac): number => c.mod ?? modificateur(c.valeur)
 /** Ce que le jet ajoute au dé : le modificateur, plus ses bonus et malus. */
-const bonusDe = (c: Carac): number => modDe(c) + sommeBonus(c.bonus ?? [])
+export const bonusDe = (c: Carac): number => modDe(c) + sommeBonus(c.bonus ?? [])
 
 /** Un jet envoyé, tel que le serveur l'a compté. */
-interface JetFait {
+export interface JetFait {
   n: number
   /** Son numéro au journal du MJ : sans lui (serveur plus ancien), il ne se retire pas. */
   id?: number
@@ -2633,6 +2654,13 @@ interface JetFait {
  * rechargée repart à vide — c'est le journal du MJ qui fait foi.
  */
 let mesJets: JetFait[] = []
+
+/** Un jet fait ailleurs que dans l'onglet (une compétence) : il rejoint « Mes jets ». */
+export function noterMonJet(f: Omit<JetFait, 'n'>): JetFait {
+  const fait = { ...f, n: (mesJets[0]?.n ?? 0) + 1 }
+  mesJets = [fait, ...mesJets].slice(0, 8)
+  return fait
+}
 
 const NATUREL_DIT: Record<'critique' | 'maladresse', string> = {
   critique: '20 naturel',
@@ -3161,7 +3189,7 @@ function Plan({
     const murs = new Map(calque.murs.map((m) => [m.id, m]))
     const out: { o: Ouverture; a: Pt; b: Pt }[] = []
     for (const o of calque.ouvertures) {
-      const m = o.nature === 'porte' ? murs.get(o.murId) : undefined
+      const m = porteConnue(o) ? murs.get(o.murId) : undefined
       if (!m) continue
       const { a, b } = bordsOuverture(m, o)
       out.push({ o, a: { x: a[0] * nat.w, y: a[1] * nat.h }, b: { x: b[0] * nat.w, y: b[1] * nat.h } })
@@ -3522,6 +3550,16 @@ function Plan({
     if (x !== v.x || y !== v.y) setVue(bornerZoom(v.s, x, y))
   }, [pose.x, pose.y])
 
+  /* Le bouton « Mon pion » : la carte agrandie, centrée sur lui (au moins ×3). */
+  const zoomerSurMonPion = (): void => {
+    const el = cadre.current
+    if (!el || !mien) return
+    const w = el.clientWidth
+    const h = el.clientHeight
+    const s = Math.max(3, vueRef.current.s)
+    setVue(bornerZoom(s, w / 2 - pose.x * w * s, h / 2 - pose.y * h * s))
+  }
+
   const tapoter = (e: { clientX: number; clientY: number }): void => {
     /* Le contenu, agrandi ou non : son rectangle à l'écran dit où l'on a tapé sur la carte. */
     const b = zoom.current?.getBoundingClientRect()
@@ -3682,9 +3720,21 @@ function Plan({
           objets et le disque à droite. Au téléphone, ces deux boîtes
           s'effacent (`display: contents`) et tout se suit. */}
       <div className="m-pion-plan">
-      <section>
-        <span className="m-eyebrow">Lieu courant</span>
-        <div className="m-lieu-nom">{etat.lieu.nom}</div>
+      <section className="m-lieu-courant">
+        <div>
+          <span className="m-eyebrow">Lieu courant</span>
+          <div className="m-lieu-nom">{etat.lieu.nom}</div>
+        </div>
+        {/* Approcher la carte de son pion d'un geste, sans pincer ni chercher. */}
+        {mien ? (
+          <button className="m-zoom-pion" onClick={zoomerSurMonPion} title="Agrandir la carte autour de ton pion">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="6.5" />
+              <path d="M16 16l4.5 4.5M11 8.5v5M8.5 11h5" />
+            </svg>
+            Mon pion
+          </button>
+        ) : null}
       </section>
 
       <div
@@ -3769,6 +3819,8 @@ function Plan({
             }}
           />
         ) : null}
+        {/* Les murs abattus : le plan redessiné là où ils étaient, sous l'ombre. */}
+        {calque && nat ? <Breches ouvertures={calque.ouvertures} w={nat.w} h={nat.h} prefixe={API} /> : null}
         {portes.length && nat ? (
           <svg
             className="m-portes"
@@ -3932,15 +3984,18 @@ function Plan({
           >
             {calque.pieces.map((p) => {
               const r = Math.max(nat.w, nat.h) * 0.008
+              /* Le nom tient dans sa pièce : un couloir l'écrit plus petit. */
+              const taille = p.l && p.h ? tailleDuNom(p.nom, !!p.vertical, p.l * nat.w, p.h * nat.h, r * 2.2) : r * 2.2
               return (
                 <text
                   key={p.id}
                   x={p.x * nat.w}
                   y={p.y * nat.h}
+                  transform={p.vertical ? `rotate(-90 ${p.x * nat.w} ${p.y * nat.h})` : undefined}
                   textAnchor="middle"
                   dominantBaseline="central"
-                  fontSize={r * 2.2}
-                  strokeWidth={r * 0.5}
+                  fontSize={taille}
+                  strokeWidth={taille * 0.23}
                 >
                   {p.nom}
                 </text>
@@ -4037,12 +4092,6 @@ function Plan({
               cap={pose.cap}
             />
           </div>
-
-          <p className="m-note">
-            Un appui sur une flèche, un pas ; la petite rose te tourne sans bouger. Deux tapes
-            sur le plan montrent un point à la table.
-          </p>
-
         </>
       ) : (
         <p className="m-note">
@@ -4144,7 +4193,7 @@ function IconeApp({ taille = 76 }: { taille?: number }): JSX.Element {
 
 /* ---------------- utilitaires ---------------- */
 
-const teinte = (c: string | null): React.CSSProperties =>
+export const teinte = (c: string | null): React.CSSProperties =>
   ({
     ['--pion-ring' as string]: `var(--${c ?? 'neutral'})`,
     ['--pion-fill' as string]: `var(--${c ?? 'neutral'}-wash)`

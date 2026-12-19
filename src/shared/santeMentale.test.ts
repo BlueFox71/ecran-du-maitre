@@ -101,3 +101,17 @@ it('reconnaît le palier dont la fiche porte les malus', () => {
 it('le climax laisse décocher le possédé', () => {
   expect(EVENEMENTS_DEFAUT.find((e) => e.nom.startsWith('Climax'))).toMatchObject({ tous: false, note: 'Tous sauf le possédé' })
 })
+it('un réglage rangé avant la fin des pilules les oublie', () => {
+  const rangé = {
+    recups: [
+      { id: 'pilule', nom: 'Pilule', gain: '1d10', limite: null, pilule: true, calme: false },
+      { id: 'encens', nom: 'Encens', gain: 5, limite: 'scene', pilule: false, calme: false }
+    ],
+    jaugePilules: 'pilules',
+    nausee: { fenetreMin: 30, malus: -2, dureeMin: 30 }
+  }
+  const lu = lireSm(JSON.stringify(rangé))
+  expect(lu.recups).toEqual([{ id: 'encens', nom: 'Encens', gain: 5, limite: 'scene', calme: false }])
+  expect(lu).not.toHaveProperty('jaugePilules')
+  expect(lu).not.toHaveProperty('nausee')
+})

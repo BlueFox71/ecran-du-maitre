@@ -36,7 +36,6 @@ export interface Recup {
   /** Fixe (5) ou dé ('1d10'). */
   gain: number | string
   limite: 'scene' | 'nuit' | null
-  pilule: boolean
   /** Arrête une folie passagère. */
   calme: boolean
 }
@@ -55,8 +54,6 @@ export interface ReglageSm {
   hallucinations: string[]
   prix: Prix[]
   recups: Recup[]
-  jaugePilules: string | null
-  nausee: { fenetreMin: number; malus: number; dureeMin: number }
   activite: { min: number; texte: string }[]
   rappels: string[]
 }
@@ -121,7 +118,7 @@ export const SM_DEFAUT: ReglageSm = {
       min: 0,
       couleur: 'blood',
       texte:
-        'Hallucinations sans arrêt. N’agit que si un ami reste à côté et lui parle. Ne meurt pas de sa SM. Remonte avec une pilule ou un ami qui le calme.',
+        'Hallucinations sans arrêt. N’agit que si un ami reste à côté et lui parle. Ne meurt pas de sa SM. Remonte quand un ami le calme.',
       malus: [{ valeur: -2, caracKey: null }],
       hallucinations: 15
     }
@@ -159,14 +156,11 @@ export const SM_DEFAUT: ReglageSm = {
     { id: 'pentacle', nom: 'Pentacle au grenier, rires du Démon', perte: 10, tous: false, intervalleMin: null }
   ],
   recups: [
-    { id: 'pilule', nom: 'Pilule', gain: '1d10', limite: null, pilule: true, calme: false },
-    { id: 'encens', nom: 'Encens béni ou prière réussie', gain: 5, limite: 'scene', pilule: false, calme: false },
-    { id: 'chapelle', nom: 'Calme à la chapelle (10 min)', gain: 5, limite: 'nuit', pilule: false, calme: false },
-    { id: 'ami', nom: 'Un ami le rassure (CHA 12+)', gain: 0, limite: null, pilule: false, calme: true },
-    { id: 'fin-heureuse', nom: 'Fin heureuse', gain: 10, limite: null, pilule: false, calme: false }
+    { id: 'encens', nom: 'Encens béni ou prière réussie', gain: 5, limite: 'scene', calme: false },
+    { id: 'chapelle', nom: 'Calme à la chapelle (10 min)', gain: 5, limite: 'nuit', calme: false },
+    { id: 'ami', nom: 'Un ami le rassure (CHA 12+)', gain: 0, limite: null, calme: true },
+    { id: 'fin-heureuse', nom: 'Fin heureuse', gain: 10, limite: null, calme: false }
   ],
-  jaugePilules: 'pilules',
-  nausee: { fenetreMin: 30, malus: -2, dureeMin: 30 },
   activite: [
     { min: 70, texte: 'Seulement les déclencheurs prévus (coupures, manques de respect, outils).' },
     {
@@ -229,7 +223,6 @@ export function lireSm(json: string | undefined): ReglageSm {
   }
   const d = structuredClone(SM_DEFAUT)
   const folie = objet(brut.folie)
-  const nausee = objet(brut.nausee)
   const part = brut.partReussite
   return {
     actif: typeof brut.actif === 'boolean' ? brut.actif : d.actif,
@@ -247,14 +240,11 @@ export function lireSm(json: string | undefined): ReglageSm {
     },
     hallucinations: tableau(brut.hallucinations, d.hallucinations),
     prix: liste(brut.prix, d.prix, { nom: 'string', perte: 'number' }),
-    recups: liste(brut.recups, d.recups, { nom: 'string' }),
-    jaugePilules:
-      brut.jaugePilules === null || typeof brut.jaugePilules === 'string' ? brut.jaugePilules : d.jaugePilules,
-    nausee: {
-      fenetreMin: nombre(nausee.fenetreMin, d.nausee.fenetreMin),
-      malus: nombre(nausee.malus, d.nausee.malus),
-      dureeMin: nombre(nausee.dureeMin, d.nausee.dureeMin)
-    },
+    /* Les pilules ne sont plus : une récupération rangée comme telle s'en va,
+       et le champ `pilule` des autres avec elle. */
+    recups: liste<Recup & { pilule?: unknown }>(brut.recups, d.recups, { nom: 'string' })
+      .filter((x) => x.pilule !== true)
+      .map(({ pilule: _pilule, ...x }) => x),
     activite: tableau(brut.activite, d.activite),
     rappels: tableau(brut.rappels, d.rappels)
   }

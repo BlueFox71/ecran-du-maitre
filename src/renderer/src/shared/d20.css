@@ -87,6 +87,10 @@
   stroke-width: 4px;
   paint-order: stroke;
 }
+/* « 100 » : trois chiffres tiennent dans la face. */
+.d20 text.d20-trois {
+  font-size: 22px;
+}
 
 /* L'ombre au sol, sous le dé : elle grandit et fonce à chaque contact. */
 .d20-ombre {
@@ -456,6 +460,29 @@
   to {
     text-shadow: 0 0 4cqmin #ffcf40, 0 0.35cqmin 0.4cqmin #000;
   }
+}
+/* Un jet de compétence : le seuil après le total, puis le verdict. */
+.des-comp-seuil {
+  font-size: 2.6cqmin;
+  color: #93a3a7;
+}
+.des-comp-verdict {
+  font-size: 5cqmin;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-shadow: 0 0.35cqmin 0.4cqmin #000;
+  opacity: 0;
+  transform: scale(1.8);
+}
+.des-comp-verdict.vu {
+  animation: des-wow-eclat 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) forwards;
+}
+.des-comp-verdict.ok {
+  color: #6aa87c;
+}
+.des-comp-verdict.ko {
+  color: #c0564d;
 }
 /* Le « Vu » du MJ, sous le dé : seul élément de la couche qui prend la souris,
    pour que la scène dessous reste maniable. */

@@ -22,6 +22,25 @@ export function contour(ctx: CanvasRenderingContext2D, pts: PointCase[], echelle
   ctx.stroke()
 }
 
+/** Un contour fermé en tirets : ce qui est là sans se voir sur le plan (un mur à abattre). */
+export function tirets(ctx: CanvasRenderingContext2D, pts: PointCase[], echelle: number): void {
+  if (pts.length < 2) return
+  ctx.beginPath()
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
+  ctx.closePath()
+  ctx.fillStyle = 'rgba(214, 96, 72, 0.18)'
+  ctx.fill()
+  ctx.lineJoin = 'round'
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.6)'
+  ctx.lineWidth = 4 / echelle
+  ctx.stroke()
+  ctx.setLineDash([5 / echelle, 4 / echelle])
+  ctx.strokeStyle = 'rgba(236, 128, 100, 0.95)'
+  ctx.lineWidth = 2 / echelle
+  ctx.stroke()
+  ctx.setLineDash([])
+}
+
 /** Une ligne en cours de tracé, ses sommets marqués. */
 export function pointille(ctx: CanvasRenderingContext2D, pts: PointCase[], echelle: number): void {
   if (!pts.length) return

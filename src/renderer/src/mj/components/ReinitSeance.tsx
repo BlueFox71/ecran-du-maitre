@@ -15,12 +15,28 @@ import type { ChoixReinit } from '@shared/types'
  * jets attendus), lui, ne vit qu'ici et ne revient pas.
  */
 const CASES: { k: keyof ChoixReinit; nom: string; aide: string; sm?: boolean }[] = [
-  { k: 'objets', nom: 'Ranger les objets', aide: 'Chaque exemplaire déplacé retourne à son emplacement initial.' },
+  {
+    k: 'objets',
+    nom: 'Ranger les objets',
+    aide: 'Chaque exemplaire déplacé retourne à son emplacement initial ; ceux trouvés sur place sont de nouveau à trouver.'
+  },
+  {
+    k: 'lieux',
+    nom: 'Recacher les lieux',
+    aide: 'Les lieux de la séance redeviennent « pas encore découverts », et le brouillard oublie ce que la table a vu.'
+  },
+  { k: 'portes', nom: 'Refermer les portes', aide: 'Portes, fenêtres et murs à abattre. Les verrous préparés restent.' },
+  { k: 'empreintes', nom: 'Recacher les empreintes UV', aide: 'Celles déjà révélées, floues ou nettes.' },
+  { k: 'pochette', nom: 'Recacher la Pochette', aide: 'Les documents montrés repassent cachés, et personne ne les a lus.' },
+  { k: 'coches', nom: 'Tout décocher', aide: 'Les moments joués, la trame, et les fiches des lieux.' },
+  { k: 'carnet', nom: 'Effacer le carnet des chasseurs', aide: 'Les indices et entités entourés ou barrés. L’entité choisie reste.' },
   { k: 'jaugesPj', nom: 'Jauges des joueurs au maximum', aide: 'PV, santé mentale, chance…' },
   { k: 'jaugesPnj', nom: 'Jauges des PNJ au maximum', aide: 'Ceux de la séance et ceux de la campagne.' },
   { k: 'modifs', nom: 'Retirer les bonus et malus des joueurs', aide: 'Ceux posés sur leurs fiches, à la main ou par la santé mentale.' },
   { k: 'journalJauges', nom: 'Vider le journal des jauges', aide: 'L’historique des fiches, et le journal de la santé mentale.' },
-  { k: 'journalJets', nom: 'Vider le journal des jets', aide: 'Les jets de la séance active.' },
+  { k: 'journalJets', nom: 'Vider le journal des jets', aide: 'Les jets des joueurs de la séance active.' },
+  { k: 'jetsMj', nom: 'Vider les jets MJ', aide: 'Ceux lancés au Paravent avec « Jet de dés MJ ».' },
+  { k: 'tiragesTables', nom: 'Vider les tirages des tables', aide: 'Les derniers tirages et les « déjà sortis ». Les tables restent.' },
   { k: 'pionsPj', nom: 'Retirer les pions des joueurs', aide: 'De tous les lieux et visuels. Ceux des PNJ restent.' },
   { k: 'sons', nom: 'Réarmer les sons', aide: 'Les sons posés « une seule fois » déjà joués, dans toute la campagne.' },
   {
@@ -39,11 +55,19 @@ const DEFAUT: ChoixReinit = {
   modifs: false,
   journalJauges: true,
   journalJets: true,
+  jetsMj: true,
+  tiragesTables: true,
   etatSm: true,
   surlignages: false,
   pionsPj: true,
   sons: true,
-  mots: true
+  mots: true,
+  lieux: true,
+  portes: true,
+  empreintes: true,
+  pochette: true,
+  coches: true,
+  carnet: true
 }
 
 export function ReinitSeance({ onFerme }: { onFerme: () => void }): JSX.Element {
@@ -65,7 +89,17 @@ export function ReinitSeance({ onFerme }: { onFerme: () => void }): JSX.Element 
       /* Le plan qu'on arrange dans Lieux relit ses pions. */
       if (choix.pionsPj) window.dispatchEvent(new Event(PIONS_POSES))
       if (choix.mots) s.setMots(await window.jdr.mots.list())
-      await Promise.all([s.refreshCharacters(), s.refreshObjets(), s.refreshRolls()])
+      await Promise.all([
+        s.refreshCharacters(),
+        s.refreshObjets(),
+        s.refreshRolls(),
+        s.refreshPlaces(),
+        s.refreshTimeline(),
+        s.refreshPochette()
+      ])
+      /* Fiches des lieux, trame, portes, empreintes, Pochette : chacun relit,
+         comme après un Ctrl+Z. */
+      window.dispatchEvent(new CustomEvent('jdr:defait'))
       s.annoncer('Séance réinitialisée — Ctrl+Z pour revenir en arrière.')
       onFerme()
     } catch (e) {

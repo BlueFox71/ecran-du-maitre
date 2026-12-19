@@ -24,6 +24,7 @@ import type { EffetFicheWow, EnvoiWow, MajFicheWow, ObjetFicheWow, Regles } from
 import * as projet from '../project'
 import * as annexes from '../db/repos/annexes'
 import * as smEvenements from '../db/repos/smEvenements'
+import * as tablesDes from '../db/repos/tablesDes'
 import * as pochette from '../db/repos/pochette'
 import * as importSeance from '../db/repos/importSeance'
 import * as mots from '../db/repos/mots'
@@ -39,6 +40,7 @@ import * as reglages from '../db/repos/reglages'
 import * as rolls from '../db/repos/rolls'
 import * as pions from '../db/repos/pions'
 import * as display from '../display'
+import * as bruitages from '../bruitages'
 import * as tours from '../tours'
 import * as voix from '../voix'
 import * as tarot from '../db/repos/tarot'
@@ -66,12 +68,13 @@ import { IMPORTABLE, IMAGE_EXT, VIDEO_EXT, AUDIO_EXT } from '../kinds'
 import { lireCampagne, type Brut } from '@shared/reglages'
 import { monnaiesActives } from '@shared/monnaies'
 import { apresLeCombat, apresUnTour, type Modif } from '@shared/modifs'
-import { noterJet } from '../jetDuPerso'
+import { lancerMj, noterJet } from '../jetDuPerso'
 import { reinitialiser } from '../reinitialiser'
 import type { AnnonceSm, ChoixReinit, DisplayState, EffetSurEntite, ImportChoix } from '@shared/types'
 import type { Cible, Plage } from '@shared/surlignage'
 import { estFenetreSuivie, zoomer } from '../zoom'
 import { basculerModePortable, modePortable } from '../modePortable'
+import type { Demarche } from '@shared/bruitages'
 
 /** Des bonus ont vieilli tout seuls : la fiche du MJ et les téléphones relisent. */
 function modifsVieillis(): void {
@@ -489,6 +492,14 @@ export function registerIpc(): void {
     return withUrls(made.map((r) => lib.itemByPath(r)).filter(Boolean) as Item[])
   })
 
+  /** Une image collée (Ctrl+V) : elle devient un fichier PNG de la bibliothèque. */
+  on('items:collerImage', (folderRel: string, nom: string, octets: Uint8Array, ext: string) => {
+    const propre = /^\.(png|jpe?g|gif|webp|bmp)$/i.test(ext) ? ext.toLowerCase() : '.png'
+    const rel = fsLib.importerOctets(folderRel ?? '', nom, propre, Buffer.from(octets))
+    const it = lib.itemByPath(rel)
+    return it ? withUrl(it) : null
+  })
+
   /* ---------------- lieux ---------------- */
 
   on('places:list', () => places.listPlaces())
@@ -502,9 +513,9 @@ export function registerIpc(): void {
   on('places:etage', (id: number, tier: 'niveau' | 'lieu') => places.changerEtage(id, tier))
   /* Le lieu à l'écran suit sa carte : l'image affichée, et celle sur laquelle
      les écrans acceptent de poser les pions (`carteDuLieu`). */
-  const carteChangee = (id: number, ancienne: number, neuve: number): void => {
+  const carteChangee = (id: number, ancienne: number, neuve: number, continuer = false): void => {
     const slide = slideOf(neuve)
-    if (slide) display.carteRemplacee(id, ancienne, slide)
+    if (slide) display.carteRemplacee(id, ancienne, slide, continuer)
   }
   /* Un lieu bâti se modifie dans la construction : son image n'est qu'un tirage de
      sa construction, la retoucher ici la ferait diverger de ses murs. */
@@ -608,6 +619,11 @@ export function registerIpc(): void {
   /* Le nom d'une pièce sur le plan des joueurs : leurs écrans relisent le calque. */
   on('places:nomMontre', (id: number, oui: boolean) => {
     const p = places.setNomMontre(id, oui)
+    display.calqueABouge()
+    return p
+  })
+  on('places:nomVertical', (id: number, oui: boolean) => {
+    const p = places.setNomVertical(id, oui)
     display.calqueABouge()
     return p
   })
@@ -907,9 +923,11 @@ export function registerIpc(): void {
   on('construction:retirerAsset', (id: string) => constructionAssets.retirer(id))
   on(
     'construction:enregistrer',
-    (placeId: number, c: unknown, png: Uint8Array, cadre?: Cadre | null) => {
-      const r = planConstruit.enregistrer(placeId, c, png, cadre)
-      if (r.ancienne) carteChangee(placeId, r.ancienne, r.neuve)
+    (placeId: number, c: unknown, png: Uint8Array, cadre?: Cadre | null, breches?: unknown) => {
+      const r = planConstruit.enregistrer(placeId, c, png, cadre, breches)
+      /* Sans agrandissement, le plan garde ses proportions : l'écran continue,
+         cadrage compris (un meuble déplacé en séance ne dézoome pas la table). */
+      if (r.ancienne) carteChangee(placeId, r.ancienne, r.neuve, !cadre)
       else if (placeId === display.getState().placeId) display.refreshPions()
       piecesSuivent(placeId)
       /* Les calques EMF et température ont pu être repeints, ailleurs qu'à l'écran aussi. */
@@ -929,6 +947,7 @@ export function registerIpc(): void {
     if (cur && !modifOuvertureAutorisee(cur, patch ?? {}))
       throw new Error('Cette ouverture vient de la construction du plan : on l’y déplace, ici on l’ouvre ou on la verrouille')
     const o = ouvertures.updateOuverture(id, patch)
+    bruitages.porteABouge(cur, o)
     /* Une porte ouverte laisse passer le son des EMF, et leur lecture. */
     chasse.recalculer(false)
     /* Ouvrir une porte change ce que les joueurs voient : on le leur dit. */
@@ -1260,6 +1279,25 @@ export function registerIpc(): void {
   on('sm:dupliquer', (id: number, versSessionId: number) => smEvenements.dupliquerEvenement(id, versSessionId))
   on('sm:semer', () => smEvenements.semerEvenements())
 
+  /* ---------------- les tables de dés ---------------- */
+
+  on('tablesDes:listTypes', () => tablesDes.listTypes())
+  on('tablesDes:ecrireType', (t: Parameters<typeof tablesDes.ecrireType>[0]) => tablesDes.ecrireType(t))
+  on('tablesDes:effacerType', (id: number) => tablesDes.effacerType(id))
+  on('tablesDes:rangerTypes', (ids: number[]) => tablesDes.rangerTypes(ids))
+  on('tablesDes:usagesType', (id: number) => tablesDes.usagesType(id))
+  on('tablesDes:contenu', (sessionId: number) => tablesDes.contenu(sessionId))
+  on('tablesDes:ecrireGroupe', (g: Parameters<typeof tablesDes.ecrireGroupe>[0]) => tablesDes.ecrireGroupe(g))
+  on('tablesDes:effacerGroupe', (id: number) => tablesDes.effacerGroupe(id))
+  on('tablesDes:rangerGroupes', (sessionId: number, ids: number[]) => tablesDes.rangerGroupes(sessionId, ids))
+  on('tablesDes:ecrireTable', (t: Parameters<typeof tablesDes.ecrireTable>[0]) => tablesDes.ecrireTable(t))
+  on('tablesDes:effacerTable', (id: number) => tablesDes.effacerTable(id))
+  on('tablesDes:rangerTables', (groupeId: number, ids: number[]) => tablesDes.rangerTables(groupeId, ids))
+  on('tablesDes:copierTable', (id: number, versSessionId: number) => tablesDes.copierTable(id, versSessionId))
+  on('tablesDes:tirer', (tableId: number, sansRepetition: boolean) => tablesDes.tirer(tableId, sansRepetition))
+  on('tablesDes:tirages', (sessionId: number) => tablesDes.tirages(sessionId))
+  on('tablesDes:effacerTirages', (sessionId: number) => tablesDes.effacerTirages(sessionId))
+
   /* ---------------- la pochette ---------------- */
 
   /* Tout ce qui touche la pochette la repousse aux téléphones : elle n'a
@@ -1494,6 +1532,12 @@ export function registerIpc(): void {
      reçoivent quoi que ce soit, donc rien à rafraîchir de leur côté. */
   on('characters:setButin', (id: number, lignes: any[]) => chars.setButin(id, lignes))
   /* L'état d'un PNJ sur son pion : il part à l'écran avec les pions. */
+  /* Sa démarche : ses pions la prennent, et la table l'entend au prochain pas. */
+  on('characters:demarche', (id: number, pas: Demarche) => {
+    const c = chars.setPas(id, pas)
+    display.refreshPions()
+    return c
+  })
   on('characters:etatVisible', (id: number, on: boolean) => {
     const c = chars.setEtatVisible(id, on)
     display.refreshPions()
@@ -1586,17 +1630,40 @@ export function registerIpc(): void {
     return fait.roll
   })
   on('rolls:formula', (formula: string, label?: string) => rolls.rollFormula(formula, label))
+  /* Le jet du MJ, au Paravent : au journal, hors statistiques, et rien vers
+     l'écran ni les téléphones. */
+  on('rolls:mj', (faces: number, characterId: number | null, caracKey: string | null) =>
+    lancerMj(Number(faces), characterId ?? null, caracKey ?? null)
+  )
   on('rolls:stats', () => rolls.rollStats())
-  on('rolls:trash', (id: number) => rolls.trashRoll(id))
-  on('rolls:restore', (id: number) => rolls.restoreRoll(id))
+  /* Un jet de compétence retiré rend son utilisation : les téléphones relisent. */
+  on('rolls:trash', (id: number) => {
+    rolls.trashRoll(id)
+    mobile.broadcast()
+  })
+  on('rolls:restore', (id: number) => {
+    rolls.restoreRoll(id)
+    mobile.broadcast()
+  })
   on('rolls:trashList', () => rolls.listTrash())
   on('rolls:emptyTrash', () => rolls.emptyTrash())
-  on('rolls:clear', () => rolls.clearSessionRolls())
+  on('rolls:clear', () => {
+    rolls.clearSessionRolls()
+    mobile.broadcast()
+  })
 
   /* Remettre la séance à son départ : suivi par le défaire, un Ctrl+Z la rend. */
   on('seance:reinitialiser', (choix: ChoixReinit) => {
     const r = reinitialiser(choix)
     if (r.pions) display.refreshPions()
+    /* Portes refermées, empreintes recachées, mémoire du brouillard oubliée :
+       chaque écran relit son calque. Une apparence de lieu suit aussi. */
+    if (choix.lieux || choix.portes || choix.empreintes || choix.objets) {
+      display.calqueABouge()
+      display.rehabiller()
+    }
+    if (choix.carnet) display.versMj('carnetChasse:change', null)
+    if (choix.pochette) display.versMj('pochette:changee', null)
     /* La régie relit : demandes de feu vert et temps morts repartent aussi de zéro. */
     if (choix.sons) regieSon.toutRearmer()
     chasse.recalculer(false)
@@ -1786,6 +1853,7 @@ export function registerIpc(): void {
   on('display:reglerFenetre', (itemId: number, patch: any) => display.reglerFenetre(itemId, patch))
   on('display:fermerFenetre', (itemId?: number) => display.fermerFenetre(itemId))
   on('display:retirerDe', (id?: number) => display.retirerDe(id))
+  on('display:retirerCompetence', (id?: number) => display.retirerCompetence(id == null ? undefined : { id }))
   on('sm:jetsAttendus', (liste: { characterId: number; titre: string; caracKey: string }[]) =>
     mobile.poserJetsAttendus(liste)
   )
@@ -1921,6 +1989,10 @@ export function registerIpc(): void {
     return voiesOuvertes(t, { x: de.x * t.cadre.w, y: de.y * t.cadre.h })
   })
   /* Le pion qui ne paraît que sous un regard : la table le filtre elle-même. */
+  on('pions:demarche', (id: number, pas: Demarche) => {
+    pions.setPas(id, pas)
+    return display.refreshPions()
+  })
   on('pions:regard', (id: number, on: boolean) => {
     pions.setRegard(id, on)
     return display.refreshPions()

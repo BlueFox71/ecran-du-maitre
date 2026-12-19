@@ -198,15 +198,6 @@ function CarteAlerte({ a, r, nom, nomCarac, maintenant }: PropsAlerte): JSX.Elem
       </div>
     )
 
-  if (a.genre === 'nausee')
-    return (
-      <div className="sm-alerte">
-        <b>{qui} a la nausée</b> — deux pilules en moins de {r.nausee.fenetreMin} min : {signe(r.nausee.malus)} à
-        tous les jets pendant {r.nausee.dureeMin} min, posé sur sa fiche.
-        <div className="sm-alerte-actions">{vu}</div>
-      </div>
-    )
-
   if (a.genre === 'hallucination')
     return (
       <div className="sm-alerte sm-alerte-iris">
@@ -335,7 +326,6 @@ export function Lignes({ r, joueurs, cible, nomCarac, maintenant }: PropsLignes)
   const chronos = useSm((s) => s.chronos)
   const halluA = useSm((s) => s.halluA)
   const folies = useSm((s) => s.folies)
-  const nausees = useSm((s) => s.nausees)
   const arreter = useSm((s) => s.arreterChrono)
   const basculerPause = useSm((s) => s.basculerPause)
   const calmer = useSm((s) => s.calmer)
@@ -349,7 +339,6 @@ export function Lignes({ r, joueurs, cible, nomCarac, maintenant }: PropsLignes)
         const effets = [
           malus,
           hallu !== undefined ? `hallucination dans ${delai(hallu, maintenant)}` : '',
-          nausees[j.id] !== undefined ? `nausée (encore ${delai(nausees[j.id], maintenant)})` : '',
           cible === j.id ? 'cible des entités' : ''
         ].filter(Boolean)
         const siens = chronos[j.id] ?? []

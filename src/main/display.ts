@@ -28,6 +28,7 @@ import type {
   SlidePayload,
   TextOverlay,
   MobilePing,
+  CarteCompetence,
   DeSurTable,
   AnnonceSm
 } from '@shared/types'
@@ -695,12 +696,23 @@ export function setPlace(placeId: number | null): DisplayState {
  * l'ancienne la reçoit à son tour, sans quoi les jetons tomberaient à côté —
  * et, la carte n'étant plus la même, ils ne s'y poseraient plus du tout.
  */
-export function carteRemplacee(placeId: number, ancienne: number, neuve: SlidePayload): void {
+export function carteRemplacee(
+  placeId: number,
+  ancienne: number,
+  neuve: SlidePayload,
+  /** La même carte redessinée, aux mêmes proportions : le cadrage tient, l'écran continue. */
+  continuer = false
+): void {
   if (state.placeId !== placeId) return
   for (const i of [0, 1] as const) {
     const s = state.slots[i]
     if ((s.type === 'image' || s.type === 'video') && s.itemId === ancienne)
-      state.slots[i] = garderTextes(neuve, s)
+      state.slots[i] = garderTextes(
+        continuer && s.type === 'image' && neuve.type === 'image'
+          ? { ...neuve, ...(s.frame ? { frame: s.frame } : {}), suite: s.suite ?? s.itemId }
+          : neuve,
+        s
+      )
   }
   if (!state.frozen) sync()
   refreshPions()
@@ -915,6 +927,31 @@ export function annoncerSm(a: Omit<AnnonceSm, 'id'>): AnnonceSm {
 /** « Vu » : retire cette annonce, ou toutes sans identifiant. */
 export function retirerAnnonceSm(id?: number): DisplayState {
   state.annoncesSm = id == null ? [] : (state.annoncesSm ?? []).filter((a) => a.id !== id)
+  broadcast()
+  return state
+}
+
+/**
+ * Un joueur montre une fiche compétence à la table. Une seule par joueur : la
+ * nouvelle prend la place de celle qu'il montrait.
+ */
+let suiteCartes = 0
+export function montrerCompetence(c: Omit<CarteCompetence, 'id'>): CarteCompetence {
+  const carte = { ...c, id: ++suiteCartes }
+  state.cartesCompetence = [...(state.cartesCompetence ?? []).filter((x) => x.playerId !== c.playerId), carte]
+  broadcast()
+  return carte
+}
+
+/** Retirer une fiche compétence de l'écran : par son numéro, par son joueur, ou toutes. */
+export function retirerCompetence(par?: { id?: number; playerId?: number }): DisplayState {
+  const avant = state.cartesCompetence ?? []
+  state.cartesCompetence =
+    par?.id != null
+      ? avant.filter((x) => x.id !== par.id)
+      : par?.playerId != null
+        ? avant.filter((x) => x.playerId !== par.playerId)
+        : []
   broadcast()
   return state
 }

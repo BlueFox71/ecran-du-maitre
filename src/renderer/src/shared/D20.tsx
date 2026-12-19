@@ -18,21 +18,28 @@ export const CHUTE_MS = 1800
  *
  * L'animation se joue une fois, au montage : rediffuser l'état de l'écran ne
  * relance pas le dé, tant que sa clé ne change pas.
+ *
+ * `faces` sert aux jets du MJ et aux tables de dés : la silhouette reste celle
+ * du d20, seuls les chiffres qui défilent vont de 1 à `faces`. Critique et
+ * maladresse ne valent que pour un d20.
  */
 export function D20({
   valeur,
   onPose,
   sansChute,
-  className
+  className,
+  faces = 20
 }: {
   valeur: number
+  /** Le nombre de faces du dé tiré ; 20 par défaut. */
+  faces?: number
   /** Déjà vu tomber dans cette fenêtre : on le montre posé, sans rejouer la chute. */
   sansChute?: boolean
   /** Le dé vient de se poser : c'est le moment de montrer le total. */
   onPose?: () => void
   className?: string
 }): JSX.Element {
-  const [face, setFace] = useState(() => 1 + Math.floor(Math.random() * 20))
+  const [face, setFace] = useState(() => 1 + Math.floor(Math.random() * faces))
   const [pose, setPose] = useState(false)
   const rappel = useRef(onPose)
   rappel.current = onPose
@@ -49,7 +56,7 @@ export function D20({
     }
     /* Les faces défilent tant que le dé roule, puis la vraie valeur s'impose
        avant les derniers rebonds : on lit le chiffre pendant qu'il se cale. */
-    const roule = setInterval(() => setFace(1 + Math.floor(Math.random() * 20)), 75)
+    const roule = setInterval(() => setFace(1 + Math.floor(Math.random() * faces)), 75)
     const fige = setTimeout(() => {
       clearInterval(roule)
       setFace(valeur)
@@ -63,14 +70,14 @@ export function D20({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const nat = pose ? naturel(valeur) : null
+  const nat = pose && faces === 20 ? naturel(valeur) : null
   return (
     <div
       className={['d20', sansChute ? 'd20-sans-chute' : '', pose ? 'd20-pose' : '', nat ? `d20-${nat}` : '', className ?? '']
         .filter(Boolean)
         .join(' ')}
       role="img"
-      aria-label={pose ? `d20 : ${valeur}` : 'd20 qui roule'}
+      aria-label={pose ? `d${faces} : ${valeur}` : `d${faces} qui roule`}
     >
       {/* L'ombre au sol : petite et pâle quand le dé est haut, nette quand il touche. */}
       <span className="d20-ombre" aria-hidden="true" />
@@ -95,7 +102,7 @@ export function D20({
           <polygon className="d20-contour" points="50,3 93,27 93,73 50,97 7,73 7,27" />
           {/* Un reflet sur l'arête haute. */}
           <polyline className="d20-reflet" points="12,29 50,7 88,29" />
-          <text x="50" y="60" textAnchor="middle">
+          <text x="50" y="60" textAnchor="middle" className={face >= 100 ? 'd20-trois' : undefined}>
             {face}
           </text>
         </svg>

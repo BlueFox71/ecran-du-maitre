@@ -12,7 +12,14 @@ import * as places from './db/repos/places'
 import * as lib from './db/repos/library'
 import * as fsLib from './library'
 import { getDb } from './db'
-import { getConstruction, setConstruction, synchroniserCalque } from './db/repos/construction'
+import {
+  brechesDuLieu,
+  getConstruction,
+  poserBreches,
+  setConstruction,
+  synchroniserCalque
+} from './db/repos/construction'
+import { brecheEnBase, type BrecheEnBase } from './db/repos/ouvertures'
 import {
   constructionVide,
   deriverCalque,
@@ -70,6 +77,16 @@ export function peindreMesures(placeId: number, m: Mesures): Mesures {
 
 const CADRE_IDENTITE: Cadre = { x: 0, y: 0, w: 1, h: 1 }
 
+/** Efface des images que l'app a écrites ; celle qui résiste reste dans son dossier, sans conséquence. */
+function effacerTout(rels: string[]): void {
+  for (const r of rels)
+    try {
+      fsLib.effacerDeLApp(r)
+    } catch {
+      /* sans conséquence */
+    }
+}
+
 /**
  * Ce document sert-il encore quelque part ? Une copie du lieu dans une autre
  * séance, une image attachée, un moment, la Pochette… On le demande à la base
@@ -102,20 +119,49 @@ export function enregistrer(
   placeId: number,
   brut: unknown,
   png: Uint8Array,
-  cadre?: Cadre | null
+  cadre?: Cadre | null,
+  brechesBrutes?: unknown
 ): { place: Place; ancienne: number | null; neuve: number } {
   const p = places.getPlace(placeId)
   if (!p) throw new Error('Lieu introuvable')
   if (!p.construit) throw new Error('Ce lieu n’a pas de plan construit')
   const c = lireConstruction(brut)
 
-  const rel = fsLib.ecrireImageDeLApp(
-    dossierDeLApp(null, DOSSIER_PLANS_BATIS),
-    `${p.name} (construit)`,
-    png
-  )
+  /* Les brèches des murs à abattre : une image chacune, à côté du plan. */
+  const mursPortes = new Set(c.ouvertures.filter((o) => o.murPorte).map((o) => o.id))
+  const ecrites: string[] = []
+  const breches = new Map<string, BrecheEnBase>()
+  const fini = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n)
+  try {
+    for (const b of Array.isArray(brechesBrutes) ? brechesBrutes : []) {
+      if (!b || !mursPortes.has(b.constructionId) || !(b.png instanceof Uint8Array)) continue
+      if (![b.x, b.y, b.w, b.h].every(fini) || b.w <= 0 || b.h <= 0) continue
+      const rel = fsLib.ecrireImageDeLApp(
+        dossierDeLApp(null, `${DOSSIER_PLANS_BATIS}/Brèches`),
+        `${p.name} (mur abattu)`,
+        b.png
+      )
+      ecrites.push(rel)
+      breches.set(b.constructionId, { rel, x: b.x, y: b.y, w: b.w, h: b.h })
+    }
+  } catch (e) {
+    effacerTout(ecrites)
+    throw e
+  }
+  const anciennesBreches = brechesDuLieu(placeId)
+
+  let rel: string
+  try {
+    rel = fsLib.ecrireImageDeLApp(dossierDeLApp(null, DOSSIER_PLANS_BATIS), `${p.name} (construit)`, png)
+  } catch (e) {
+    effacerTout(ecrites)
+    throw e
+  }
   const neuf = lib.itemByPath(rel)
-  if (!neuf) throw new Error('Le plan enregistré n’a pas été retrouvé')
+  if (!neuf) {
+    effacerTout([...ecrites, rel])
+    throw new Error('Le plan enregistré n’a pas été retrouvé')
+  }
 
   const ancienne = p.mapItemId
   const ancienItem = ancienne ? lib.getItem(ancienne) : null
@@ -133,16 +179,22 @@ export function enregistrer(
 
       setConstruction(placeId, c)
       synchroniserCalque(placeId, deriverCalque(c))
+      poserBreches(placeId, breches)
     })()
   } catch (e) {
-    /* La nouvelle image ne sert à rien : on ne la laisse pas traîner. */
-    try {
-      fsLib.effacerDeLApp(rel)
-    } catch {
-      /* sans conséquence */
-    }
+    /* Les nouvelles images ne servent à rien : on ne les laisse pas traîner. */
+    effacerTout([rel, ...ecrites])
     throw e
   }
+
+  /* Les anciennes brèches : refaites à chaque enregistrement. On garde celles
+     qu'une copie du lieu (une autre séance) porte encore. */
+  const encore = new Set<string>()
+  for (const r of db.prepare(`SELECT breche FROM ouverture WHERE breche IS NOT NULL`).all() as { breche: string }[]) {
+    const b = brecheEnBase(r.breche)
+    if (b) encore.add(b.rel)
+  }
+  effacerTout(anciennesBreches.filter((r) => !encore.has(r) && r.includes(DOSSIER_PLANS_BATIS)))
 
   /* L'ancienne image n'était qu'un tirage de la construction : on ne la garde
      que si elle n'est pas de nous. */

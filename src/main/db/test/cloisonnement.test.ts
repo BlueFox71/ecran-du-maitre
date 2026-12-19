@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import {
   activer, compter, doc, famille, fermerBaseEssai, fichier, inventaire, lieu, objet, onglet,
-  ouvrirBaseEssai, pj, placer, seance
+  joueur, lu, ouvrirBaseEssai, pj, placer, seance
 } from './base'
 import { getDb } from '../index'
 import * as objets from '../repos/objets'
@@ -94,4 +94,50 @@ it('réinitialiser ne range que la séance ouverte', () => {
   } as any)
   expect((db().prepare(`SELECT port FROM objet_placement WHERE id = ?`).get(p2) as any).port).toBe('lieu')
   expect((db().prepare(`SELECT port FROM objet_placement WHERE id = ?`).get(p1) as any).port).toBe('pj')
+})
+
+it('réinitialiser remet la partie de la séance ouverte à son départ, et elle seule', () => {
+  const s1 = seance('S1')
+  const s2 = seance('S2')
+  const rien = {
+    objets: false, jaugesPj: false, jaugesPnj: false, modifs: false, journalJauges: false, journalJets: false,
+    etatSm: false, surlignages: false, pionsPj: false, sons: false, mots: false, tiragesTables: false, jetsMj: false
+  }
+  const partie = (s: number): { lieu: number; sous: number; porte: number; trouve: number; doc: number } => {
+    const l = lieu('Manoir', s)
+    const sous = Number(
+      db()
+        .prepare(`INSERT INTO place (campaign_id, name, parent_id) VALUES ((SELECT campaign_id FROM place WHERE id = ?), 'Cave', ?)`)
+        .run(l, l).lastInsertRowid
+    )
+    db().prepare(`UPDATE place SET seen = 1 WHERE id IN (?, ?)`).run(l, sous)
+    const mur = Number(db().prepare(`INSERT INTO mur (place_id, pts) VALUES (?, '[]')`).run(sous).lastInsertRowid)
+    const porte = Number(
+      db().prepare(`INSERT INTO ouverture (mur_id, ouverte, verrouillee) VALUES (?, 1, 0)`).run(mur).lastInsertRowid
+    )
+    const trouve = placer(objet(s, 'Clé'), s, { port: 'lieu', placeId: l, etat: 'cache' })
+    db().prepare(`UPDATE objet_placement SET etat = 'trouve' WHERE id = ?`).run(trouve)
+    db().prepare(`INSERT INTO beat (session_id, title, done) VALUES (?, 'Arrivée', 1)`).run(s)
+    db().prepare(`INSERT INTO lieu_scenario (place_id, titre, fait) VALUES (?, 'Le cri', 1)`).run(sous)
+    const d = doc(s, fichier('Lettre'), { visible: true })
+    lu(d, joueur(`Léa ${s}`))
+    return { lieu: l, sous, porte, trouve, doc: d }
+  }
+  const a = partie(s1)
+  const b = partie(s2)
+  activer(s2)
+  reinitialiser({ ...rien, objets: true, lieux: true, portes: true, empreintes: true, pochette: true, coches: true, carnet: true })
+
+  const val = (sql: string, id: number): unknown => Object.values(db().prepare(sql).get(id) as object)[0]
+  for (const [x, attendu] of [[b, 0], [a, 1]] as const) {
+    expect(val(`SELECT seen FROM place WHERE id = ?`, x.lieu)).toBe(attendu)
+    expect(val(`SELECT seen FROM place WHERE id = ?`, x.sous)).toBe(attendu)
+    expect(val(`SELECT ouverte FROM ouverture WHERE id = ?`, x.porte)).toBe(attendu)
+    expect(val(`SELECT visible FROM pochette WHERE id = ?`, x.doc)).toBe(attendu)
+    expect(val(`SELECT COUNT(*) FROM pochette_lu WHERE pochette_id = ?`, x.doc)).toBe(attendu)
+    expect(val(`SELECT etat FROM objet_placement WHERE id = ?`, x.trouve)).toBe(attendu ? 'trouve' : 'cache')
+    expect(val(`SELECT fait FROM lieu_scenario WHERE place_id = ?`, x.sous)).toBe(attendu)
+  }
+  expect(compter(`SELECT COUNT(*) AS n FROM beat WHERE session_id = ? AND done = 1`, s2)).toBe(0)
+  expect(compter(`SELECT COUNT(*) AS n FROM beat WHERE session_id = ? AND done = 1`, s1)).toBe(1)
 })

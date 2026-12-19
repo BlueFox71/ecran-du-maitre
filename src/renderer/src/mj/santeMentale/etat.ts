@@ -17,7 +17,7 @@ import { aAccorder, bilanPalier } from './reconcilier'
 
 /**
  * L'état de la partie pour la santé mentale : les jets attendus, les alertes,
- * les chronos, les hallucinations à venir, les folies et les nausées.
+ * les chronos, les hallucinations à venir et les folies.
  *
  * Rien n'y est rangé en base : c'est la séance en train de se jouer. Ce qui
  * reste — la jauge SM, les malus — s'écrit sur la fiche par les chemins de
@@ -41,7 +41,6 @@ export type Alerte =
   | { id: string; genre: 'palier'; characterId: number; palier: Palier; sm: number; montee: boolean; texte?: string }
   | { id: string; genre: 'folie'; characterId: number; effet: string; finA: number }
   | { id: string; genre: 'hallucination'; characterId: number; texte: string }
-  | { id: string; genre: 'nausee'; characterId: number }
 
 /** Un prix dans la durée qui court sur un joueur ; `resteMs` posé, il est en pause. */
 export interface Chrono {
@@ -59,12 +58,8 @@ export interface EtatSm {
   /** La prochaine hallucination due (ms epoch). */
   halluA: Record<number, number>
   folies: Record<number, { effet: string; finA: number }>
-  /** Les horodatages des pilules prises. */
-  pilules: Record<number, number[]>
   /** `recupId` → ids des personnages qui l'ont eue (scène / nuit). */
   recupsFaites: Record<string, number[]>
-  /** La fin de la nausée en cours (ms epoch). */
-  nausees: Record<number, number>
   declarerChoc(titre: string, perte: number, cible: Cible): void
   /** Un événement sans jet passe par ici ; avec jet, il devient un choc. */
   declarerPrix(p: Prix | EvenementSm, cible: Cible): Promise<void>
@@ -84,7 +79,7 @@ export interface EtatSm {
   /** Ce n'est pas son tour : le chrono s'arrête où il en est, et repart de là. */
   basculerPause(characterId: number, prixId: string): void
   calmer(characterId: number): void
-  /** Chronos échus, hallucinations dues, folies et nausées finies. */
+  /** Chronos échus, hallucinations dues, folies finies. */
   tick(maintenant: number): Promise<void>
   /** `aLOral` : le MJ la lui a dite lui-même ; rien ne part, mais elle compte comme donnée. */
   envoyerHallucination(alerteId: string, aLOral?: boolean): Promise<void>
@@ -105,7 +100,6 @@ export const monde = {
 }
 
 const MINUTE = 60_000
-const NAUSEE = 'sm-nausee'
 let seq = 1
 const nouvelId = (prefixe: string): string => `${prefixe}${seq++}`
 
@@ -255,25 +249,13 @@ export const useSm: UseBoundStore<StoreApi<EtatSm>> = create<EtatSm>((set, get) 
     })
   }
 
-  /**
-   * Retouche les modifs hors d'`appliquer` : dans la file, à partir de la fiche
-   * relue du main — jamais d'une copie qu'une écriture en vol aurait dépassée.
-   */
-  const retoucherModifs = (id: number, f: (modifs: Modif[]) => Modif[]): Promise<void> =>
-    enFile(async () => {
-      const c = await window.jdr.characters.get(id)
-      if (c) await ecrireModifs(id, f(c.data.modifs ?? []))
-    })
-
   return {
     attentes: [],
     alertes: [],
     chronos: {},
     halluA: {},
     folies: {},
-    pilules: {},
     recupsFaites: {},
-    nausees: {},
 
     declarerChoc: (titre, perte, cible) => ouvrirAttente(titre, perte, 'choc', vises(cible)),
 
@@ -426,44 +408,8 @@ export const useSm: UseBoundStore<StoreApi<EtatSm>> = create<EtatSm>((set, get) 
       }),
 
     recuperer: async (rec, cible) => {
-      const { r } = contexte()
       for (const id of vises(cible)) {
         if (rec.limite && get().recupsFaites[rec.id]?.includes(id)) continue
-        if (rec.pilule) {
-          const c = fiche(id)
-          const jauge = r.jaugePilules ? c?.data.gauges[r.jaugePilules] : undefined
-          if (r.jaugePilules && jauge) {
-            if (jauge.value <= 0) {
-              useStore.getState().toast(`${c?.name ?? 'Ce joueur'} n’a plus de pilules.`, true)
-              continue
-            }
-            try {
-              poser((await window.jdr.characters.adjust(id, r.jaugePilules, -1, rec.nom)).character)
-            } catch {
-              prevenir(`Santé mentale : la pilule de ${c?.name ?? 'ce joueur'} n’a pas pu s’écrire.`)
-              continue
-            }
-          }
-          const maintenant = monde.maintenant()
-          const derniere = get().pilules[id]?.at(-1)
-          set((s) => ({ pilules: { ...s.pilules, [id]: [...(s.pilules[id] ?? []), maintenant] } }))
-          if (derniere !== undefined && maintenant - derniere < r.nausee.fenetreMin * MINUTE) {
-            const modif: Modif = {
-              id: NAUSEE,
-              valeur: r.nausee.malus,
-              raison: 'SM — Nausée',
-              caracKey: null,
-              duree: { genre: 'retrait' }
-            }
-            await retoucherModifs(id, (modifs) => [...modifs.filter((m) => m.id !== NAUSEE), modif]).catch(() =>
-              prevenir(`Santé mentale : la nausée de ${nomDe(id)} n’a pas pu s’écrire.`)
-            )
-            set((s) => ({
-              nausees: { ...s.nausees, [id]: maintenant + r.nausee.dureeMin * MINUTE },
-              alertes: [...s.alertes, { id: nouvelId('al'), genre: 'nausee', characterId: id }]
-            }))
-          }
-        }
         const gain = tirerGain(rec.gain, monde.de)
         if (gain > 0) await get().appliquer(id, gain, rec.nom)
         if (rec.calme) get().calmer(id)
@@ -546,15 +492,6 @@ export const useSm: UseBoundStore<StoreApi<EtatSm>> = create<EtatSm>((set, get) 
 
       for (const [cle, f] of Object.entries(get().folies)) if (f.finA <= maintenant) get().calmer(Number(cle))
 
-      for (const [cle, fin] of Object.entries(get().nausees)) {
-        if (fin > maintenant) continue
-        const id = Number(cle)
-        set((s) => ({ nausees: sansCle(s.nausees, id) }))
-        await retoucherModifs(id, (modifs) => modifs.filter((m) => m.id !== NAUSEE)).catch(() =>
-          prevenir(`Santé mentale : la fin de la nausée de ${nomDe(id)} n’a pas pu s’écrire.`)
-        )
-      }
-
       /* `appliquer` dit lui-même ses échecs : une perte ratée n'arrête pas les suivantes. */
       for (const d of dus) await get().appliquer(d.id, -d.prix.perte, d.prix.nom, true)
 
@@ -597,7 +534,7 @@ export const useSm: UseBoundStore<StoreApi<EtatSm>> = create<EtatSm>((set, get) 
     nouvelleNuit: () => set({ recupsFaites: {} }),
 
     remettreAZero: () =>
-      set({ attentes: [], alertes: [], chronos: {}, halluA: {}, folies: {}, pilules: {}, recupsFaites: {}, nausees: {} }),
+      set({ attentes: [], alertes: [], chronos: {}, halluA: {}, folies: {}, recupsFaites: {} }),
 
     fermerAlerte: (id) => {
       const a = get().alertes.find((x) => x.id === id)
@@ -619,7 +556,7 @@ export function suivreCampagne(): () => void {
   return useStore.subscribe((s) => {
     const id = s.campaign?.id ?? null
     if (id !== campagne)
-      useSm.setState({ attentes: [], alertes: [], chronos: {}, halluA: {}, folies: {}, pilules: {}, recupsFaites: {}, nausees: {} })
+      useSm.setState({ attentes: [], alertes: [], chronos: {}, halluA: {}, folies: {}, recupsFaites: {} })
     else if (actif && !s.reglages.sm.actif) useSm.setState({ attentes: [], alertes: [], chronos: {}, halluA: {} })
     campagne = id
     actif = s.reglages.sm.actif

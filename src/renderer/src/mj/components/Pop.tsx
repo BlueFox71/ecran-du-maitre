@@ -50,9 +50,10 @@ export function Pop({
       })
     }
     cale()
-    /* Ouvert vers le haut, il doit se recaler quand il grandit — sinon il
-       pousserait vers le bas, sous le bouton. */
-    if (!haut) return
+    /* Il se recale quand il grandit : ouvert vers le haut, sinon il pousserait
+       vers le bas, sous le bouton ; ouvert vers le bas, une rubrique qu'on y
+       déplie (l'emplacement de départ d'un objet, au bas de sa fiche) le
+       ferait sortir de l'écran. */
     const obs = new ResizeObserver(cale)
     obs.observe(el)
     return () => obs.disconnect()

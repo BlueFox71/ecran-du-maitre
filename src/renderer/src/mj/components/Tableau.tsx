@@ -528,7 +528,11 @@ export function TableauDeScene({
                   }`}
                   aria-pressed={o.ouverte}
                   title={
-                    o.verrouillee
+                    o.murPorte
+                      ? o.ouverte
+                        ? 'Mur abattu — cliquer pour le relever'
+                        : 'Mur debout : les joueurs n’y voient qu’un mur — cliquer pour l’abattre'
+                      : o.verrouillee
                       ? 'Verrouillée — cliquer pour la déverrouiller et l’ouvrir'
                       : o.ouverte
                         ? 'Ouverte — cliquer pour la refermer'
@@ -549,8 +553,18 @@ export function TableauDeScene({
                     {o.verrouillee ? <IconVerrou /> : <IconPorte />}
                   </span>
                   <span className="tb-nom">
-                    {o.nom ?? 'Porte'}
-                    <em>{o.verrouillee ? 'verrouillée' : o.ouverte ? 'ouverte' : 'fermée'}</em>
+                    {o.murPorte ? (o.nom ?? 'Mur à abattre') : (o.nom ?? 'Porte')}
+                    <em>
+                      {o.murPorte
+                        ? o.ouverte
+                          ? 'abattu'
+                          : 'debout'
+                        : o.verrouillee
+                          ? 'verrouillée'
+                          : o.ouverte
+                            ? 'ouverte'
+                            : 'fermée'}
+                    </em>
                   </span>
                 </button>
               ))}

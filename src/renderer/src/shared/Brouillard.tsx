@@ -330,7 +330,9 @@ export function useOmbre(calque: CalqueBrouillard, yeux: Oeil[], w: number, h: n
      redescend puis remonte. On reconnaît un plan à son identifiant (celui
      que portent ses murs) et à la taille de son image : une image changée
      n'a plus la même grille, sa mémoire repart de zéro. */
-  const plan = `${murs[0]?.placeId ?? '?'}:${w}x${h}`
+  /* La génération de la mémoire en plus : une séance réinitialisée en change,
+     et ce que la table avait vu s'oublie sur tous les écrans. */
+  const plan = `${murs[0]?.placeId ?? '?'}:${w}x${h}:${calque.memoire ?? 0}`
 
   useEffect(() => {
     if (cle.current === plan) return
@@ -488,8 +490,10 @@ export function Brouillard({
       ))}
     </g>
   )
+  /* Un mur à abattre ne se marque pas : debout, c'est un mur ; à terre, la
+     carte montre la brèche. */
   const portes = ouvertures
-    .filter((o) => o.nature === 'porte')
+    .filter((o) => o.nature === 'porte' && !o.murPorte)
     .map((o) => {
       const mur = murs.find((m) => m.id === o.murId)
       if (!mur) return null

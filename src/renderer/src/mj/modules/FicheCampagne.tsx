@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useStore } from '../store'
+import { itemById, useStore } from '../store'
 import { IconCheck, IconClose, IconPeople, IconPlus, IconSearch, IconTrash } from '../components/Icons'
 import { fusionnerRegles } from '@shared/regles'
 import { ouvrirParametres } from '../components/parametres/registre'
@@ -12,6 +12,8 @@ import type {
   TemplateSpec
 } from '@shared/types'
 import { useEchap } from '../echap'
+import { exigenceDe } from '@shared/preparation'
+import { FicheCompetence } from '../components/FicheCompetence'
 
 /**
  * La fiche de la campagne.
@@ -97,6 +99,8 @@ export function FicheCampagne({ onClose }: { onClose: () => void }): JSX.Element
   const regles = s.sheet?.spec ?? spec
   const [saisie, setSaisie] = useState({ code: '', label: '' })
   const champNeuf = useRef<HTMLInputElement>(null)
+  /** La compétence dont on ouvre la fiche (image, description, jet, réussite). */
+  const [enFiche, setEnFiche] = useState<string | null>(null)
 
   useEffect(() => {
     void (async () => {
@@ -107,7 +111,7 @@ export function FicheCampagne({ onClose }: { onClose: () => void }): JSX.Element
   }, [])
 
   /* Échap referme le tiroir des modèles, puis l'écran. */
-  useEchap(onClose)
+  useEchap(onClose, !enFiche)
   useEchap(() => setTiroir(false), tiroir)
 
   const p = PARTIES[partie]
@@ -134,6 +138,10 @@ export function FicheCampagne({ onClose }: { onClose: () => void }): JSX.Element
       oter(key)
       return
     }
+    if (partie === 'stats' && spec.statsArchivees?.some((x) => x.key === key)) {
+      retablir(key)
+      return
+    }
     const neuf =
       partie === 'stats'
         ? ({
@@ -155,8 +163,37 @@ export function FicheCampagne({ onClose }: { onClose: () => void }): JSX.Element
     toucher({ ...spec, [partie]: [...lignes, neuf] } as TemplateSpec)
   }
 
-  const oter = (key: string): void =>
+  /**
+   * Retirer une ligne. Une caractéristique qui a déjà servi dans la campagne
+   * (enregistrée sur la fiche, et des personnages pour la porter) ne se
+   * supprime pas : elle s'archive, grisée, avec les valeurs des personnages.
+   */
+  const archivable = (key: string): boolean =>
+    partie === 'stats' && !!fiche?.spec.stats.some((x) => x.key === key) && s.characters.length > 0
+  const oter = (key: string): void => {
+    if (archivable(key)) {
+      const st = spec.stats.find((x) => x.key === key)
+      if (!st) return
+      toucher({
+        ...spec,
+        stats: spec.stats.filter((x) => x.key !== key),
+        statsArchivees: [...(spec.statsArchivees ?? []).filter((x) => x.key !== key), st]
+      })
+      return
+    }
     toucher({ ...spec, [partie]: lignes.filter((x) => x.key !== key) } as TemplateSpec)
+  }
+
+  /** Une caractéristique archivée revient sur la fiche, à la fin, avec ses valeurs. */
+  const retablir = (key: string): void => {
+    const st = (spec.statsArchivees ?? []).find((x) => x.key === key)
+    if (!st) return
+    toucher({
+      ...spec,
+      stats: [...spec.stats, st],
+      statsArchivees: (spec.statsArchivees ?? []).filter((x) => x.key !== key)
+    })
+  }
 
   const renommer = (key: string, label: string): void =>
     toucher({
@@ -177,6 +214,37 @@ export function FicheCampagne({ onClose }: { onClose: () => void }): JSX.Element
     const suite = [...lignes]
     ;[suite[i], suite[j]] = [suite[j], suite[i]]
     toucher({ ...spec, [partie]: suite } as TemplateSpec)
+  }
+
+  /** Les caractéristiques et les compétences n'ont plus de catalogue : elles s'ajoutent sur place. */
+  const sansCatalogue = partie === 'skills' || partie === 'stats'
+
+  /** Une caractéristique neuve, en bas de la liste : son abrégé et son nom s'écrivent sur sa ligne. */
+  const ajouterCarac = (): void => {
+    const key = cleDe('Nouvelle caractéristique', [
+      ...spec.stats.map((x) => x.key),
+      ...(spec.statsArchivees ?? []).map((x) => x.key)
+    ])
+    toucher({
+      ...spec,
+      stats: [
+        ...spec.stats,
+        { key, label: 'Nouvelle caractéristique', derive: regles.rollSystem === 'd20-plus' ? 'mod' : 'halves' }
+      ]
+    })
+    /* Le nom de la nouvelle ligne prend la main, tout sélectionné : on tape par-dessus. */
+    setTimeout(() => {
+      const champ = document.querySelector<HTMLInputElement>(`[data-cle="${key}"]`)
+      champ?.focus()
+      champ?.select()
+    }, 0)
+  }
+
+  /** Une compétence neuve, sans catalogue : posée sur la fiche, et sa fiche ouverte pour la remplir. */
+  const ajouterCompetence = (): void => {
+    const key = cleDe('Nouvelle compétence', spec.skills.map((x) => x.key))
+    toucher({ ...spec, skills: [...spec.skills, { key, label: 'Nouvelle compétence' }] })
+    setEnFiche(key)
   }
 
   /* ---------------- créer, et garder pour plus tard ---------------- */
@@ -262,7 +330,8 @@ export function FicheCampagne({ onClose }: { onClose: () => void }): JSX.Element
     const disparu = <T extends { key: string; label: string }>(a: T[], b: T[]): string[] =>
       a.filter((x) => !b.some((y) => y.key === x.key)).map((x) => x.label)
     return {
-      stats: disparu(avant.stats, spec.stats),
+      /* Une caractéristique archivée n'est pas perdue : ses valeurs restent. */
+      stats: disparu(avant.stats, [...spec.stats, ...(spec.statsArchivees ?? [])]),
       skills: disparu(avant.skills, spec.skills),
       gauges: disparu(avant.gauges, spec.gauges)
     }
@@ -270,17 +339,22 @@ export function FicheCampagne({ onClose }: { onClose: () => void }): JSX.Element
 
   const nbPertes = pertes.stats.length + pertes.skills.length + pertes.gauges.length
 
-  const appliquer = async (): Promise<void> => {
+  /**
+   * Écrire le brouillon sur la fiche de la campagne, sans fermer l'écran.
+   * Faux si l'on a renoncé devant les valeurs qui seraient perdues.
+   */
+  const enregistrer = async (): Promise<boolean> => {
     if (sale && nbPertes > 0 && s.characters.length > 0) {
       const liste = [...pertes.stats, ...pertes.skills, ...pertes.gauges].join(', ')
       if (
         !confirm(
           `${nbPertes} ligne${nbPertes > 1 ? 's' : ''} disparaît de la fiche : ${liste}.\n\n` +
             `Les valeurs que ${s.characters.length} personnage${s.characters.length > 1 ? 's ont' : ' a'} ` +
-            `saisies dessus seront perdues. Continuer ?`
+            `saisies dessus seront perdues dans cette séance et les suivantes ` +
+            `(les séances d’avant les gardent). Continuer ?`
         )
       )
-        return
+        return false
     }
     if (sale) {
       /* La composition vient du brouillon, les règles de la fiche courante :
@@ -292,6 +366,11 @@ export function FicheCampagne({ onClose }: { onClose: () => void }): JSX.Element
       await s.refreshCharacters()
     }
     setSale(false)
+    return true
+  }
+
+  const appliquer = async (): Promise<void> => {
+    if (!(await enregistrer())) return
     s.toast(
       s.characters.length > 0
         ? `Fiche appliquée aux ${s.characters.length} personnage${s.characters.length > 1 ? 's' : ''} de la campagne.`
@@ -325,8 +404,9 @@ export function FicheCampagne({ onClose }: { onClose: () => void }): JSX.Element
             <div>
               <h3>Fiche de campagne</h3>
               <p>
-                Une seule fiche pour toute la campagne : tous les personnages la suivent, et elle ne
-                change pas d’une séance à l’autre.
+                Une seule fiche pour tous les personnages. Ce que tu changes vaut pour{' '}
+                <b>{s.session?.label ?? 'la séance ouverte'}</b> et les séances suivantes ; les
+                séances d’avant gardent leur fiche telle qu’elle était.
               </p>
             </div>
           </div>
@@ -431,20 +511,42 @@ export function FicheCampagne({ onClose }: { onClose: () => void }): JSX.Element
           </button>
         </div>
 
-        <div className="fc-colonnes">
+        {/* Les compétences n'ont plus de catalogue : chacune a sa fiche, propre
+            à la campagne, et s'ajoute ici même. */}
+        <div className={`fc-colonnes${sansCatalogue ? ' fc-une' : ''}`}>
           <section className="card fc-carte">
             <header>
               <h4>{p.titre}</h4>
               <span className="sous">{p.sous}</span>
+              {partie === 'skills' ? (
+                <button className="btn btn-sm btn-brass fc-ajout-comp" onClick={ajouterCompetence}>
+                  <IconPlus /> Ajouter une compétence
+                </button>
+              ) : partie === 'stats' ? (
+                <button className="btn btn-sm btn-brass fc-ajout-comp" onClick={ajouterCarac}>
+                  <IconPlus /> Ajouter une caractéristique
+                </button>
+              ) : null}
             </header>
             <div className="fc-defile">
               {lignes.length === 0 ? (
                 <div className="fc-vide">
                   <b>Aucune {p.un} sur la fiche</b>
-                  Prends-en dans le catalogue, à droite, ou écris la tienne.
+                  {sansCatalogue
+                    ? 'Ajoute la première avec le bouton en haut à droite.'
+                    : 'Prends-en dans le catalogue, à droite, ou écris la tienne.'}
                 </div>
               ) : (
-                lignes.map((x, i) => (
+                <>
+                {/* Les caractéristiques ont deux noms : qu'on sache lequel va où. */}
+                {partie === 'stats' ? (
+                  <div className="fc-ligne fc-tete-colonnes" aria-hidden="true">
+                    <span className="poignee">⠿</span>
+                    <span className="fc-code-tete">Abrégé</span>
+                    <span className="fc-nom-tete">Nom complet</span>
+                  </div>
+                ) : null}
+                {lignes.map((x, i) => (
                   <div className="fc-ligne" key={x.key}>
                     <span className="poignee" aria-hidden="true">
                       ⠿
@@ -463,19 +565,29 @@ export function FicheCampagne({ onClose }: { onClose: () => void }): JSX.Element
                         placeholder={x.label.slice(0, 3).toUpperCase()}
                         onChange={(e) => retoucher(x.key, { code: e.target.value } as never)}
                         aria-label={`Abrégé — ${x.label}`}
+                        title="L’abrégé : FOR, DEX…"
                         spellCheck={false}
                       />
+                    ) : null}
+                    {partie === 'skills' ? (
+                      <LigneCompetence
+                        sk={x as SkillSpec}
+                        stats={spec.stats}
+                        image={itemById(s.allItems, (x as SkillSpec).imageItemId ?? null)}
+                        onOuvrir={() => setEnFiche(x.key)}
+                      />
                     ) : (
-                      <span className="fc-rang">{i + 1}</span>
+                      <input
+                        className="nom"
+                        data-cle={x.key}
+                        type="text"
+                        value={x.label}
+                        onChange={(e) => renommer(x.key, e.target.value)}
+                        aria-label={`Nom — ${x.label}`}
+                        spellCheck={false}
+                      />
                     )}
-                    <input
-                      className="nom"
-                      type="text"
-                      value={x.label}
-                      onChange={(e) => renommer(x.key, e.target.value)}
-                      aria-label={`Nom — ${x.label}`}
-                      spellCheck={false}
-                    />
+
                     {partie === 'gauges' && (
                       <label
                         className="fc-pnj"
@@ -520,18 +632,37 @@ export function FicheCampagne({ onClose }: { onClose: () => void }): JSX.Element
                       <button
                         className="oter"
                         onClick={() => oter(x.key)}
-                        title="Retirer de la fiche"
-                        aria-label={`Retirer ${x.label}`}
+                        title={archivable(x.key) ? 'Archiver : mise de côté, les valeurs restent' : 'Retirer de la fiche'}
+                        aria-label={`${archivable(x.key) ? 'Archiver' : 'Retirer'} ${x.label}`}
                       >
                         ✕
                       </button>
                     </span>
                   </div>
-                ))
+                ))}
+                </>
               )}
+              {partie === 'stats' && spec.statsArchivees?.length ? (
+                <div className="fc-archives">
+                  <span className="eyebrow">Archivées — hors du jeu, valeurs gardées</span>
+                  {spec.statsArchivees.map((x) => (
+                    <div className="fc-ligne fc-archivee" key={x.key}>
+                      <span className="poignee" aria-hidden="true">
+                        ⠿
+                      </span>
+                      <span className="fc-code">{x.code || x.label.slice(0, 3).toUpperCase()}</span>
+                      <span className="nom">{x.label}</span>
+                      <button className="btn btn-sm btn-ghost" onClick={() => retablir(x.key)}>
+                        Rétablir
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
             </div>
           </section>
 
+          {!sansCatalogue ? (
           <section className="card fc-carte">
             <header>
               <h4>Catalogue</h4>
@@ -591,18 +722,6 @@ export function FicheCampagne({ onClose }: { onClose: () => void }): JSX.Element
             <div className="fc-creer">
               <span className="eyebrow">Écrire une {p.un}</span>
               <div className="rang">
-                {partie === 'stats' && (
-                  <input
-                    className="court"
-                    type="text"
-                    maxLength={4}
-                    value={saisie.code}
-                    onChange={(e) => setSaisie({ ...saisie, code: e.target.value })}
-                    placeholder="SF"
-                    aria-label="Abrégé"
-                    spellCheck={false}
-                  />
-                )}
                 <input
                   ref={champNeuf}
                   className="long"
@@ -611,7 +730,7 @@ export function FicheCampagne({ onClose }: { onClose: () => void }): JSX.Element
                   onChange={(e) => setSaisie({ ...saisie, label: e.target.value })}
                   onKeyDown={(e) => e.key === 'Enter' && void creer()}
                   placeholder={
-                    { stats: 'Sang-froid', skills: 'Tenir le choc', gauges: 'Souffle' }[partie]
+                    { stats: 'Nom complet : Sang-froid', skills: 'Tenir le choc', gauges: 'Souffle' }[partie]
                   }
                   aria-label={`Nom de la ${p.un}`}
                   spellCheck={false}
@@ -626,6 +745,7 @@ export function FicheCampagne({ onClose }: { onClose: () => void }): JSX.Element
               </p>
             </div>
           </section>
+          ) : null}
         </div>
 
         <footer className="fc-pied">
@@ -634,10 +754,36 @@ export function FicheCampagne({ onClose }: { onClose: () => void }): JSX.Element
               <>Aucun personnage pour l’instant : cette fiche servira aux premiers créés.</>
             ) : (
               <>
-                <b>
-                  {s.characters.length} personnage{s.characters.length > 1 ? 's' : ''}
-                </b>{' '}
-                suive{s.characters.length > 1 ? 'nt' : ''} cette fiche. Les valeurs déjà saisies sont
+                <details className="fc-qui">
+                  <summary>
+                    <b>
+                      {s.characters.length} personnage{s.characters.length > 1 ? 's' : ''}
+                    </b>{' '}
+                    suive{s.characters.length > 1 ? 'nt' : ''} cette fiche
+                    {(() => {
+                      const pj = s.characters.filter((c) => c.kind === 'pj').length
+                      const pnj = s.characters.length - pj
+                      return ` (${pj} joueur${pj > 1 ? 's' : ''}, ${pnj} PNJ)`
+                    })()}
+                  </summary>
+                  <span className="fc-qui-liste">
+                    <span>
+                      <em>Joueurs :</em>{' '}
+                      {s.characters
+                        .filter((c) => c.kind === 'pj')
+                        .map((c) => c.name)
+                        .join(', ') || 'aucun'}
+                    </span>
+                    <span>
+                      <em>PNJ :</em>{' '}
+                      {s.characters
+                        .filter((c) => c.kind !== 'pj')
+                        .map((c) => c.name)
+                        .join(', ') || 'aucun'}
+                    </span>
+                  </span>
+                </details>
+                . Les valeurs déjà saisies sont
                 conservées
                 {nbPertes > 0 ? (
                   <span className="perte">
@@ -659,8 +805,84 @@ export function FicheCampagne({ onClose }: { onClose: () => void }): JSX.Element
           </button>
         </footer>
 
+        {(() => {
+          const sk = enFiche ? spec.skills.find((x) => x.key === enFiche) : undefined
+          return sk ? (
+            <FicheCompetence
+              sk={sk}
+              stats={spec.stats}
+              onChange={(patch) =>
+                toucher({
+                  ...spec,
+                  skills: spec.skills.map((x) => (x.key === sk.key ? { ...x, ...patch } : x))
+                })
+              }
+              onClose={() => setEnFiche(null)}
+              onEnregistrer={async () => {
+                if (!(await enregistrer())) return
+                s.toast(`« ${sk.label.trim() || 'La compétence'} » enregistrée sur la fiche.`)
+                setEnFiche(null)
+              }}
+            />
+          ) : null
+        })()}
       </div>
     </div>
+  )
+}
+
+/**
+ * Une compétence dans la liste : sa vignette, son nom, le début de sa
+ * description et son jet — comme le joueur la verra. Un clic ouvre sa fiche,
+ * où tout se modifie, le nom compris.
+ */
+function LigneCompetence({
+  sk,
+  stats,
+  image,
+  onOuvrir
+}: {
+  sk: SkillSpec
+  stats: StatSpec[]
+  image: { url?: string | null; poster?: string | null } | null
+  onOuvrir: () => void
+}): JSX.Element {
+  const ex = exigenceDe(sk, stats)
+  const st = sk.caracKey ? stats.find((x) => x.key === sk.caracKey) : undefined
+  const g = sk.reussite?.bonus
+  const src = image ? (image.poster ?? image.url ?? null) : null
+  return (
+    <button className="fc-comp" onClick={onOuvrir} title="Ouvrir la fiche : image, nom, description, jet, réussite">
+      <span className="fc-comp-img">
+        {src ? <img src={src} alt="" draggable={false} loading="lazy" /> : <span>{ex.nom.slice(0, 1)}</span>}
+      </span>
+      <span className="fc-comp-texte">
+        <span className="fc-comp-nom">
+          <b>{ex.nom || 'Sans nom'}</b>
+          {ex.texte ? <em>{ex.texte}</em> : null}
+        </span>
+        <span className={`fc-comp-desc${sk.description?.trim() ? '' : ' vide'}`}>
+          {sk.description?.trim() || 'Pas encore de description'}
+        </span>
+      </span>
+      <span className="fc-comp-jet">
+        {st && sk.seuil != null ? (
+          <span className="or">
+            {st.code ?? st.label} {sk.seuil}+
+          </span>
+        ) : (
+          <span className="vide">pas de jet</span>
+        )}
+        {g && g.valeur ? (
+          <span className="gain">
+            {g.valeur > 0 ? '+' : '−'}
+            {Math.abs(g.valeur)} {g.caracKey ? (stats.find((x) => x.key === g.caracKey)?.code ?? '') : 'tout'}
+          </span>
+        ) : sk.reussite?.texte?.trim() ? (
+          <span className="gain">texte</span>
+        ) : null}
+      </span>
+    </button>
   )
 }
 

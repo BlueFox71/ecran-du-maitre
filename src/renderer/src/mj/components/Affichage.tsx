@@ -17,7 +17,8 @@ const TRAITS_NEUFS: TraitsMj = {
   decouvertes: true,
   declencheurs: true,
   scenarios: true,
-  empreintes: true
+  empreintes: true,
+  barreOutils: true
 }
 const CLE = 'paravent.traits'
 
@@ -81,7 +82,7 @@ export function BoutonAffichage({ className = '' }: { className?: string }): JSX
   useEchap(() => setOuvert(null), !!ouvert)
 
   const encartOn = display?.encart.on ?? false
-  const carte: [keyof TraitsMj, string, string][] = [
+  const carte: [Exclude<keyof TraitsMj, 'barreOutils'>, string, string][] = [
     ['lampes', 'Éclairage', 'L’icône de chaque lampe, allumée ou éteinte'],
     ['pieces', 'Nom des pièces', 'Le nom de chaque pièce, écrit sur le plan'],
     ['astre', 'Soleil / lune', 'D’où vient la lumière du dehors, au bord du plan'],
@@ -214,6 +215,14 @@ export function BoutonAffichage({ className = '' }: { className?: string }): JSX
           </section>
           <section>
             <span className="eyebrow">Ma carte · jamais chez eux</span>
+            <label className="coche" title="Les outils posés sur ta carte : pointeur, leur vue, meubles, images, textes, zoom MJ…">
+              <input
+                type="checkbox"
+                checked={traits.barreOutils}
+                onChange={(e) => onTraits({ barreOutils: e.target.checked })}
+              />
+              <span>Barre d’outils</span>
+            </label>
             {carte.map(([k, nom, aide]) => (
               <label key={k} className="coche" title={aide}>
                 <input type="checkbox" checked={traits[k]} onChange={(e) => onTraits({ [k]: e.target.checked })} />

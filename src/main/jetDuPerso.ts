@@ -48,29 +48,78 @@ export function bonusParCarac(perso: Character): Record<string, LigneBonus[]> {
 export function noterJet(
   perso: Character,
   caracKey: string,
-  de: number
-): { roll: Roll; mod: number; lignes: LigneBonus[]; bonus: number; total: number; use: boolean } | null {
+  de: number,
+  /** Un jet de compétence : il se journalise sous son nom, avec son verdict. */
+  competence?: { nom: string; seuil: number; key?: string }
+): {
+  roll: Roll
+  mod: number
+  lignes: LigneBonus[]
+  bonus: number
+  total: number
+  use: boolean
+  reussi: boolean | null
+} | null {
   const c = compteDuJet(perso, caracKey)
   if (!c) return null
   const bonus = c.mod + sommeBonus(c.lignes)
+  const reussi = competence ? de + bonus >= competence.seuil : null
   /* « d20=14 +3 FOR +2 Béni −1 Blessé » : le journal dit d'où vient chaque point. */
   const detail = [
     `d20=${de}`,
     `${signe(c.mod)} ${c.carac.code ?? c.carac.label}`,
-    ...c.lignes.map((l) => `${signe(l.valeur)} ${l.raison}`)
+    ...c.lignes.map((l) => `${signe(l.valeur)} ${l.raison}`),
+    ...(competence ? [`(seuil ${competence.seuil} : ${reussi ? 'réussi' : 'raté'})`] : [])
   ].join(' ')
   const roll = rolls.recordRoll({
     characterId: perso.id,
-    label: c.carac.label,
+    /* Au journal, la carac se dit par son abrégé (« FOR ») ; sans abrégé, son nom. */
+    label: competence ? competence.nom : c.carac.code?.trim() || c.carac.label,
     system: 'd20-plus',
     target: bonus,
     die: de,
-    detail
+    detail,
+    ...(competence?.key ? { skillKey: competence.key } : {})
   })
   /* Un seul point d'émission : téléphone et saisie du MJ passent tous deux ici. */
   display.versMj('sm:jet', { characterId: perso.id, caracKey, die: de, total: de + bonus } satisfies JetSm)
   const apres = apresUnJet(perso.data.modifs, caracKey)
   const use = JSON.stringify(apres) !== JSON.stringify(perso.data.modifs ?? [])
   if (use) chars.setModifs(perso.id, apres)
-  return { roll, mod: c.mod, lignes: c.lignes, bonus, total: de + bonus, use }
+  return { roll, mod: c.mod, lignes: c.lignes, bonus, total: de + bonus, use, reussi }
+}
+
+/**
+ * Le jet du MJ, lancé depuis le Paravent : un dé de `faces`, plus la carac
+ * d'un PNJ et ses bonus et malus s'il en a choisi un. Il va au journal marqué
+ * MJ, hors statistiques, et ne prévient ni l'écran ni les téléphones. Les
+ * bonus « au prochain jet » du PNJ s'usent comme ceux d'un joueur.
+ */
+export function lancerMj(
+  faces: number,
+  characterId: number | null,
+  caracKey: string | null,
+  donne?: number
+): { roll: Roll; de: number; bonus: number; total: number; faces: number } {
+  const perso = characterId != null ? chars.getCharacter(characterId) : null
+  const c = perso && caracKey ? compteDuJet(perso, caracKey) : null
+  const f = rolls.FACES_MJ.includes(faces) ? faces : 20
+  const de = donne ?? rolls.die(f)
+  if (!perso || !c) {
+    const roll = rolls.rollMj({ faces: f, characterId: perso?.id ?? null, label: 'Jet MJ', bonus: 0 }, de)
+    return { roll, de, bonus: 0, total: de, faces: f }
+  }
+  const bonus = c.mod + sommeBonus(c.lignes)
+  const detail = [
+    `d${f}=${de}`,
+    `${signe(c.mod)} ${c.carac.code ?? c.carac.label}`,
+    ...c.lignes.map((l) => `${signe(l.valeur)} ${l.raison}`)
+  ].join(' ')
+  const roll = rolls.rollMj(
+    { faces: f, characterId: perso.id, label: c.carac.code?.trim() || c.carac.label, bonus, detail },
+    de
+  )
+  const apres = apresUnJet(perso.data.modifs, caracKey!)
+  if (JSON.stringify(apres) !== JSON.stringify(perso.data.modifs ?? [])) chars.setModifs(perso.id, apres)
+  return { roll, de, bonus, total: de + bonus, faces: f }
 }

@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { CoinDeTable } from './CoinDeTable'
 import { COLLAGE_CELLS, FRAME_NEUTRE, corpsDeCase, etatDeVie } from '@shared/types'
 import { Brouillard, regardsDes, sousUnRegard } from './Brouillard'
+import { Breches } from './Breches'
 import { MeteoAnimee } from './Ambiance'
 import { Visage } from './Visage'
 import { usePionsLisses } from './pionsLisses'
@@ -31,6 +32,15 @@ import { AppareilSurPlan } from './outilsChasse'
 import type { OutilChasse } from '@shared/chasse'
 import { EcranStats } from './EcranStats'
 import { modificateur, signe } from '@shared/jet'
+import { tailleDuNom } from '@shared/pieces'
+
+/** La taille du nom d'une pièce sur une carte de `w` × `h` : qu'il tienne dans sa pièce. */
+const tailleNom = (
+  p: { nom: string; vertical?: boolean; l?: number; h?: number },
+  w: number,
+  h: number,
+  base: number
+): number => (p.l && p.h ? tailleDuNom(p.nom, !!p.vertical, p.l * w, p.h * h, base) : base)
 
 /**
  * De l'écran à la carte, et retour.
@@ -59,6 +69,8 @@ export interface TraitsMj {
   scenarios: boolean
   /** Les empreintes UV que les joueurs n'ont pas encore vues. */
   empreintes: boolean
+  /** La barre d'outils posée sur la carte du Paravent (pointeur, leur vue, meubles…). */
+  barreOutils: boolean
 }
 
 /** Une découverte, un déclencheur ou un scénario posé sur le plan, pour le MJ seul. */
@@ -116,6 +128,24 @@ function BulleArticle({ a, x, y }: { a: ArticleSurCarte; x: number; y: number })
     </div>,
     document.body
   )
+}
+
+/**
+ * Un meuble de la construction, qu'on déplace en pleine séance : en
+ * fractions de la carte (`l` de sa largeur, `h` de sa hauteur), avant rotation.
+ */
+export interface MeubleSurCarte {
+  id: string
+  x: number
+  y: number
+  l: number
+  h: number
+  /** En degrés, dans le sens des aiguilles d'une montre. */
+  angle: number
+  /** Son image, pour le montrer à sa nouvelle place pendant qu'on le tire. */
+  image: string | null
+  miroirX?: boolean
+  miroirY?: boolean
 }
 
 /** Un objet posé sur le plan, en fractions de la carte, pour le MJ seul. */
@@ -323,7 +353,7 @@ export interface SlideExtras {
   /** Plein jour : la table voit toute la carte — un pion « au regard » se montre. */
   jour?: boolean
   /** Côté MJ : les pièces du plan à l'écran, nommées, en fractions de la carte. */
-  nomsPieces?: { nom: string; x: number; y: number }[]
+  nomsPieces?: { nom: string; x: number; y: number; vertical?: boolean; l?: number; h?: number }[]
   /** Côté MJ : les sons posés sur le plan à l'écran. */
   sonsMj?: SonSurCarte[]
   /** Côté MJ : les empreintes UV du plan à l'écran, cachées comprises. */
@@ -335,6 +365,17 @@ export interface SlideExtras {
    * d'arrivée, en fractions de la carte. Absent, les objets ne bougent pas.
    */
   onDeplacerObjet?: (id: number, x: number, y: number) => void
+  /**
+   * Côté MJ, l'outil « Déplacer un meuble » armé : les meubles de la
+   * construction se prennent à la main ; le lâcher dit de combien on l'a
+   * déplacé, en fractions de la carte.
+   */
+  meublesMj?: MeubleSurCarte[] | null
+  onDeplacerMeuble?: (id: string, dx: number, dy: number) => void
+  /** Un clic sans glisser sur un meuble : un quart de tour (Maj : dans l'autre sens). */
+  onTournerMeuble?: (id: string, deg: number) => void
+  /** Le plan se redessine après un geste sur un meuble : on attend, et on le dit. */
+  meublesEnCours?: boolean
   /** Côté MJ : un clic sur un objet du plan — le montrer aux joueurs, ou le leur cacher. */
   onBasculerObjet?: (id: number) => void
   /** Un clic sur un objet du plan : le montrer dans la fiche du lieu. */
@@ -396,6 +437,10 @@ export function Slide({
   empreintesMj,
   objetsMj,
   onDeplacerObjet,
+  meublesMj,
+  onDeplacerMeuble,
+  onTournerMeuble,
+  meublesEnCours,
   onBasculerObjet,
   onChoisirObjet,
   onChoisirArticle,
@@ -720,7 +765,7 @@ export function Slide({
 
   if (slide.type === 'image') {
     return (
-      <div className={cls} key={`img-${slide.itemId}`} {...hostProps}>
+      <div className={cls} key={`img-${slide.suite ?? slide.itemId}`} {...hostProps}>
         <div className="slide-media">
           <Framed
             url={slide.url}
@@ -739,6 +784,10 @@ export function Slide({
             empreintesMj={empreintesMj}
             objetsMj={objetsMj}
             onDeplacerObjet={onDeplacerObjet}
+            meublesMj={meublesMj}
+            onDeplacerMeuble={onDeplacerMeuble}
+            onTournerMeuble={onTournerMeuble}
+            meublesEnCours={meublesEnCours}
             onBasculerObjet={onBasculerObjet}
             onChoisirObjet={onChoisirObjet}
             onChoisirArticle={onChoisirArticle}
@@ -820,6 +869,10 @@ export function Slide({
                   empreintesMj={cases.length === 1 ? empreintesMj : undefined}
                   objetsMj={cases.length === 1 ? objetsMj : undefined}
                   onDeplacerObjet={cases.length === 1 ? onDeplacerObjet : undefined}
+                  meublesMj={cases.length === 1 ? meublesMj : undefined}
+                  onDeplacerMeuble={cases.length === 1 ? onDeplacerMeuble : undefined}
+                  onTournerMeuble={cases.length === 1 ? onTournerMeuble : undefined}
+                  meublesEnCours={cases.length === 1 ? meublesEnCours : undefined}
                   onBasculerObjet={cases.length === 1 ? onBasculerObjet : undefined}
                   onChoisirObjet={cases.length === 1 ? onChoisirObjet : undefined}
                   onChoisirArticle={cases.length === 1 ? onChoisirArticle : undefined}
@@ -1402,6 +1455,10 @@ export function Framed({
   empreintesMj,
   objetsMj,
   onDeplacerObjet,
+  meublesMj,
+  onDeplacerMeuble,
+  onTournerMeuble,
+  meublesEnCours,
   onBasculerObjet,
   onChoisirObjet,
   onChoisirArticle,
@@ -1435,7 +1492,7 @@ export function Framed({
   /** Les traits du calque montrés au MJ : murs, portes, fenêtres, astre. */
   traitsMj?: TraitsMj | null
   /** Les pièces nommées, pour écrire leur nom sur le plan. */
-  nomsPieces?: { nom: string; x: number; y: number }[]
+  nomsPieces?: { nom: string; x: number; y: number; vertical?: boolean; l?: number; h?: number }[]
   /** Les sons posés, dessinés pour le MJ seul. */
   sonsMj?: SonSurCarte[]
   /** Les empreintes UV, cachées comprises, dessinées pour le MJ seul. */
@@ -1444,6 +1501,17 @@ export function Framed({
   objetsMj?: ObjetSurCarte[]
   /** L'objet tiré à la souris est lâché ici, en fractions de la carte. */
   onDeplacerObjet?: (id: number, x: number, y: number) => void
+  /**
+   * Côté MJ, l'outil « Déplacer un meuble » armé : les meubles de la
+   * construction se prennent à la main ; le lâcher dit de combien on l'a
+   * déplacé, en fractions de la carte.
+   */
+  meublesMj?: MeubleSurCarte[] | null
+  onDeplacerMeuble?: (id: string, dx: number, dy: number) => void
+  /** Un clic sans glisser sur un meuble : un quart de tour (Maj : dans l'autre sens). */
+  onTournerMeuble?: (id: string, deg: number) => void
+  /** Le plan se redessine après un geste sur un meuble : on attend, et on le dit. */
+  meublesEnCours?: boolean
   /** Un clic sans glisser sur l'objet : visible des joueurs, ou plus. */
   onBasculerObjet?: (id: number) => void
   /** Un clic sur un objet du plan : le montrer dans la fiche du lieu. */
@@ -1464,6 +1532,47 @@ export function Framed({
      sauterait en arrière le temps d'un aller-retour. */
   const [tire, setTire] = useState<{ id: number; x: number; y: number; bouge: boolean } | null>(null)
   useEffect(() => setTire(null), [objetsMj])
+  /* Le meuble qu'on tire : d'où la main est partie, et de combien elle a bougé.
+     Lâché, il garde sa place d'arrivée jusqu'à ce que le plan redessiné arrive. */
+  const [meubleTire, setMeubleTire] = useState<{
+    id: string
+    /** Où était le meuble quand on l'a pris : on reconnaît ainsi qu'il a été enregistré ailleurs. */
+    x0: number
+    y0: number
+    a0: number
+    de: { x: number; y: number }
+    dx: number
+    dy: number
+    /** Le quart de tour demandé, en degrés. */
+    da: number
+    lache: boolean
+  } | null>(null)
+  /* Le petit menu d'un meuble cliqué sans glisser : de quel côté le tourner.
+     En pixels du cadre, à l'endroit du clic. */
+  const [menuMeuble, setMenuMeuble] = useState<{ id: string; x: number; y: number } | null>(null)
+  useEffect(() => {
+    if (!meublesMj) setMenuMeuble(null)
+  }, [meublesMj])
+  /* Un appui ailleurs le referme, comme Annuler. */
+  useEffect(() => {
+    if (!menuMeuble) return
+    const ailleurs = (e: PointerEvent): void => {
+      if (!(e.target as HTMLElement | null)?.closest?.('.meuble-menu')) setMenuMeuble(null)
+    }
+    window.addEventListener('pointerdown', ailleurs, true)
+    return () => window.removeEventListener('pointerdown', ailleurs, true)
+  }, [menuMeuble])
+  /* La liste relue : enregistré, le meuble a bougé — on garde le fantôme
+     jusqu'à ce que le plan redessiné soit à l'écran ; refusé, il revient. */
+  useEffect(
+    () =>
+      setMeubleTire((t) => {
+        if (!t?.lache) return null
+        const m = meublesMj?.find((x) => x.id === t.id)
+        return m && (m.x !== t.x0 || m.y !== t.y0 || m.angle !== t.a0) ? t : null
+      }),
+    [meublesMj]
+  )
   /* La taille du cadre, mesurée et non devinée : l'ombre doit tomber au pixel
      sur l'image, y compris quand la fenêtre change de taille. */
   const [taille, setTaille] = useState<{ w: number; h: number } | null>(null)
@@ -1489,8 +1598,38 @@ export function Framed({
     setLive(frame ?? FRAME_NEUTRE)
   }, [frame?.zoom, frame?.ox, frame?.oy, frame?.rot, frame?.lum])
 
-  // Source suivante : ses proportions ne sont pas celles de la précédente.
-  useEffect(() => setNat(null), [url])
+  /*
+   * Source suivante. Une image se charge d'abord en coulisse : l'ancienne
+   * reste à l'écran, puis la nouvelle prend sa place avec ses proportions,
+   * d'un seul coup. Sans cela, un plan redessiné (un meuble qu'on déplace en
+   * séance) passait par le noir le temps de se charger. Une vidéo, elle,
+   * repart tout de suite.
+   */
+  const [urlVue, setUrlVue] = useState(url)
+  useEffect(() => {
+    if (url === urlVue) return
+    if (video) {
+      setNat(null)
+      setUrlVue(url)
+      return
+    }
+    let vivant = true
+    const im = new Image()
+    const passer = (): void => {
+      if (!vivant) return
+      setNat(im.naturalWidth && im.naturalHeight ? { w: im.naturalWidth, h: im.naturalHeight } : null)
+      setUrlVue(url)
+      /* Le plan redessiné est là : le meuble lâché y est peint à sa place. */
+      setMeubleTire(null)
+    }
+    im.onload = passer
+    im.onerror = passer
+    im.src = url
+    return () => {
+      vivant = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [url, video])
 
   /*
    * Une image déjà en cache ne déclenche pas `load`.
@@ -1508,7 +1647,7 @@ export function Framed({
     const w = (el as HTMLImageElement).naturalWidth || (el as HTMLVideoElement).videoWidth
     const h = (el as HTMLImageElement).naturalHeight || (el as HTMLVideoElement).videoHeight
     if (w && h) setNat((n) => (n && n.w === w && n.h === h ? n : { w, h }))
-  }, [url, taille])
+  }, [urlVue, taille])
 
   const pose = (f: Frame, garder = false): void => {
     setLive(f)
@@ -1671,6 +1810,143 @@ export function Framed({
       </div>
     )
   })()
+
+  /*
+   * Les meubles de la construction, pris à la main (outil armé côté MJ). Au
+   * repos, un contour pointillé dit ce qu'on peut prendre ; tiré, le meuble se
+   * montre à sa nouvelle place, et sa place d'origine reste marquée jusqu'à
+   * ce que le plan redessiné arrive.
+   */
+  const meublesVus = ((): JSX.Element | null => {
+    if (!meublesMj?.length || !onDeplacerMeuble || !nat || !repere) return null
+    const w = nat.w
+    const h = nat.h
+    const versCarte = (e: React.PointerEvent<SVGElement>): { x: number; y: number } | null => {
+      const svg = e.currentTarget.ownerSVGElement ?? (e.currentTarget as unknown as SVGSVGElement)
+      const m = svg.getScreenCTM()
+      if (!m) return null
+      const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse())
+      return { x: q.x / w, y: q.y / h }
+    }
+    const rect = (m: MeubleSurCarte, dx = 0, dy = 0, cls = '', da = 0): JSX.Element => {
+      const L = m.l * w
+      const H = m.h * h
+      return (
+        <g
+          className={cls}
+          transform={`translate(${(m.x + dx) * w} ${(m.y + dy) * h}) rotate(${m.angle + da})`}
+        >
+          {cls.includes('fantome') && m.image ? (
+            <image
+              href={m.image}
+              x={-L / 2}
+              y={-H / 2}
+              width={L}
+              height={H}
+              preserveAspectRatio="none"
+              transform={m.miroirX || m.miroirY ? `scale(${m.miroirX ? -1 : 1} ${m.miroirY ? -1 : 1})` : undefined}
+            />
+          ) : null}
+          <rect x={-L / 2} y={-H / 2} width={L} height={H} strokeWidth={Math.max(2, w * 0.002)} />
+        </g>
+      )
+    }
+    /* Les plus petits par-dessus : une étagère posée sur un tapis se prend seule. */
+    const ordre = [...meublesMj].sort((a, b) => b.l * b.h - a.l * a.h)
+    return (
+      <div className="brouillard-cadre meubles-mj" style={{ ...repere.cadre, transform: repere.transform }}>
+        <svg className="brouillard" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none">
+          {ordre.map((m) => {
+            const t = meubleTire?.id === m.id ? meubleTire : null
+            return (
+              <g
+                key={m.id}
+                className={`meuble-mj${t ? ' tire' : ''}`}
+                onPointerDown={(e) => {
+                  if (e.button !== 0 || meubleTire?.lache || meublesEnCours) return
+                  setMenuMeuble(null)
+                  /* Le glisser du meuble n'est pas celui du cadrage. */
+                  e.stopPropagation()
+                  const p = versCarte(e)
+                  if (!p) return
+                  e.currentTarget.setPointerCapture(e.pointerId)
+                  setMeubleTire({ id: m.id, x0: m.x, y0: m.y, a0: m.angle, de: p, dx: 0, dy: 0, da: 0, lache: false })
+                }}
+                onPointerMove={(e) => {
+                  if (!t || t.lache) return
+                  const p = versCarte(e)
+                  if (!p) return
+                  setMeubleTire({ ...t, dx: p.x - t.de.x, dy: p.y - t.de.y })
+                }}
+                onPointerUp={(e) => {
+                  if (!t || t.lache) return
+                  e.currentTarget.releasePointerCapture(e.pointerId)
+                  /* Un clic sans glisser : le menu, pour choisir de quel côté le tourner. */
+                  if (Math.hypot(t.dx * w, t.dy * h) < 3) {
+                    setMeubleTire(null)
+                    const b = box.current?.getBoundingClientRect()
+                    if (onTournerMeuble && b) setMenuMeuble({ id: m.id, x: e.clientX - b.left, y: e.clientY - b.top })
+                    return
+                  }
+                  setMeubleTire({ ...t, lache: true })
+                  onDeplacerMeuble(m.id, t.dx, t.dy)
+                }}
+                onPointerCancel={() => setMeubleTire(null)}
+              >
+                {rect(m, 0, 0, t ? 'origine' : 'repos')}
+                {t ? rect(m, t.dx, t.dy, `fantome${t.lache ? ' attente' : ''}`, t.da) : null}
+              </g>
+            )
+          })}
+        </svg>
+      </div>
+    )
+  })()
+  /* Le plan se redessine : le MJ le sait, l'outil attend. Hors du cadre tourné
+     et agrandi, pour garder sa taille et sa place quel que soit le zoom. */
+  const tournerMeuble = (id: string, da: number): void => {
+    setMenuMeuble(null)
+    const m = meublesMj?.find((x) => x.id === id)
+    if (!m || !onTournerMeuble) return
+    setMeubleTire({ id, x0: m.x, y0: m.y, a0: m.angle, de: { x: m.x, y: m.y }, dx: 0, dy: 0, da, lache: true })
+    onTournerMeuble(id, da)
+  }
+  const menuDuMeuble =
+    menuMeuble && meublesMj && onTournerMeuble ? (
+      <div
+        className="meuble-menu"
+        style={{ left: menuMeuble.x, top: menuMeuble.y }}
+        role="menu"
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button type="button" role="menuitem" className="btn btn-sm" onClick={() => tournerMeuble(menuMeuble.id, -90)}>
+          ↺ Pivoter à gauche
+        </button>
+        <button type="button" role="menuitem" className="btn btn-sm" onClick={() => tournerMeuble(menuMeuble.id, 90)}>
+          ↻ Pivoter à droite
+        </button>
+        <button type="button" role="menuitem" className="btn btn-sm btn-ghost" onClick={() => setMenuMeuble(null)}>
+          Annuler
+        </button>
+      </div>
+    ) : null
+  const meublesAttente =
+    /* Jusqu'à ce que le plan redessiné soit à l'écran, pas seulement enregistré. */
+    meublesMj && (meublesEnCours || meubleTire?.lache) ? (
+      <div className="meubles-attente" role="status">
+        <span className="meubles-roue" aria-hidden="true" />
+        Le plan se redessine…
+      </div>
+    ) : null
+
+  /* Les murs abattus : l'image change là où ils étaient, sous tout le reste. */
+  const brechesVues =
+    brouillard && nat && repere && brouillard.ouvertures.some((o) => o.murPorte && o.ouverte) ? (
+      <div className="brouillard-cadre" style={{ ...repere.cadre, transform: repere.transform }}>
+        <Breches ouvertures={brouillard.ouvertures} w={nat.w} h={nat.h} />
+      </div>
+    ) : null
 
   /* L'ambiance du lieu : la teinte sur l'image, sous l'ombre ; le temps par-dessus. */
   const amb = brouillard?.ambiance ?? null
@@ -1852,10 +2128,11 @@ export function Framed({
               className="piece-vue"
               x={p.x * w}
               y={p.y * h}
+              transform={p.vertical ? `rotate(-90 ${p.x * w} ${p.y * h})` : undefined}
               textAnchor="middle"
               dominantBaseline="central"
-              fontSize={Math.max(11, w * 0.017)}
-              strokeWidth={Math.max(2, w * 0.004)}
+              fontSize={tailleNom(p, w, h, Math.max(11, w * 0.017))}
+              strokeWidth={Math.max(1, tailleNom(p, w, h, Math.max(11, w * 0.017)) * 0.235)}
             >
               {p.nom}
             </text>
@@ -1995,7 +2272,7 @@ export function Framed({
                 key={`o${o.id}`}
                 className={`trait-${o.nature === 'porte' ? 'porte' : 'fenetre'}${o.ouverte ? ' ouverte' : ''}${
                   o.verrouillee ? ' verrou' : ''
-                }`}
+                }${o.murPorte ? ' mur-porte' : ''}`}
                 x1={b.a[0] * w}
                 y1={b.a[1] * h}
                 x2={b.b[0] * w}
@@ -2222,10 +2499,11 @@ export function Framed({
               className="trait-piece"
               x={p.x * w}
               y={p.y * h}
+              transform={p.vertical ? `rotate(-90 ${p.x * w} ${p.y * h})` : undefined}
               textAnchor="middle"
               dominantBaseline="central"
-              fontSize={Math.max(11, w * 0.017)}
-              strokeWidth={Math.max(2, w * 0.004)}
+              fontSize={tailleNom(p, w, h, Math.max(11, w * 0.017))}
+              strokeWidth={Math.max(1, tailleNom(p, w, h, Math.max(11, w * 0.017)) * 0.235)}
             >
               {p.nom}
             </text>
@@ -2360,9 +2638,9 @@ export function Framed({
     >
       {video ? (
         <video
-          key={url}
+          key={urlVue}
           ref={media}
-          src={url}
+          src={urlVue}
           autoPlay
           loop={loop}
           /* Le son passe par la piste d'ambiance, pas par la vidéo. */
@@ -2376,7 +2654,7 @@ export function Framed({
       ) : (
       <img
         ref={media}
-        src={url}
+        src={urlVue}
         alt={alt}
         draggable={false}
         onLoad={(e) =>
@@ -2387,6 +2665,7 @@ export function Framed({
       )}
       {/* Après l'image, jamais avant : peinte dessous, l'ombre ne se verrait
           pas. C'est le genre de détail qui ne se trouve qu'à l'écran. */}
+      {brechesVues}
       {teinteAmbiance}
       {objetsVus}
       {ombre}
@@ -2400,6 +2679,9 @@ export function Framed({
         <BulleArticle a={survolArticle.a} x={survolArticle.x} y={survolArticle.y} />
       ) : null}
       {halo}
+      {meublesVus}
+      {menuDuMeuble}
+      {meublesAttente}
     </div>
   )
 }

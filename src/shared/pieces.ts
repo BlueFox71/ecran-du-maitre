@@ -234,6 +234,28 @@ export function boiteDe(pts: PointMur[]): { x: number; y: number; w: number; h: 
   return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }
 }
 
+/**
+ * Où écrire le nom d'une pièce : en son cœur. L'ancre n'est que le point par
+ * lequel on l'a nommée — souvent près d'un bord, et le nom débordait.
+ */
+export function ouEcrireLeNom(zone: PointMur[] | null, ancre: PointMur | null): PointMur | null {
+  return zone && zone.length > 2 ? pointInterieur(zone) : ancre
+}
+
+/**
+ * La taille du nom d'une pièce, pour qu'il tienne dedans : jamais plus que
+ * `base`, et rétréci quand la pièce est trop courte dans le sens où il s'écrit
+ * (un couloir, des WC). Les longueurs sont dans l'unité du dessin. On ne
+ * descend pas sous 40 % de `base` : plus petit, on ne le lirait plus.
+ */
+export function tailleDuNom(nom: string, vertical: boolean, largeur: number, hauteur: number, base: number): number {
+  const long = (vertical ? hauteur : largeur) * 0.9
+  const epais = (vertical ? largeur : hauteur) * 0.8
+  /* Une lettre de Fraunces grasse fait à peu près 0,6 de sa hauteur. */
+  const tient = Math.min(long / (Math.max(1, nom.length) * 0.6), epais)
+  return Math.max(base * 0.4, Math.min(base, tient))
+}
+
 /** Une pièce plus petite que ça n'en est pas une : c'est une écharde. */
 const MIETTE = 0.0008
 

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useStore } from '../store'
 import { brancherSons, useSons } from '../sons'
 import { useMusiqueNouvelAn } from '../musiqueNouvelAn'
+import { brancherBruitages } from '../bruitages'
 
 /**
  * Le moteur du son. Il vit dans la fenêtre du MJ et non dans celle des
@@ -15,7 +16,8 @@ import { useMusiqueNouvelAn } from '../musiqueNouvelAn'
  * - **les sources** posées sur le plan, dont le volume suit le pion le plus
  *   proche ;
  * - **les bruitages** — et les sons posés qu'un pion déclenche —, qui
- *   partent et s'oublient.
+ *   partent et s'oublient ; ceux de la table (le d20, les portes, les pas)
+ *   sont fabriqués à la volée par `bruitages.ts`.
  *
  * Il ne décide de rien : il suit `display.audio` et la régie du son.
  */
@@ -54,7 +56,10 @@ export function Sonorisation(): JSX.Element | null {
   const regie = useSons((s) => s.regie)
   const general = regie?.general ?? 0.8
 
-  useEffect(() => brancherSons(), [])
+  useEffect(() => {
+    brancherSons()
+    brancherBruitages()
+  }, [])
 
   /* Le soir du 31 : la musique du décompte, puis celle de minuit. */
   useMusiqueNouvelAn(useStore((s) => s.display?.nouvelAn), general)
