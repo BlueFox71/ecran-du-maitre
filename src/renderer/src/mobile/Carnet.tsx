@@ -109,9 +109,6 @@ export function Carnet({
           <ul className="m-cn-liste">{entites.map(ligne)}</ul>
         </section>
       ) : null}
-      <p className="m-cn-aide">
-        {lectureSeule ? 'Spectateur : lecture seule.' : 'Toucher : entourer · encore : barrer · encore : effacer.'}
-      </p>
     </div>
   )
 }

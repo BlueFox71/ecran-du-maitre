@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { signe } from '@shared/jet'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { nomDuJet, signe } from '@shared/jet'
 import type { AnnonceSm, DeSurTable } from '@shared/types'
 import { D20 } from './D20'
 
@@ -8,6 +8,37 @@ import { D20 } from './D20'
  * remonte le composant : sans cette mémoire, chaque dé retomberait.
  */
 const vus = new Set<number>()
+
+/** En dessous, un dé ne se lirait plus, même sur l'écran de la table. */
+const ECHELLE_MIN = 0.25
+
+/**
+ * Les dés restent jusqu'au « Vu » du MJ : ils s'accumulent. À taille fixe, le
+ * septième sortait de la scène de la Régie et tombait hors de vue, son bouton
+ * avec lui. On cherche donc la plus grande échelle où tous tiennent — mesurée,
+ * parce qu'un nom long ou un verdict changent la place que prend un dé.
+ */
+function ajuster(el: HTMLElement): void {
+  const cadre = el.getBoundingClientRect()
+  if (!cadre.width || !cadre.height) return
+  const tient = (e: number): boolean => {
+    el.style.setProperty('--ech', e.toFixed(3))
+    return [...el.children].every((c) => {
+      const r = c.getBoundingClientRect()
+      return r.top >= cadre.top && r.bottom <= cadre.bottom && r.left >= cadre.left && r.right <= cadre.right
+    })
+  }
+  if (tient(1)) return
+  /* Par moitiés : chaque essai refait la mise en page, autant en faire peu. */
+  let bas = ECHELLE_MIN
+  let haut = 1
+  for (let i = 0; i < 5; i++) {
+    const e = (bas + haut) / 2
+    if (tient(e)) bas = e
+    else haut = e
+  }
+  el.style.setProperty('--ech', bas.toFixed(3))
+}
 
 /**
  * Les d20 lancés depuis les téléphones, au centre de la scène : sur l'écran
@@ -30,9 +61,20 @@ export function DesSurTable({
   /** Chez le MJ seulement : « Vu » sur l'annonce. */
   onVuAnnonce?: (id: number) => void
 }): JSX.Element | null {
-  if (des.length === 0 && annonces.length === 0) return null
+  const couche = useRef<HTMLDivElement>(null)
+  const nombre = des.length + annonces.length
+  useLayoutEffect(() => {
+    const el = couche.current
+    if (!el) return
+    ajuster(el)
+    const ro = new ResizeObserver(() => ajuster(el))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [nombre])
+
+  if (nombre === 0) return null
   return (
-    <div className={`des-table${des.length + annonces.length > 2 ? ' nombreux' : ''}`}>
+    <div ref={couche} className={`des-table${nombre > 2 ? ' nombreux' : ''}`}>
       {des.map((d) => (
         <DeTombe key={d.id} d={d} onVu={onVu} />
       ))}
@@ -116,10 +158,13 @@ function DeTombe({ d, onVu }: { d: DeSurTable; onVu?: (id: number) => void }): J
   return (
     <div className={`des-table-de c-${d.couleur ?? 'neutral'}`}>
       <span className="des-table-qui">
-        <b>{d.perso || d.joueur}</b> · {d.competence?.nom ?? d.carac}
+        <b>{d.perso || d.joueur}</b> · {d.competence?.nom ?? nomDuJet(d.carac, d.faces)}
       </span>
       <D20
         valeur={d.de}
+        faces={d.faces}
+        decor={d.decor}
+        finesse="grande"
         sansChute={deja}
         onPose={() => {
           vus.add(d.id)
@@ -127,7 +172,9 @@ function DeTombe({ d, onVu }: { d: DeSurTable; onVu?: (id: number) => void }): J
         }}
       />
       <span className={`des-table-calc${pose ? ' vu' : ''}`}>
-        {d.de} {signe(d.bonus)} {d.code ?? ''} = <b>{d.total}</b>
+        {/* Un dé seul n'a rien à additionner : son chiffre suffit. */}
+        {d.bonus || d.code ? `${d.de} ${signe(d.bonus)} ${d.code ?? ''} = ` : null}
+        <b>{d.total}</b>
         {d.competence ? <span className="des-comp-seuil"> · seuil {d.competence.seuil}</span> : null}
       </span>
       {/* Un jet de compétence : le verdict éclate une fois le dé posé. */}

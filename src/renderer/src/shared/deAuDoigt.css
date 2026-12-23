@@ -1,0 +1,24 @@
+/* Le dé qu'on attrape (DeAuDoigt.tsx) : au doigt sur le téléphone, à la souris
+   chez le MJ. Le défilement n'est retenu que sur le dé : autour, la page
+   glisse comme ailleurs. */
+.de-main-de {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+}
+.de-main.inactif .de-main-de {
+  cursor: default;
+}
+.de-main.parti .de-main-de {
+  visibility: hidden;
+}
+.de-main.en-main .de-main-de {
+  position: relative;
+  z-index: 40;
+  cursor: grabbing;
+}
+.de-main.en-main .d20-ombre {
+  opacity: 0.35;
+}

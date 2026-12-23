@@ -108,6 +108,19 @@ export function imageTransposee(id: number): number | null {
   return r?.i ?? null
 }
 
+/**
+ * Sa photo est-elle encore sous les yeux des joueurs ? La marque ne suffit
+ * pas : le MJ a pu la retirer de la pochette, ou la réinitialisation de la
+ * séance la recacher — et la révéler de nouveau ne la rendait jamais.
+ */
+export function photoMontree(id: number): boolean {
+  const item = imageTransposee(id)
+  if (item == null) return false
+  return !!getDb()
+    .prepare(`SELECT 1 FROM pochette WHERE item_id = ? AND session_id = ? AND visible = 1 LIMIT 1`)
+    .get(item, activeSessionId())
+}
+
 export function marquerTransposee(id: number, itemId: number): void {
   getDb().prepare(`UPDATE empreinte SET pochette_item_id = ? WHERE id = ?`).run(itemId, id)
 }

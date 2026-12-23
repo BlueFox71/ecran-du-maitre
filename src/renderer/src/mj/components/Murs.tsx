@@ -221,7 +221,11 @@ export const TORCHE = 0.14
    L'état du calque : la liste, les outils, et de quoi défaire
    ============================================================ */
 
-export function useMurs(placeId: number): {
+export function useMurs(
+  placeId: number,
+  /** Appelé dès qu'on pose, règle ou duplique une lumière : de quoi remontrer ses pastilles. */
+  surLumiereTouchee?: () => void
+): {
   /** Le lieu dont c'est le plan. */
   placeId: number
   /** La couleur générale de la carte et sa météo. */
@@ -397,6 +401,8 @@ export function useMurs(placeId: number): {
   const [liste, setListe] = useState<Mur[]>([])
   const [lumieres, setLumieres] = useState<Lumiere[]>([])
   const [lumChoisie, setLumChoisie] = useState<number | null>(null)
+  const lumTouchee = useRef(surLumiereTouchee)
+  lumTouchee.current = surLumiereTouchee
   const [ouvertures, setOuvertures] = useState<Ouverture[]>([])
   const [ouvChoisie, setOuvChoisie] = useState<number | null>(null)
   const [pourPiece, setPourPiece] = useState<number[] | null>(null)
@@ -668,6 +674,7 @@ export function useMurs(placeId: number): {
    * ceux d'usine : on les règle ensuite au curseur, en voyant le rond bouger.
    */
   const poserLumiere = async (x: number, y: number): Promise<void> => {
+    lumTouchee.current?.()
     const l = await window.jdr.lumieres.add({
       placeId,
       x,
@@ -698,6 +705,7 @@ export function useMurs(placeId: number): {
       imageItemId?: number | null
     }
   ): Promise<void> => {
+    lumTouchee.current?.()
     await window.jdr.lumieres.update(id, patch)
     await relire()
   }
@@ -713,6 +721,7 @@ export function useMurs(placeId: number): {
   const dupliquerLumiere = async (id: number): Promise<void> => {
     const av = lumieres.find((l) => l.id === id)
     if (!av) return
+    lumTouchee.current?.()
     const ecart = 0.045
     const copie = await enUnGeste(async () => {
       const c = await window.jdr.lumieres.add({
@@ -1816,6 +1825,8 @@ export function CalqueMurs({
   traitsCaches = false,
   largeurOuv = LARGEUR_DEFAUT,
   lumieres = [],
+  lumieresMasquees = false,
+  meublesMasques = false,
   lumChoisie = null,
   lumGarde = false,
   astre = null,
@@ -1854,6 +1865,16 @@ export function CalqueMurs({
   largeurOuv?: number
   /** Les points de lumière posés sur cette carte. */
   lumieres?: Lumiere[]
+  /**
+   * Les pastilles des lumières sont-elles cachées ? Leur éclairage, lui, reste :
+   * on range les icônes pour voir le plan, pas les lampes.
+   */
+  lumieresMasquees?: boolean
+  /**
+   * Les emprises des meubles de la construction (leurs tirets) sont-elles
+   * cachées ? Elles arrêtent toujours le pas et la vue : on ne range que le trait.
+   */
+  meublesMasques?: boolean
   lumChoisie?: number | null
   /** Sur cette carte, une zone éclairée reste-t-elle découverte ? */
   lumGarde?: boolean
@@ -2853,6 +2874,7 @@ export function CalqueMurs({
   const lumiereSous = (p: Pt): Lumiere | null => {
     let vue: Lumiere | null = null
     let court = 15
+    if (lumieresMasquees) return null
     for (const l of lumieres) {
       const d = Math.hypot(p.x - l.x * w, p.y - l.y * h)
       if (d < court) {
@@ -3428,7 +3450,7 @@ export function CalqueMurs({
   const traits = (): JSX.Element[] =>
     murs.map((m) => {
       const pts = apercu?.[m.id] ?? m.pts.map(enPx)
-      if (pts.length < 2) return <g key={m.id} />
+      if (pts.length < 2 || (meublesMasques && m.nature.startsWith('obstacle'))) return <g key={m.id} />
       /* Sous la gomme, le trait se montre déjà tel qu'il restera : on efface
          en voyant le résultat, pas en devinant. */
       const ronge = ronds ? gommerTrace(pts, ronds, rayonGomme) : null
@@ -3541,7 +3563,7 @@ export function CalqueMurs({
    * le brouillard laisse voir, il n'a pas besoin d'un trait pour se dire.
    */
   const lumieresSvg = (): JSX.Element[] =>
-    lumieres.map((l) => {
+    (lumieresMasquees ? [] : lumieres).map((l) => {
       const glissee = lumGlissee?.id === l.id ? lumGlissee : null
       const c = { x: glissee ? glissee.x : l.x * w, y: glissee ? glissee.y : l.y * h }
       return (

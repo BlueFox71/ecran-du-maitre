@@ -14,38 +14,55 @@ import type { ChoixReinit } from '@shared/types'
  * Ctrl+Z rend tout ce qui est en base ; l'état de la santé mentale (chronos,
  * jets attendus), lui, ne vit qu'ici et ne revient pas.
  */
-const CASES: { k: keyof ChoixReinit; nom: string; aide: string; sm?: boolean }[] = [
+interface Case {
+  k: keyof ChoixReinit
+  nom: string
+  aide: string
+  /** Va au-delà de la séance ouverte : ça se dit, avant de cocher. */
+  campagne?: boolean
+  sm?: boolean
+}
+const GROUPES: { nom: string; cases: Case[] }[] = [
   {
-    k: 'objets',
-    nom: 'Ranger les objets',
-    aide: 'Chaque exemplaire déplacé retourne à son emplacement initial ; ceux trouvés sur place sont de nouveau à trouver.'
+    nom: 'Lieux et indices',
+    cases: [
+      { k: 'objets', nom: 'Ranger les objets', aide: 'À leur emplacement initial, de nouveau à trouver.' },
+      { k: 'lieux', nom: 'Recacher les lieux', aide: 'Pas encore découverts, et le brouillard oublie tout.' },
+      { k: 'nomsPieces', nom: 'Masquer les noms des pièces', aide: 'Ceux affichés sur le plan des joueurs.' },
+      { k: 'portes', nom: 'Refermer les portes', aide: 'Fenêtres et murs à abattre aussi. Les verrous restent.' },
+      { k: 'empreintes', nom: 'Recacher les empreintes UV', aide: 'Celles déjà révélées, floues ou nettes.' },
+      { k: 'pochette', nom: 'Recacher la Pochette', aide: 'Documents cachés, et lus par personne.' },
+      { k: 'mots', nom: 'Reprendre les mots secrets', aide: 'Retirés des portables, prêts à repartir.' }
+    ]
   },
   {
-    k: 'lieux',
-    nom: 'Recacher les lieux',
-    aide: 'Les lieux de la séance redeviennent « pas encore découverts », et le brouillard oublie ce que la table a vu.'
+    nom: 'Personnages',
+    cases: [
+      { k: 'jaugesPj', nom: 'Jauges des joueurs au maximum', aide: 'PV, santé mentale, chance…' },
+      { k: 'jaugesPnj', nom: 'Jauges des PNJ au maximum', aide: 'Ceux de la séance et de la campagne.', campagne: true },
+      { k: 'modifs', nom: 'Retirer les bonus et malus', aide: 'Ceux posés sur les fiches des joueurs.' },
+      { k: 'pionsPj', nom: 'Retirer les pions des joueurs', aide: 'De tous les lieux. Ceux des PNJ restent.', campagne: true },
+      { k: 'etatSm', nom: 'Effacer la santé mentale en cours', aide: 'Chronos, jets attendus, alertes, remèdes pris.', sm: true }
+    ]
   },
-  { k: 'portes', nom: 'Refermer les portes', aide: 'Portes, fenêtres et murs à abattre. Les verrous préparés restent.' },
-  { k: 'empreintes', nom: 'Recacher les empreintes UV', aide: 'Celles déjà révélées, floues ou nettes.' },
-  { k: 'pochette', nom: 'Recacher la Pochette', aide: 'Les documents montrés repassent cachés, et personne ne les a lus.' },
-  { k: 'coches', nom: 'Tout décocher', aide: 'Les moments joués, la trame, et les fiches des lieux.' },
-  { k: 'carnet', nom: 'Effacer le carnet des chasseurs', aide: 'Les indices et entités entourés ou barrés. L’entité choisie reste.' },
-  { k: 'jaugesPj', nom: 'Jauges des joueurs au maximum', aide: 'PV, santé mentale, chance…' },
-  { k: 'jaugesPnj', nom: 'Jauges des PNJ au maximum', aide: 'Ceux de la séance et ceux de la campagne.' },
-  { k: 'modifs', nom: 'Retirer les bonus et malus des joueurs', aide: 'Ceux posés sur leurs fiches, à la main ou par la santé mentale.' },
-  { k: 'journalJauges', nom: 'Vider le journal des jauges', aide: 'L’historique des fiches, et le journal de la santé mentale.' },
-  { k: 'journalJets', nom: 'Vider le journal des jets', aide: 'Les jets des joueurs de la séance active.' },
-  { k: 'jetsMj', nom: 'Vider les jets MJ', aide: 'Ceux lancés au Paravent avec « Jet de dés MJ ».' },
-  { k: 'tiragesTables', nom: 'Vider les tirages des tables', aide: 'Les derniers tirages et les « déjà sortis ». Les tables restent.' },
-  { k: 'pionsPj', nom: 'Retirer les pions des joueurs', aide: 'De tous les lieux et visuels. Ceux des PNJ restent.' },
-  { k: 'sons', nom: 'Réarmer les sons', aide: 'Les sons posés « une seule fois » déjà joués, dans toute la campagne.' },
   {
-    k: 'mots',
-    nom: 'Reprendre les mots secrets',
-    aide: 'Ils disparaissent des portables et attendent de nouveau sur leur moment, prêts à repartir.'
+    nom: 'Jets et journaux',
+    cases: [
+      { k: 'journalJets', nom: 'Jets des joueurs', aide: 'Le journal de la séance ouverte.' },
+      { k: 'jetsMj', nom: 'Jets MJ', aide: 'Ceux de « Jet de dés MJ ».' },
+      { k: 'tiragesTables', nom: 'Tirages des tables de dés', aide: 'Et les « déjà sortis ». Les tables restent.' },
+      { k: 'journalJauges', nom: 'Journal des jauges', aide: 'L’historique des fiches et de la santé mentale.', campagne: true }
+    ]
   },
-  { k: 'surlignages', nom: 'Retirer tous les surlignages', aide: 'Ceux du Paravent, dans toute la campagne.' },
-  { k: 'etatSm', nom: 'Effacer la santé mentale en cours', aide: 'Chronos, jets attendus, alertes, remèdes déjà pris.', sm: true }
+  {
+    nom: 'Déroulé de la partie',
+    cases: [
+      { k: 'coches', nom: 'Tout décocher', aide: 'Moments joués, trame, fiches des lieux.' },
+      { k: 'carnet', nom: 'Effacer le carnet des chasseurs', aide: 'Indices et entités marqués. L’entité choisie reste.' },
+      { k: 'sons', nom: 'Réarmer les sons', aide: 'Ceux « une seule fois » déjà joués.', campagne: true },
+      { k: 'surlignages', nom: 'Retirer les surlignages', aide: 'Tous ceux du Paravent.', campagne: true }
+    ]
+  }
 ]
 
 const DEFAUT: ChoixReinit = {
@@ -63,6 +80,7 @@ const DEFAUT: ChoixReinit = {
   sons: true,
   mots: true,
   lieux: true,
+  nomsPieces: true,
   portes: true,
   empreintes: true,
   pochette: true,
@@ -77,8 +95,11 @@ export function ReinitSeance({ onFerme }: { onFerme: () => void }): JSX.Element 
   const [occupe, setOccupe] = useState(false)
   useEchap(onFerme)
 
-  const cases = CASES.filter((c) => !c.sm || smActif)
-  const rien = !cases.some((c) => choix[c.k])
+  const groupes = GROUPES.map((g) => ({ ...g, cases: g.cases.filter((c) => !c.sm || smActif) }))
+  const cases = groupes.flatMap((g) => g.cases)
+  const nb = cases.filter((c) => choix[c.k]).length
+  const poser = (lesquelles: Case[], v: boolean): void =>
+    setChoix((x) => ({ ...x, ...Object.fromEntries(lesquelles.map((c) => [c.k, v])) }))
 
   const valider = async (): Promise<void> => {
     setOccupe(true)
@@ -111,32 +132,86 @@ export function ReinitSeance({ onFerme }: { onFerme: () => void }): JSX.Element 
 
   return createPortal(
     <div className="scrim par-dessus" onClick={onFerme}>
-      <div className="modal reinit-seance" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="modal reinit-seance"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="rs-titre"
+        onClick={(e) => e.stopPropagation()}
+      >
         <header>
           <IconRecommencer />
-          <h3>Réinitialiser la séance</h3>
+          <h3 id="rs-titre">Réinitialiser la séance</h3>
+          <span className="rs-raccourcis">
+            <button className="btn btn-ghost btn-sm" onClick={() => poser(cases, true)}>
+              Tout
+            </button>
+            <button className="btn btn-ghost btn-sm" onClick={() => poser(cases, false)}>
+              Rien
+            </button>
+            <button className="btn btn-ghost btn-sm" onClick={() => setChoix({ ...DEFAUT, etatSm: smActif })}>
+              Par défaut
+            </button>
+          </span>
         </header>
         <div className="body">
-          <p className="rs-intro">Coche ce qui repart de zéro. Le reste ne bouge pas.</p>
-          {cases.map((c) => (
-            <label key={c.k} className="rs-case">
-              <input
-                type="checkbox"
-                checked={choix[c.k]}
-                onChange={(e) => setChoix((x) => ({ ...x, [c.k]: e.target.checked }))}
-              />
-              <span>
-                <b>{c.nom}</b>
-                <span className="rs-aide">{c.aide}</span>
-              </span>
-            </label>
-          ))}
+          <p className="rs-intro">
+            Coche ce qui repart de zéro, le reste ne bouge pas. Ctrl+Z annule, sauf pour les sons, le brouillard
+            {smActif ? ' et la santé mentale en cours' : ''}.
+          </p>
+          <div className="rs-groupes">
+            {groupes.map((g) => {
+              const n = g.cases.filter((c) => choix[c.k]).length
+              return (
+                <section className="rs-groupe" key={g.nom} aria-label={g.nom}>
+                  <label className="rs-tete">
+                    <input
+                      type="checkbox"
+                      checked={n === g.cases.length}
+                      ref={(el) => {
+                        if (el) el.indeterminate = n > 0 && n < g.cases.length
+                      }}
+                      onChange={() => poser(g.cases, n < g.cases.length)}
+                      aria-label={`${g.nom} : tout cocher`}
+                    />
+                    <b>{g.nom}</b>
+                    <span className="rs-compte">
+                      {n}/{g.cases.length}
+                    </span>
+                  </label>
+                  {g.cases.map((c) => (
+                    <label key={c.k} className={`rs-case${choix[c.k] ? ' on' : ''}`}>
+                      <input
+                        type="checkbox"
+                        checked={choix[c.k]}
+                        onChange={(e) => poser([c], e.target.checked)}
+                      />
+                      <span>
+                        <b>
+                          {c.nom}
+                          {c.campagne ? (
+                            <i className="rs-portee" title="Va au-delà de la séance ouverte">
+                              toute la campagne
+                            </i>
+                          ) : null}
+                        </b>
+                        <span className="rs-aide">{c.aide}</span>
+                      </span>
+                    </label>
+                  ))}
+                </section>
+              )
+            })}
+          </div>
         </div>
         <footer>
-          <button className="btn btn-sm" onClick={onFerme}>
+          <span className="rs-bilan" role="status">
+            {nb === 0 ? 'Rien de coché' : `${nb} sur ${cases.length} repart${nb > 1 ? 'ent' : ''} de zéro`}
+          </span>
+          <button className="btn" onClick={onFerme}>
             Annuler
           </button>
-          <button className="btn btn-sm btn-danger" disabled={rien || occupe} onClick={() => void valider()}>
+          <button className="btn btn-danger" disabled={nb === 0 || occupe} onClick={() => void valider()}>
             Réinitialiser
           </button>
         </footer>

@@ -60,6 +60,12 @@ export interface TraitMesure {
  */
 export const PORTEE_RAMASSER_M = 5
 
+/** Jusqu'où on tend un objet à un autre joueur, de pion à pion, en mètres. */
+export const PORTEE_DONNER_M = 3
+
+/** Jusqu'où, du bord du meuble, on pioche dans un inventaire relié au plan, en mètres. */
+export const PORTEE_INVENTAIRE_M = 3
+
 /** Température d'une pièce sans trait peint, en °C. */
 export const AMBIANTE_DEFAUT = 18
 /** Au-delà, on n'entend plus l'appareil. */

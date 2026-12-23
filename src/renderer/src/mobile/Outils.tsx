@@ -12,6 +12,17 @@
  * d'où il est.
  */
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
+
+/** Une empreinte révélée, prise dans le faisceau de sa lampe UV. */
+export interface EmpreinteEclairee {
+  id: number
+  url: string
+  /** Le MJ ne l'a donnée que floue : elle le reste ici aussi. */
+  flou: boolean
+  /** Le faisceau vient de la quitter : elle reste un moment. */
+  passee: boolean
+}
 
 /** Tous les combien on redemande l'heure du poste (les horloges dérivent un peu). */
 const HEURE_MS = 5 * 60 * 1000
@@ -191,6 +202,7 @@ export interface AppareilAPortee {
 export function ObjetsDuPion({
   outils,
   lampesUv = [],
+  empreintes = [],
   jeton,
   api,
   aPortee = [],
@@ -200,6 +212,8 @@ export function ObjetsDuPion({
   outils: OutilTelephone[]
   /** Ses lampes UV en main : pas des appareils, mais des outils de chasse qu'on allume. */
   lampesUv?: { placementId: number; nom: string; allumee: boolean }[]
+  /** Les empreintes que sa lampe éclaire à cet instant, la plus proche d'abord. */
+  empreintes?: EmpreinteEclairee[]
   jeton: string
   api: string
   aPortee?: AppareilAPortee[]
@@ -210,6 +224,9 @@ export function ObjetsDuPion({
   const [ouvert, setOuvert] = useState<number | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
   const [envoi, setEnvoi] = useState(false)
+  /* Les empreintes en grand : gardées telles quelles, même si le faisceau bouge. */
+  const [loupe, setLoupe] = useState<EmpreinteEclairee[] | null>(null)
+  useRetourFerme(!!loupe, () => setLoupe(null))
   /* Ce qu'il faut ajouter à l'horloge de cet appareil pour lire celle du poste. */
   const decalage = useDecalagePoste(api, paroles.length > 0)
   const parole = (placementId: number): ParoleTelephone | undefined => paroles.find((p) => p.placementId === placementId)
@@ -261,22 +278,61 @@ export function ObjetsDuPion({
 
   return (
     <section className="m-objets-pion">
+      {loupe
+        ? createPortal(
+            <button className="m-zoom-pnj m-loupe-uv" onClick={() => setLoupe(null)} aria-label="Fermer l’image">
+              <span className="m-loupe-images">
+                {loupe.map((e) => (
+                  <img key={e.id} className={e.flou ? 'flou' : ''} src={e.url} alt="Empreinte" />
+                ))}
+              </span>
+              <span className="m-zoom-pnj-nom">
+                <b>{loupe.length > 1 ? `${loupe.length} empreintes` : 'Une empreinte'}</b>
+                <span>touche pour fermer</span>
+              </span>
+            </button>,
+            document.body
+          )
+        : null}
       <span className="m-eyebrow">Mes objets</span>
       {erreur ? <p className="m-erreur">{erreur}</p> : null}
       <div className="m-op-liste">
-        {/* La lampe UV : sa photo, son état, l'interrupteur. Ce qu'elle trouve
-            se voit sur le plan, dans son faisceau. */}
+        {/* La lampe UV : sa photo, son état, l'interrupteur. Ce qu'elle éclaire
+            se voit sur le plan, dans son faisceau, et prend ici la place de
+            sa photo ; un toucher l'agrandit. */}
         {lampesUv.map((l) => (
           <div key={l.placementId} className="m-op-carte">
-            <span className="m-op-ouvrir">
-              <span className="m-op-img">
-                <Visage url={imageOutil('uv')} cadre={null} alt="" />
+            {l.allumee && empreintes.length ? (
+              <button
+                className="m-op-ouvrir"
+                aria-label="Agrandir ce que la lampe éclaire"
+                onClick={() => setLoupe(empreintes)}
+              >
+                <span className={`m-op-img m-op-empreinte${empreintes[0].passee ? ' passee' : ''}`}>
+                  <img className={empreintes[0].flou ? 'flou' : ''} src={empreintes[0].url} alt="" draggable={false} />
+                </span>
+                <span className="m-op-texte" role="status">
+                  <b>{l.nom}</b>
+                  <span className="m-op-lu">
+                    {empreintes[0].passee
+                      ? 'vue à l’instant'
+                      : empreintes.length > 1
+                        ? `${empreintes.length} empreintes`
+                        : 'Une empreinte'}
+                  </span>
+                </span>
+              </button>
+            ) : (
+              <span className="m-op-ouvrir">
+                <span className="m-op-img">
+                  <Visage url={imageOutil('uv')} cadre={null} alt="" />
+                </span>
+                <span className="m-op-texte">
+                  <b>{l.nom}</b>
+                  <span className="m-op-lu">{l.allumee ? 'allumée' : 'éteinte'}</span>
+                </span>
               </span>
-              <span className="m-op-texte">
-                <b>{l.nom}</b>
-                <span className="m-op-lu">{l.allumee ? 'allumée' : 'éteinte'}</span>
-              </span>
-            </span>
+            )}
             <span className="m-op-actions">
               <button
                 className={`m-op-btn m-op-marche${l.allumee ? ' on' : ''}`}
@@ -320,8 +376,8 @@ export function ObjetsDuPion({
                     {o.allume ? 'Éteindre' : 'Allumer'}
                   </button>
                 ) : null}
-                <button className="m-op-btn" disabled={envoi} onClick={() => void geste('poser', o)}>
-                  Poser<span className="m-op-dit"> ici</span>
+                <button className="m-op-btn m-op-poser" disabled={envoi} onClick={() => void geste('poser', o)}>
+                  Poser par terre
                 </button>
               </span>
             </div>
@@ -410,8 +466,8 @@ export function ObjetsDuPion({
                 {grand.allume ? 'Éteindre' : 'Allumer'}
               </button>
             ) : null}
-            <button className="m-outil-btn" disabled={envoi} onClick={() => void geste('poser', grand)}>
-              Poser ici
+            <button className="m-outil-btn m-op-poser" disabled={envoi} onClick={() => void geste('poser', grand)}>
+              Poser par terre
             </button>
           </div>
         </div>

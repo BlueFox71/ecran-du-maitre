@@ -3,6 +3,7 @@ import { useStore } from '../store'
 import { brancherSons, useSons } from '../sons'
 import { useMusiqueNouvelAn } from '../musiqueNouvelAn'
 import { brancherBruitages } from '../bruitages'
+import { ajouterCoup, poserPiste, retirerCoup, useLecteurs } from '../lecteurs'
 
 /**
  * Le moteur du son. Il vit dans la fenêtre du MJ et non dans celle des
@@ -103,6 +104,8 @@ export function Sonorisation(): JSX.Element | null {
       fondre(el, 0, 0.6, () => el.pause())
       a.url = null
     }
+    /* « Ce qui joue » suit la barre de lecture du lecteur actif. */
+    poserPiste('amb', a.url ? el : null)
   }, [audio?.url, audio?.playing, audio?.loop, audio?.volume, audio?.fondu, general])
 
   /* ---------------- nappes et sources : un lecteur en boucle chacune ---------------- */
@@ -125,6 +128,7 @@ export function Sonorisation(): JSX.Element | null {
           el.src = ''
         })
         lus.delete(cle)
+        poserPiste(cle, null)
       }
     for (const [cle, v] of voulues) {
       let b = lus.get(cle)
@@ -134,6 +138,7 @@ export function Sonorisation(): JSX.Element | null {
         el.volume = 0
         b = { el, url: v.url }
         lus.set(cle, b)
+        poserPiste(cle, el)
       }
       const el = b.el
       if (v.cible > 0.001) {
@@ -154,14 +159,36 @@ export function Sonorisation(): JSX.Element | null {
       /* Tout ce qui arrive ici part une fois : nappes et ambiances n'y passent
          qu'en coup unique (un son posé qu'un pion a déclenché). */
       if (!j.url) return
+      /* Le même son, alors qu'il joue encore : il repart du début, sans
+         doubler. */
+      const deja = useLecteurs.getState().coups.find((c) => c.j.sonId === j.sonId)?.el
+      if (deja) {
+        fondus.set(deja, (fondus.get(deja) ?? 0) + 1) // un fondu en cours s'arrête
+        deja.volume = Math.max(0, Math.min(1, j.volume * generalRef.current))
+        deja.currentTime = 0
+        ajouterCoup(j, deja)
+        lancer(deja)
+        return
+      }
       const el = new Audio(j.url)
       el.volume = Math.max(0, Math.min(1, j.volume * generalRef.current))
       enCours.current.add(el)
-      el.onended = (): void => void enCours.current.delete(el)
+      ajouterCoup(j, el)
+      el.onended = (): void => {
+        enCours.current.delete(el)
+        retirerCoup(el)
+      }
+      el.onerror = (): void => {
+        enCours.current.delete(el)
+        retirerCoup(el)
+      }
       lancer(el)
     })
     const taire = window.jdr.regieSon.onSilence(() => {
-      for (const el of enCours.current) fondre(el, 0, 0.4, () => el.pause())
+      for (const el of enCours.current) {
+        fondre(el, 0, 0.4, () => el.pause())
+        retirerCoup(el)
+      }
       enCours.current.clear()
     })
     return () => {

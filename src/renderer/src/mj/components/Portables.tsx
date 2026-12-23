@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../store'
 import { IconTrash } from './Icons'
-import { signe } from '@shared/jet'
+import { naturel, nomDuJet, signe } from '@shared/jet'
 import type { DemandePorte, MobileInfo } from '@shared/types'
 
 /**
@@ -337,16 +337,17 @@ export function DesALaTable(): JSX.Element | null {
         <div className={`pt-de c-${d.couleur ?? 'neutral'}`} key={d.id}>
           <span className="pip teinte" />
           <span className="pt-de-qui">
-            <b>{d.perso || d.joueur}</b> {d.competence?.nom ?? d.code ?? d.carac}
+            <b>{d.perso || d.joueur}</b> {d.competence?.nom ?? nomDuJet(d.code ?? d.carac, d.faces)}
           </span>
           <span className="pt-de-calc">
-            {d.de} {signe(d.bonus)} = <b>{d.total}</b>
+            {d.bonus || d.code ? `${d.de} ${signe(d.bonus)} = ` : null}
+            <b>{d.total}</b>
             {d.competence ? (
               <em className={d.competence.reussi ? 'crit' : 'mal'}>
                 {d.competence.reussi ? 'réussi' : 'raté'} ({d.competence.seuil})
               </em>
             ) : null}
-            {d.de === 20 ? <em className="crit">20 naturel</em> : d.de === 1 ? <em className="mal">1 naturel</em> : null}
+            {naturel(d.de, d.faces) === 'critique' ? <em className="crit">20 naturel</em> : naturel(d.de, d.faces) === 'maladresse' ? <em className="mal">1 naturel</em> : null}
           </span>
           <button className="btn btn-sm btn-brass" onClick={() => void window.jdr.display.retirerDe(d.id)}>
             Vu

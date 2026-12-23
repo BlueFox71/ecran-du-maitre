@@ -916,6 +916,12 @@ export function ecrireImageDeLApp(dossierRel: string, nom: string, octets: Uint8
   return toRel(campaignRoot()!, dest)
 }
 
+/** Ce fichier de la campagne contient-il exactement ces octets ? Absent, non. */
+export function memeContenu(rel: string, octets: Uint8Array): boolean {
+  const abs = absOf(rel)
+  return insideRoot(abs) && existsSync(abs) && readFileSync(abs).equals(Buffer.from(octets))
+}
+
 /** Efface un fichier que l'application a écrit elle-même ; ailleurs, refuse. */
 export function effacerDeLApp(rel: string): void {
   if (!dansLApp(rel)) throw new Error('Ce fichier n’est pas celui de l’application.')

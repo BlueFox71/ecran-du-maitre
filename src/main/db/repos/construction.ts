@@ -38,6 +38,13 @@ export function largeurConstruiteM(placeId: number): number | null {
   return largeur * mpc
 }
 
+/** Les meubles d'un lieu bâti : leur image, et leur centre en fractions du plan. */
+export function meublesConstruits(placeId: number): { id: string; assetId: string; x: number; y: number }[] {
+  const c = getConstruction(placeId)
+  if (!c) return []
+  return c.objets.map((o) => ({ id: o.id, assetId: o.assetId, x: o.x / c.largeur, y: o.y / c.hauteur }))
+}
+
 export function setConstruction(placeId: number, c: Construction): void {
   getDb()
     .prepare(

@@ -1,17 +1,15 @@
 /*
- * Le d20 qui tombe (D20.tsx) — le même au téléphone et sur l'écran de la
+ * Le dé qui tombe (D20.tsx) — le même au téléphone et sur l'écran de la
  * table. Sa taille vient de `--d20-taille`, posée par qui l'affiche ; la chute
  * se compte en part de cette taille, si bien qu'un petit dé et un grand
  * tombent de la même façon.
  *
- * Sa couleur est celle du joueur (`--pion-ring`, des classes `c-*`) : les
- * facettes en sont des mélanges, plus clairs en haut, plus sombres en bas.
+ * Sa couleur est celle du joueur (`--pion-ring`, des classes `c-*`) : chaque
+ * face en est un mélange, plus clair vers la lumière, plus sombre à l'opposé.
  */
 .d20 {
   --d20-or: var(--d20-couleur, var(--pion-ring, #d8a94a));
-  --d20-clair: color-mix(in srgb, var(--d20-or) 62%, white);
   --d20-trait: color-mix(in srgb, var(--d20-or) 38%, black);
-  --d20-encre: #fff;
   --d20-duree: 1.8s;
   position: relative;
   width: var(--d20-taille, 120px);
@@ -28,68 +26,90 @@
     d20-avance var(--d20-duree) linear both,
     d20-parait calc(var(--d20-duree) * 0.1) ease-out both;
 }
-/* La hauteur, la rotation et l'écrasement. Chaque étape porte sa propre
+/* La hauteur et l'écrasement. Chaque étape porte sa propre
    courbe (voir `d20-tombe`) : une seule courbe pour toute l'animation
    s'appliquait à chaque étape, et le dé freinait jusqu'à l'arrêt à mi-vol
    avant de repartir d'un coup — la « coupure ». */
 .d20-saut {
-  /* Il tourne sur son centre : autour d'un point plus bas, il se balançait
-     de gauche à droite en roulant. L'écrasement reste posé au sol grâce au
-     petit décalage vers le bas des points de contact. */
   transform-origin: 50% 50%;
   animation: d20-tombe var(--d20-duree) linear both;
 }
-.d20 svg {
+/* Rien ici ne doit aplatir la 3D : ni filtre ni opacité entre la scène et les
+   faces. Ce qui s'allume s'allume donc dans chaque face. */
+.d20-scene {
+  width: 100%;
+  height: 100%;
+  perspective: calc(var(--d20-taille, 120px) * 5);
+}
+.d20-solide {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  animation: d20-roule var(--d20-duree) linear both;
+}
+.d20-cote {
+  position: absolute;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+.d20-cote svg {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
   overflow: visible;
-  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45));
-  transition: filter 0.4s ease;
 }
-.d20-f {
-  stroke: var(--d20-trait);
-  stroke-width: 1.4;
-  stroke-linejoin: round;
-  transition: fill 0.4s ease;
+/* La pierre, peinte en couche transparente sur la couleur du joueur (matieres.ts). */
+.d20-matiere {
+  position: absolute;
+  inset: 0;
+  background-color: var(--d20-or);
+  background-repeat: no-repeat;
 }
-.d20-f-hg { fill: color-mix(in srgb, var(--d20-or) 78%, white); }
-.d20-f-hd { fill: color-mix(in srgb, var(--d20-or) 90%, white); }
-.d20-f-g  { fill: color-mix(in srgb, var(--d20-or) 88%, black); }
-.d20-f-d  { fill: var(--d20-or); }
-.d20-f-bg { fill: color-mix(in srgb, var(--d20-or) 62%, black); }
-.d20-f-bd { fill: color-mix(in srgb, var(--d20-or) 74%, black); }
-.d20-f-b  { fill: color-mix(in srgb, var(--d20-or) 68%, black); }
 .d20-face {
-  fill: var(--d20-clair);
+  fill-opacity: 0.9;
   stroke: var(--d20-trait);
-  stroke-width: 1.6;
+  stroke-width: 1.2;
   stroke-linejoin: round;
-  transition: fill 0.4s ease;
 }
-.d20-contour {
+/* Le biseau du d4 et du d6 : pas de trait, la lumière seule le dessine. */
+.d20-biseau {
+  stroke: none;
+}
+.d20-gravure path {
   fill: none;
-  stroke: var(--d20-trait);
-  stroke-width: 3;
+  stroke: var(--d20-encre, #fff);
   stroke-linejoin: round;
 }
-.d20-reflet {
-  fill: none;
-  stroke: rgba(255, 255, 255, 0.55);
-  stroke-width: 1.6;
-  stroke-linecap: round;
+.d20-gravure .d20-plein {
+  fill: var(--d20-encre, #fff);
+  stroke: none;
+}
+.d20-cote text {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-weight: 700;
   stroke-linejoin: round;
 }
-.d20 text {
-  font: 800 30px 'Segoe UI', system-ui, sans-serif;
-  fill: var(--d20-encre);
-  stroke: color-mix(in srgb, var(--d20-or) 30%, black);
-  stroke-width: 4px;
+.d20-orne .d20-cote text {
+  font-family: Georgia, 'Noto Serif', 'Times New Roman', serif;
+  font-variant-numeric: lining-nums;
+}
+.d20-chiffre {
+  fill: var(--d20-encre, #fff);
+  stroke: color-mix(in srgb, var(--d20-or) 25%, black);
+  stroke-width: 2.4px;
   paint-order: stroke;
 }
-/* « 100 » : trois chiffres tiennent dans la face. */
-.d20 text.d20-trois {
-  font-size: 22px;
+.d20-orne .d20-chiffre {
+  stroke: rgba(0, 0, 0, 0.6);
+  stroke-width: 1.4px;
+}
+.d20-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
 }
 
 /* L'ombre au sol, sous le dé : elle grandit et fonce à chaque contact. */
@@ -130,31 +150,52 @@
  */
 @keyframes d20-tombe {
   0% {
-    transform: translateY(-320%) rotate(-560deg) scale(0.62);
+    transform: translateY(-320%) scale(0.62);
     animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.55);
   }
   40% {
-    transform: translateY(8%) rotate(-48deg) scale(1.14, 0.84);
+    transform: translateY(8%) scale(1.14, 0.84);
     animation-timing-function: cubic-bezier(0.12, 0.55, 0.4, 1);
   }
   52% {
-    transform: translateY(-36%) rotate(-14deg) scale(0.96, 1.05);
+    transform: translateY(-36%) scale(0.96, 1.05);
     animation-timing-function: cubic-bezier(0.6, 0, 0.88, 0.45);
   }
   63% {
-    transform: translateY(3.5%) rotate(5deg) scale(1.07, 0.93);
+    transform: translateY(3.5%) scale(1.07, 0.93);
     animation-timing-function: cubic-bezier(0.12, 0.55, 0.4, 1);
   }
   71% {
-    transform: translateY(-10%) rotate(-2deg) scale(0.99, 1.01);
+    transform: translateY(-10%) scale(0.99, 1.01);
     animation-timing-function: cubic-bezier(0.6, 0, 0.88, 0.45);
   }
   79% {
-    transform: translateY(1.5%) rotate(0.6deg) scale(1.03, 0.97);
+    transform: translateY(1.5%) scale(1.03, 0.97);
     animation-timing-function: cubic-bezier(0.25, 0.6, 0.4, 1);
   }
   100% {
-    transform: translateY(0) rotate(0) scale(1);
+    transform: translateY(0) scale(1);
+  }
+}
+/* Les tours dans l'espace : vifs en l'air, freinés à chaque contact. Tout finit
+   à zéro — les faces sont déjà placées pour que la bonne regarde le joueur. */
+@keyframes d20-roule {
+  0% {
+    transform: rotateX(-800deg) rotateY(620deg) rotateZ(-260deg);
+  }
+  40% {
+    transform: rotateX(-210deg) rotateY(170deg) rotateZ(-70deg);
+  }
+  63% {
+    transform: rotateX(-48deg) rotateY(40deg) rotateZ(-16deg);
+    animation-timing-function: ease-out;
+  }
+  79% {
+    transform: rotateX(5deg) rotateY(-4deg) rotateZ(1deg);
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    transform: rotateX(0) rotateY(0) rotateZ(0);
   }
 }
 /* De gauche à droite : vite en l'air, freiné à chaque contact. */
@@ -229,7 +270,7 @@
 }
 
 /* Posé : un petit sursaut, le temps qu'on lise le chiffre. */
-.d20-pose:not(.d20-sans-chute) svg {
+.d20-pose:not(.d20-sans-chute) .d20-scene {
   animation: d20-sursaut 0.35s ease-out;
 }
 @keyframes d20-sursaut {
@@ -238,35 +279,86 @@
   }
 }
 
-/* Un 20 naturel s'allume d'or ; un 1 tourne au rouge. */
-.d20-critique {
-  --d20-or: #f0c35a;
-  --d20-clair: #ffe08a;
-  --d20-trait: #6b5526;
-}
-.d20-critique svg {
-  filter: drop-shadow(0 0 calc(var(--d20-taille, 120px) * 0.16) rgba(255, 214, 110, 0.85));
-  animation: d20-eclat 1.1s ease-in-out infinite alternate;
-}
-/* Le sursaut d'abord, l'éclat ensuite : la règle du sursaut, plus précise,
-   effaçait l'éclat d'un 20 tombé devant le joueur. */
-.d20-critique.d20-pose:not(.d20-sans-chute) svg {
+/*
+ * Ce qui s'allume une fois posé. Le chiffre tiré brille dans la teinte de son
+ * encre. Un 20 naturel laisse sortir de l'or par les arêtes ; un 1, du rouge,
+ * et tous ses autres chiffres s'éteignent. Le dé, lui, garde sa couleur.
+ *
+ * La lumière bat quelques fois, puis reste : un dé attend parfois longtemps le
+ * « Vu » du MJ, et repeindre dix faces sans fin userait un téléphone pour rien.
+ */
+.d20-halo {
   animation:
-    d20-sursaut 0.35s ease-out,
-    d20-eclat 1.1s ease-in-out 0.35s infinite alternate;
+    d20-jaillit 0.55s cubic-bezier(0.2, 0.9, 0.3, 1),
+    d20-bat 1.3s ease-in-out 0.55s 6 alternate;
 }
-@keyframes d20-eclat {
-  to {
-    filter: drop-shadow(0 0 calc(var(--d20-taille, 120px) * 0.28) rgba(255, 214, 110, 1));
-  }
+.d20-halo text {
+  fill: none;
+  stroke: var(--d20-halo, #fff);
+}
+.d20-brille {
+  fill: var(--d20-vif, #fff);
+}
+.d20-cote .d20-lueur {
+  overflow: hidden;
+  fill: none;
+  stroke: var(--d20-lumiere);
+  stroke-linejoin: round;
+  animation:
+    d20-jaillit 0.55s cubic-bezier(0.2, 0.9, 0.3, 1),
+    d20-bat 1.3s ease-in-out 0.55s 6 alternate;
+}
+.d20-coeur {
+  stroke: var(--d20-ame);
+}
+.d20-critique {
+  --d20-lumiere: #ffc93c;
+  --d20-ame: #fff6cf;
 }
 .d20-maladresse {
-  --d20-or: #b5473f;
-  --d20-clair: #d46a60;
-  --d20-trait: #4a1612;
+  --d20-lumiere: #ff3a24;
+  --d20-ame: #ff9a78;
 }
-.d20-maladresse svg {
-  filter: drop-shadow(0 0 calc(var(--d20-taille, 120px) * 0.14) rgba(192, 86, 77, 0.8));
+.d20-critique .d20-face,
+.d20-maladresse .d20-face {
+  stroke: var(--d20-ame);
+  stroke-width: 1.5;
+}
+.d20-critique .d20-halo text {
+  stroke: #ffd34d;
+}
+.d20-critique .d20-brille {
+  fill: #fffbe6;
+  stroke: #a86a00;
+  stroke-width: 1.1px;
+}
+.d20-maladresse .d20-halo text {
+  stroke: #ff3a24;
+}
+.d20-maladresse .d20-chiffre {
+  fill: #0b0908;
+  stroke: none;
+}
+.d20-maladresse .d20-chiffre.d20-brille {
+  fill: #ff2f1c;
+  stroke: #1c0402;
+  stroke-width: 2px;
+}
+@keyframes d20-jaillit {
+  0% {
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  55% {
+    opacity: 0.6;
+  }
+}
+@keyframes d20-bat {
+  to {
+    opacity: 0.68;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -274,9 +366,10 @@
   .d20-saut,
   .d20-ombre,
   .d20-onde,
-  .d20-pose svg,
-  .d20-critique svg,
-  .d20-critique.d20-pose:not(.d20-sans-chute) svg {
+  .d20-solide,
+  .d20-halo,
+  .d20-lueur,
+  .d20-pose:not(.d20-sans-chute) .d20-scene {
     animation: none;
   }
   .d20-onde {
@@ -286,11 +379,17 @@
 
 /* Déjà vu tomber : posé d'emblée, sans chute ni onde. */
 .d20-sans-chute .d20-vol,
+.d20-mene .d20-vol,
 .d20-sans-chute .d20-saut,
-.d20-sans-chute .d20-ombre {
+.d20-mene .d20-saut,
+.d20-sans-chute .d20-solide,
+.d20-mene .d20-solide,
+.d20-sans-chute .d20-ombre,
+.d20-mene .d20-ombre {
   animation: none;
 }
-.d20-sans-chute .d20-onde {
+.d20-sans-chute .d20-onde,
+.d20-mene .d20-onde {
   display: none;
 }
 
@@ -307,7 +406,7 @@
   align-items: center;
   align-content: center;
   justify-content: center;
-  gap: 4cqmin 7cqmin;
+  gap: calc(4cqmin * var(--ech, 1)) calc(7cqmin * var(--ech, 1));
   padding: 4cqmin;
   background: radial-gradient(ellipse at center, rgba(5, 8, 10, 0.7), rgba(5, 8, 10, 0.25) 75%);
   pointer-events: none;
@@ -320,6 +419,8 @@
 }
 .des-table-de {
   --d20-taille: 24cqmin;
+  /* Beaucoup de dés : ils rétrécissent ensemble pour tous tenir (DesSurTable.tsx). */
+  zoom: var(--ech, 1);
   display: grid;
   justify-items: center;
   gap: 2cqmin;

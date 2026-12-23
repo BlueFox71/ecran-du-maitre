@@ -8,7 +8,7 @@
 import * as chars from './db/repos/characters'
 import * as objets from './db/repos/objets'
 import * as rolls from './db/repos/rolls'
-import { modificateur, signe } from '@shared/jet'
+import { DE_SEUL, FACES_DES, modificateur, nomDuJet, signe } from '@shared/jet'
 import { apresUnJet, bonusDuJet, sommeBonus, type LigneBonus } from '@shared/modifs'
 import type { Character, JetSm, Roll, StatSpec } from '@shared/types'
 import * as display from './display'
@@ -44,13 +44,18 @@ export function bonusParCarac(perso: Character): Record<string, LigneBonus[]> {
 /**
  * Noter le jet, et user ce qui se comptait en jets. Rend aussi le compte, que
  * le téléphone renvoie tel quel au joueur ; `null` si la carac n'existe pas.
+ *
+ * `caracKey` à `null` : un dé seul. Rien ne s'y ajoute, aucun bonus ne s'use,
+ * et la santé mentale, qui attend une carac, n'en est pas prévenue.
  */
 export function noterJet(
   perso: Character,
-  caracKey: string,
+  caracKey: string | null,
   de: number,
   /** Un jet de compétence : il se journalise sous son nom, avec son verdict. */
-  competence?: { nom: string; seuil: number; key?: string }
+  competence?: { nom: string; seuil: number; key?: string },
+  /** Un autre dé que le d20. Une compétence, elle, se joue toujours au d20. */
+  facesVoulues = 20
 ): {
   roll: Roll
   mod: number
@@ -60,13 +65,26 @@ export function noterJet(
   use: boolean
   reussi: boolean | null
 } | null {
+  const faces = !competence && FACES_DES.includes(facesVoulues) ? facesVoulues : 20
+  if (caracKey === null) {
+    const roll = rolls.recordRoll({
+      characterId: perso.id,
+      label: nomDuJet(DE_SEUL, faces),
+      system: 'd20-plus',
+      target: 0,
+      die: de,
+      faces,
+      detail: `d${faces}=${de}`
+    })
+    return { roll, mod: 0, lignes: [], bonus: 0, total: de, use: false, reussi: null }
+  }
   const c = compteDuJet(perso, caracKey)
   if (!c) return null
   const bonus = c.mod + sommeBonus(c.lignes)
   const reussi = competence ? de + bonus >= competence.seuil : null
   /* « d20=14 +3 FOR +2 Béni −1 Blessé » : le journal dit d'où vient chaque point. */
   const detail = [
-    `d20=${de}`,
+    `d${faces}=${de}`,
     `${signe(c.mod)} ${c.carac.code ?? c.carac.label}`,
     ...c.lignes.map((l) => `${signe(l.valeur)} ${l.raison}`),
     ...(competence ? [`(seuil ${competence.seuil} : ${reussi ? 'réussi' : 'raté'})`] : [])
@@ -74,15 +92,18 @@ export function noterJet(
   const roll = rolls.recordRoll({
     characterId: perso.id,
     /* Au journal, la carac se dit par son abrégé (« FOR ») ; sans abrégé, son nom. */
-    label: competence ? competence.nom : c.carac.code?.trim() || c.carac.label,
+    label: competence ? competence.nom : nomDuJet(c.carac.code?.trim() || c.carac.label, faces),
     system: 'd20-plus',
     target: bonus,
     die: de,
+    faces,
     detail,
     ...(competence?.key ? { skillKey: competence.key } : {})
   })
-  /* Un seul point d'émission : téléphone et saisie du MJ passent tous deux ici. */
-  display.versMj('sm:jet', { characterId: perso.id, caracKey, die: de, total: de + bonus } satisfies JetSm)
+  /* Un seul point d'émission : téléphone et saisie du MJ passent tous deux ici.
+     Un jet de santé mentale se joue au d20 : un d6 ne répond pas à l'attente. */
+  if (faces === 20)
+    display.versMj('sm:jet', { characterId: perso.id, caracKey, die: de, total: de + bonus } satisfies JetSm)
   const apres = apresUnJet(perso.data.modifs, caracKey)
   const use = JSON.stringify(apres) !== JSON.stringify(perso.data.modifs ?? [])
   if (use) chars.setModifs(perso.id, apres)

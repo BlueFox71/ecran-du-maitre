@@ -2430,9 +2430,17 @@ function FicheLieu({
   const [menuImage, setMenuImage] = useState<{ x: number; y: number } | null>(null)
   /** Ce qu'on montre sur le plan, sans changer d'outil. Pour l'œil seulement. */
   const [calques, setCalques] = useState({ murs: true, lumieres: true, mj: true, grille: false })
+  /* Ce qui encombre le plan, à ranger pour y voir clair : les pastilles des
+     lumières (leur éclairage reste) et les tirets des meubles de la construction. */
+  const [pastilles, setPastilles] = useState({ lumieres: true, objets: true })
   /** Le plan comme la lumière le laisse aux joueurs, sans murs ni repères. */
   const [vueJoueurs, setVueJoueurs] = useState(false)
-  const mu = useMurs(p.id)
+  /* On touche à une lumière : ses pastilles reviennent, on ne règle pas à l'aveugle. */
+  const mu = useMurs(p.id, () => setPastilles((v) => (v.lumieres ? v : { ...v, lumieres: true })))
+  /* Une lumière choisie (dans la liste, par exemple) se règle : elle se montre. */
+  useEffect(() => {
+    if (mu.lumChoisie != null) setPastilles((v) => (v.lumieres ? v : { ...v, lumieres: true }))
+  }, [mu.lumChoisie])
   /** Les sons posés sur ce plan, et l'outil Son en main. */
   const zs = useZonesSon(p.id)
   const [sonArme, setSonArme] = useState(false)
@@ -3884,6 +3892,8 @@ function FicheLieu({
                   apercuLum={mu.apercuLum}
                   testLum={mu.testLum}
                   lumieres={calques.lumieres || enTest ? mu.lumieres : []}
+                  lumieresMasquees={!pastilles.lumieres}
+                  meublesMasques={!pastilles.objets}
                   lumChoisie={mu.lumChoisie}
                   lumGarde={mu.lumGarde}
                   astre={mu.astre}
@@ -3994,6 +4004,25 @@ function FicheLieu({
 
             {carte?.url ? (
               <>
+                {/* Les pastilles du plan, en haut à gauche : à ranger pour y voir. */}
+                <div className="pe-calques pe-pastilles" role="group" aria-label="Pastilles du plan">
+                  {(
+                    [
+                      ['lumieres', 'Éclairages'],
+                      ['objets', 'Décor']
+                    ] as const
+                  ).map(([k, l]) => (
+                    <button
+                      key={k}
+                      aria-pressed={pastilles[k]}
+                      onClick={() => setPastilles((c) => ({ ...c, [k]: !c[k] }))}
+                      title={`${pastilles[k] ? 'Cacher' : 'Montrer'} : ${k === 'objets' ? 'les tirets du décor' : 'les pastilles des éclairages'}`}
+                    >
+                      <i />
+                      {l}
+                    </button>
+                  ))}
+                </div>
                 {/* Ce qu'on montre ou cache, sans changer d'outil. */}
                 <div className="pe-calques" role="group" aria-label="Calques">
                   {(

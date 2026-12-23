@@ -19,17 +19,22 @@ import { Piece } from '../shared/Piece'
 import { AppareilSurPlan, imageOutil } from '../shared/outilsChasse'
 import { PORTEE_RAMASSER_M, type AppareilPose, type OutilChasse, type OutilObjet, type OutilTelephone } from '@shared/chasse'
 import type { ParoleTelephone } from '@shared/parole'
-import { ObjetsDuPion, type AppareilAPortee } from './Outils'
+import { ObjetsDuPion, type AppareilAPortee, type EmpreinteEclairee } from './Outils'
 import { Carnet, type CarnetTel } from './Carnet'
 import { D20 } from '../shared/D20'
+import { DeAuDoigt, DeJete } from '../shared/DeAuDoigt'
+import type { Roulant } from '@shared/lancer'
+import { ChoixDecor } from '../shared/ChoixDecor'
+import { preparerMatiere } from '../shared/matieres'
+import { lireDecor } from '@shared/decorDes'
 import { barrieres, distanceAuSegment, RAYON_PION, seCroisent, type Pt } from '@shared/murs'
 import { tailleDuNom } from '@shared/pieces'
 import { CAP, DIRECTIONS, faireUnPas, VECTEUR, voiesOuvertes, type Direction, type Terrain } from '@shared/fleches'
 import { creerGlisseur, departDuPas } from '../shared/glisser'
 import { RosesFleches } from '../shared/RosesFleches'
 import { bordsOuverture, DEVANT_LA_PORTE } from '@shared/ouvertures'
-import { faisceauxUv } from '@shared/empreintes'
-import { modificateur, naturel, signe, type Naturel } from '@shared/jet'
+import { eclairees, faisceauxUv } from '@shared/empreintes'
+import { DE_SEUL, FACES_DES, modificateur, naturel, nomDuJet, SANS_CARAC, signe, type Naturel } from '@shared/jet'
 import {
   depense,
   exigenceTenue,
@@ -42,7 +47,7 @@ import { porteConnue } from '@shared/types'
 import { Breches } from '../shared/Breches'
 import { imageDuGroupe, imageDuJoueur } from './imageStats'
 import { heureLocale } from '@shared/heure'
-import { ditPlaces, ditSac, sacPlein } from '@shared/sac'
+import { ditPlaces, ditSac, EPSILON_SAC, sacPlein } from '@shared/sac'
 import { sommeBonus, type BonusDuPerso, type LigneBonus } from '@shared/modifs'
 import { ErreurCopiable } from '../shared/BoutonCopier'
 import { Competences } from './Competences'
@@ -155,6 +160,8 @@ interface DocPoche {
   sien: boolean
   donneA: string
   lu: boolean
+  /** À l'écran de la table : par lui, ou par un autre. Absent d'un serveur plus ancien. */
+  aLEcran?: 'moi' | 'autre' | null
 }
 
 /** Un mot que le MJ lui a glissé, à lui seul. */
@@ -183,6 +190,8 @@ interface ObjetTel {
   allumee?: boolean
   /** Les places qu'il ajoute au sac une fois porté — un sac à dos. Absent d'un serveur plus ancien. */
   bonusSac?: number
+  /** Les places qu'il prend dans les poches. Absent d'un serveur plus ancien. */
+  places?: number
   /** Son image, en adresse du serveur, et son cadrage carré. Absents d'un serveur plus ancien. */
   image?: string | null
   cadre?: CadreCarre | null
@@ -190,10 +199,31 @@ interface ObjetTel {
   outil?: OutilObjet | null
 }
 
+/** Un joueur dont le pion est à côté du sien : on peut lui tendre un objet. */
+interface VoisinTel {
+  id: number
+  nom: string
+  couleur: string | null
+  /** Les places libres dans ses poches ; `null`, sans limite. */
+  libre: number | null
+  /** Son téléphone est ouvert : il pourra répondre. */
+  joignable: boolean
+}
+
+/** Un objet qu'un autre joueur lui tend. */
+interface DonRecuTel {
+  id: number
+  de: string
+  couleur: string | null
+  objet: ObjetTel
+}
+
 /** Un inventaire que le MJ a ouvert à la table : le camion, la malle. */
 interface InventaireTel {
   id: number
   nom: string
+  /** Il est sur le plan, et son pion à côté : il disparaît quand on s'éloigne. */
+  pres?: boolean
   contenu: {
     placementId: number
     objetId: number
@@ -219,7 +249,13 @@ interface Etat {
   campagne: string | null
   /** Une campagne WoW : l'identifiant du joueur dans l'Aventure, et le port du jeu. */
   wow?: { joueur: string; port: number } | null
-  joueur: { id: number; nom: string; couleur: string | null } | null
+  joueur: {
+    id: number
+    nom: string
+    couleur: string | null
+    /** Le décor de ses dés ; `null`, unis. Absent d'un serveur plus ancien. */
+    decorDe?: string | null
+  } | null
   /** Les couleurs des autres joueurs. Absent d'un serveur plus ancien. */
   couleursPrises?: { cle: string; par: string }[]
   /** La compétence qu'il montre sur l'écran de la table, par sa clé. */
@@ -263,8 +299,15 @@ interface Etat {
   emplacements: { cle: string; nom: string }[]
   /** Les inventaires ouverts, où chacun pioche. Absent d'un serveur plus ancien. */
   inventaires?: InventaireTel[]
+  /** Les objets découverts qu'il n'a pas sous la main, par endroit. Absent d'un serveur plus ancien. */
+  connus?: { ou: string; objets: Omit<InventaireTel['contenu'][number], 'objetId'>[] }[]
   /** Ce que tient son sac ; `capacite` nulle, sans limite. Absent d'un serveur plus ancien. */
   sac?: { charge: number; capacite: number | null } | null
+  /** Donner à un autre joueur : les voisins, ce qu'on lui tend, ce qu'il tend. Absents d'un serveur plus ancien. */
+  voisins?: VoisinTel[]
+  donsRecus?: DonRecuTel[]
+  donsFaits?: { id: number; placementId: number; nom: string; a: string }[]
+  donIssue?: { id: number; oui: boolean; nom: string; a: string } | null
   /** Le jet de Volonté que le MJ attend de lui. Absent d'un serveur plus ancien. */
   jetAttendu?: { titre: string; caracKey: string } | null
   gele: boolean
@@ -333,13 +376,13 @@ interface Convive {
   appareils: number
 }
 
-type Onglet = 'fiche' | 'jet' | 'pion' | 'sac' | 'poche' | 'carnet'
+type Onglet = 'fiche' | 'comps' | 'jet' | 'pion' | 'sac' | 'poche' | 'carnet'
 
 /** L'onglet d'une marque d'historique ; « outils » n'existe plus (les objets sont sur Pion). */
 const ongletDe = (v: unknown): Onglet =>
   v === 'outils'
     ? 'pion'
-    : v === 'fiche' || v === 'jet' || v === 'pion' || v === 'sac' || v === 'poche' || v === 'carnet'
+    : v === 'fiche' || v === 'comps' || v === 'jet' || v === 'pion' || v === 'sac' || v === 'poche' || v === 'carnet'
       ? v
       : 'fiche'
 
@@ -1029,6 +1072,11 @@ function Table({
   useEffect(() => {
     if (onglet === 'carnet' && !avecCarnet) setOnglet('fiche', true)
   }, [onglet, avecCarnet, setOnglet])
+  /* Les compétences : seulement si la campagne s'en sert (`comps` absent sinon). */
+  const avecComps = !!etat.perso?.comps
+  useEffect(() => {
+    if (onglet === 'comps' && !avecComps) setOnglet('fiche', true)
+  }, [onglet, avecComps, setOnglet])
   const marquerCarnet = async (elementId: number, voulu: 'entoure' | 'barre' | null): Promise<string | null> => {
     try {
       const r = await fetch(`${API}/api/carnet?t=${encodeURIComponent(jeton)}`, {
@@ -1093,8 +1141,9 @@ function Table({
 
       <main className="m-corps">
         {onglet === 'fiche' && <Fiche etat={etat} jeton={jeton} />}
+        {onglet === 'comps' && <MesCompetences etat={etat} jeton={jeton} />}
         {onglet === 'jet' && !etat.spectateur && <Jet etat={etat} jeton={jeton} />}
-        {onglet === 'pion' && <Plan etat={etat} jeton={jeton} ondes={ondes} />}
+        {onglet === 'pion' && <Plan etat={etat} jeton={jeton} ondes={ondes} onSac={() => setOnglet('sac')} />}
         {onglet === 'sac' && <Sac etat={etat} jeton={jeton} />}
         {onglet === 'poche' && <Poche etat={etat} jeton={jeton} onMot={ouvrirMot} />}
         {onglet === 'carnet' && avecCarnet && etat.carnet ? (
@@ -1102,21 +1151,25 @@ function Table({
         ) : null}
       </main>
 
+      {!etat.spectateur && etat.donsRecus?.length ? (
+        <DonRecu key={etat.donsRecus[0].id} don={etat.donsRecus[0]} jeton={jeton} />
+      ) : null}
+      {!etat.spectateur ? <IssueDuDon issue={etat.donIssue ?? null} /> : null}
       {mot ? <LireMot mot={mot} onClose={() => setMotOuvert(null)} /> : null}
 
       <nav className="m-onglets" role="tablist">
         {/* Un spectateur ne jette pas de dés : pas d'onglet Jet. */}
         {(etat.spectateur
-          ? (['fiche', 'pion', 'sac', 'poche', 'carnet'] as Onglet[])
-          : (['fiche', 'jet', 'pion', 'sac', 'poche', 'carnet'] as Onglet[])
+          ? (['fiche', 'comps', 'pion', 'sac', 'poche', 'carnet'] as Onglet[])
+          : (['fiche', 'comps', 'jet', 'pion', 'sac', 'poche', 'carnet'] as Onglet[])
         )
-          .filter((o) => o !== 'carnet' || avecCarnet)
+          .filter((o) => (o !== 'carnet' || avecCarnet) && (o !== 'comps' || avecComps))
           .map((o) => (
           <button key={o} role="tab" aria-selected={onglet === o} onClick={() => setOnglet(o)}>
             <span className="m-ic" aria-hidden="true">
-              {{ fiche: '▤', jet: '⬢', pion: '◉', sac: '▦', poche: '✉', carnet: '✎' }[o]}
+              {{ fiche: '▤', comps: '★', jet: '⬢', pion: '◉', sac: '▦', poche: '✉', carnet: '✎' }[o]}
             </span>
-            {{ fiche: 'Fiche', jet: 'Jet', pion: 'Pion', sac: 'Sac', poche: 'Pochette', carnet: 'Carnet' }[o]}
+            {{ fiche: 'Fiche', comps: 'Compétences', jet: 'Jet', pion: 'Pion', sac: 'Sac', poche: 'Pochette', carnet: 'Carnet' }[o]}
             {/* Un point, pas un compte : à la table on veut savoir qu'il s'est
                 passé quelque chose, pas combien de fois. */}
             {o === 'poche' && (etat.pochette.docs.some((d) => !d.lu) || enAttente.length > 0) ? (
@@ -1611,24 +1664,6 @@ function Fiche({ etat, jeton }: { etat: Etat; jeton: string }): JSX.Element {
         </div>
       </section>
 
-      {p.comps && (
-      <section>
-        <span className="m-eyebrow">Compétences</span>
-        {p.comps.length === 0 ? (
-          <p className="m-note m-gauche">Aucune compétence prise.</p>
-        ) : (
-          <Competences
-            comps={p.comps}
-            caracs={p.caracs}
-            jeton={jeton}
-            couleur={etat.joueur?.couleur ?? null}
-            montree={etat.competenceMontree ?? null}
-            spectateur={!!etat.spectateur}
-          />
-        )}
-      </section>
-      )}
-
       {p.bourse && p.bourse.length > 0 ? (
         <section>
           <span className="m-eyebrow">Ma bourse</span>
@@ -1680,11 +1715,96 @@ function Fiche({ etat, jeton }: { etat: Etat; jeton: string }): JSX.Element {
           </span>
         </label>
       </section>
+    </div>
+  )
+}
 
-      <p className="m-lecture">
-        Jauges, caractéristiques et compétences sont en lecture : les points de vie restent au
-        maître du jeu, qui les journalise.
-      </p>
+/* ---------------- ses dés ---------------- */
+
+/**
+ * Le décor de ses dés, dans une feuille ouverte par le pinceau de l'onglet
+ * « Jet ». Les sept dés restent en vue pendant qu'il choisit dessous.
+ */
+function MesDes({ etat, jeton, onClose }: { etat: Etat; jeton: string; onClose: () => void }): JSX.Element {
+  /* Son décor se montre dès le toucher, sans attendre l'aller-retour ; un refus le rend. */
+  const [decor, setDecor] = useState(etat.joueur?.decorDe ?? null)
+  const [refusDecor, setRefusDecor] = useState<string | null>(null)
+  useEffect(() => setDecor(etat.joueur?.decorDe ?? null), [etat.joueur?.decorDe])
+  const changerDecor = async (d: string | null): Promise<void> => {
+    setRefusDecor(null)
+    setDecor(d)
+    try {
+      const r = await fetch(`${API}/api/decor?t=${encodeURIComponent(jeton)}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ decor: d })
+      })
+      if (!r.ok) throw new Error((await r.json()).erreur)
+    } catch (e) {
+      setDecor(etat.joueur?.decorDe ?? null)
+      setRefusDecor((e instanceof Error && !(e instanceof TypeError) && e.message) || 'Le maître du jeu ne répond pas.')
+    }
+  }
+
+  return createPortal(
+    <div className="m-bio-fond" onClick={onClose}>
+      <article
+        className="m-bio m-dd"
+        style={teinte(etat.joueur?.couleur ?? null)}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="m-dd-titre"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <header className="m-bio-tete">
+          <span>
+            <h2 id="m-dd-titre">Mes dés</h2>
+            <span className="m-bio-origine">Leur couleur est celle de ton pion, à choisir sur ta fiche.</span>
+          </span>
+          <button className="m-bio-fermer" onClick={onClose} aria-label="Fermer">
+            ✕
+          </button>
+        </header>
+        <div className="m-mes-des">
+          {FACES_DES.map((f) => (
+            <figure key={f}>
+              <D20 faces={f} valeur={f} decor={decor} finesse="petite" vitrine />
+              <figcaption>d{f}</figcaption>
+            </figure>
+          ))}
+        </div>
+        <div className="m-dd-choix">
+          {refusDecor ? <ErreurCopiable message={refusDecor} /> : null}
+          <ChoixDecor decor={decor} onChoisir={(d) => void changerDecor(d)} />
+        </div>
+      </article>
+    </div>,
+    document.body
+  )
+}
+
+/* ---------------- ses compétences ---------------- */
+
+function MesCompetences({ etat, jeton }: { etat: Etat; jeton: string }): JSX.Element {
+  const p = etat.perso
+  return (
+    <div className="m-vue m-vue-cpt">
+      <section>
+        <span className="m-eyebrow">Compétences</span>
+        {!p?.comps?.length ? (
+          <p className="m-note m-gauche">Aucune compétence prise.</p>
+        ) : (
+          <Competences
+            comps={p.comps}
+            caracs={p.caracs}
+            jeton={jeton}
+            couleur={etat.joueur?.couleur ?? null}
+            decor={etat.joueur?.decorDe}
+            montree={etat.competenceMontree ?? null}
+            spectateur={!!etat.spectateur}
+          />
+        )}
+      </section>
     </div>
   )
 }
@@ -1709,6 +1829,7 @@ function Sac({ etat, jeton }: { etat: Etat; jeton: string }): JSX.Element {
   const [cherche, setCherche] = useState('')
   const [envoi, setEnvoi] = useState<number | null>(null)
   const inventaires = etat.inventaires ?? []
+  const connus = etat.connus ?? []
 
   /** Prendre dans un inventaire, ou y remettre. L'état revient par le flux. */
   const geste = async (
@@ -1740,18 +1861,18 @@ function Sac({ etat, jeton }: { etat: Etat; jeton: string }): JSX.Element {
   const portes = objets.filter((o) => o.emplacement)
   const sac = objets.filter((o) => !o.emplacement)
   const nomDe = (cle: string | null): string =>
-    etat.emplacements.find((e) => e.cle === cle)?.nom ?? 'Dans le sac'
+    etat.emplacements.find((e) => e.cle === cle)?.nom ?? 'Dans mes poches'
 
   /*
    * Un sac à dos qui arrive dans le sac — pris dans un inventaire, tendu par
    * le MJ — ouvre aussitôt le choix : il ne sert à rien tant qu'on ne le porte
    * pas. Ceux qui y étaient déjà à l'ouverture de l'onglet ne s'imposent pas.
    */
-  const connus = useRef<Set<number> | null>(null)
+  const dejaVus = useRef<Set<number> | null>(null)
   useEffect(() => {
     const ids = new Set(objets.map((o) => o.placementId))
-    const avant = connus.current
-    connus.current = ids
+    const avant = dejaVus.current
+    dejaVus.current = ids
     if (!avant || ouvert !== null) return
     const nouveau = objets.find(
       (o) => !avant.has(o.placementId) && !o.emplacement && (o.bonusSac ?? 0) > 0
@@ -1790,6 +1911,16 @@ function Sac({ etat, jeton }: { etat: Etat; jeton: string }): JSX.Element {
     }
   }
 
+  /** Tendre un objet au joueur d'à côté, ou se raviser. L'objet reste ici jusqu'à son oui. */
+  const tendre = async (route: 'donner' | 'donner/annuler', corps: object): Promise<void> => {
+    setOuvert(null)
+    setErreur(null)
+    const e = await envoyerDon(jeton, route, corps)
+    if (e) setErreur(e)
+  }
+  const voisins = etat.spectateur ? [] : (etat.voisins ?? [])
+  const tendus = etat.donsFaits ?? []
+
   /** Allumer ou éteindre sa lampe, sans la ranger. L'état revient par le flux. */
   const allumer = async (placementId: number, allumee: boolean): Promise<void> => {
     setErreur(null)
@@ -1815,10 +1946,10 @@ function Sac({ etat, jeton }: { etat: Etat; jeton: string }): JSX.Element {
    * encore d'un coup d'œil.
    */
   const carte = (
-    genre: 'porte' | 'sac' | 'inv',
+    genre: 'porte' | 'sac' | 'inv' | 'connu',
     o: { placementId: number; nom: string; qte: number; teinte: string | null; image?: string | null; cadre?: CadreCarre | null; outil?: OutilObjet | null },
     sous: string | null,
-    action: JSX.Element,
+    action: JSX.Element | null,
     ouvrir?: () => void
   ): JSX.Element => (
     <div key={o.placementId} className={`m-carte m-c-${genre}`} style={teinte(o.teinte)}>
@@ -1886,6 +2017,27 @@ function Sac({ etat, jeton }: { etat: Etat; jeton: string }): JSX.Element {
     <div className="m-vue m-vue-sac">
       {erreur ? <ErreurCopiable message={erreur} /> : null}
 
+      {voisins.length ? (
+        <p className="m-voisins">
+          Tu es à proximité de{' '}
+          {voisins.map((v, i) => (
+            <span key={v.id}>
+              {i === 0 ? '' : i === voisins.length - 1 ? ' et ' : ', '}
+              <b style={teinte(v.couleur)}>{v.nom}</b>
+            </span>
+          ))}
+          .
+        </p>
+      ) : null}
+      {tendus.map((d) => (
+        <div key={d.id} className="m-don-attente" role="status">
+          <span>
+            Tu tends <b>{d.nom}</b> à <b>{d.a}</b>… À {d.a} d’accepter.
+          </span>
+          <button onClick={() => void tendre('donner/annuler', { id: d.id })}>Annuler</button>
+        </div>
+      ))}
+
       <h2 className="m-titre m-t-porte">Ce que je porte</h2>
       {/* Ce qu'il porte, puis une case par main restée libre : on voit d'un
           coup d'œil qu'il n'a rien en main — ce qui compte quand il faut
@@ -1938,7 +2090,7 @@ function Sac({ etat, jeton }: { etat: Etat; jeton: string }): JSX.Element {
       {/* Les inventaires que le MJ a ouverts : on y pioche, l'objet tombe dans
           le sac. Fermés, ils disparaissent d'ici. Eux seuls défilent : ce
           qu'on porte et le sac restent sous les yeux. */}
-      {inventaires.length ? (
+      {inventaires.length || connus.length ? (
       <div className="m-sac-invs">
       {inventaires.map((inv) => {
         const mot = cherche.trim().toLowerCase()
@@ -1979,6 +2131,19 @@ function Sac({ etat, jeton }: { etat: Etat; jeton: string }): JSX.Element {
           </section>
         )
       })}
+      {/* Ce qu'on a découvert et laissé ailleurs : rien à y prendre d'ici, mais
+          on ne l'oublie pas. */}
+      {connus.length ? (
+        <section className="m-inv m-connus">
+          <h2 className="m-inv-titre">À ne pas oublier</h2>
+          {connus.map((g) => (
+            <div key={g.ou} className="m-connus-ou">
+              <h3>{g.ou}</h3>
+              <div className="m-grille">{g.objets.map((o) => carte('connu', o, null, null))}</div>
+            </div>
+          ))}
+        </section>
+      ) : null}
       </div>
       ) : null}
 
@@ -1998,7 +2163,7 @@ function Sac({ etat, jeton }: { etat: Etat; jeton: string }): JSX.Element {
               >
                 Le porter — {ouPorter.nom.toLowerCase()}
                 <i>
-                  +{ditPlaces(bonusEnChoix)} place{bonusEnChoix > 1 ? 's' : ''} dans le sac
+                  +{ditPlaces(bonusEnChoix)} place{bonusEnChoix > 1 ? 's' : ''} dans mes poches
                   {occupant(ouPorter.cle) ? ` · remplace ${occupant(ouPorter.cle)!.nom}` : ''}
                 </i>
               </button>
@@ -2015,28 +2180,54 @@ function Sac({ etat, jeton }: { etat: Etat; jeton: string }): JSX.Element {
                       onClick={() => void ranger(enChoix.placementId, e.cle)}
                     >
                       {e.nom}
-                      {pris ? <i>{pris.nom}</i> : null}
+                      {enChoix.emplacement === e.cle ? <i>il est ici</i> : pris ? <i>{pris.nom}</i> : null}
                     </button>
                   )
                 })}
-                <button
-                  className={`m-f-sac${enChoix.emplacement === null ? ' on' : ''}`}
-                  onClick={() => void ranger(enChoix.placementId, null)}
-                >
-                  Dans le sac
-                  <i>ne rien occuper</i>
+                {/* Le poser par terre, sous son pion : un autre pourra le ramasser. */}
+                <button className="m-f-poser" onClick={() => void poser(enChoix.placementId)}>
+                  Poser par terre
+                  <i>sous ton pion</i>
                 </button>
               </div>
-              {/* Le poser par terre, sous son pion : un autre pourra le ramasser. */}
-              <button className="m-f-remettre m-f-poser" onClick={() => void poser(enChoix.placementId)}>
-                Poser ici
-                <i>par terre, sous ton pion</i>
+              <button
+                className={`m-f-remettre m-f-sac m-c-sac${enChoix.emplacement === null ? ' on' : ''}`}
+                onClick={() => void ranger(enChoix.placementId, null)}
+              >
+                Dans mes poches
+                <i>{enChoix.emplacement === null ? 'il est ici' : 'ne rien occuper'}</i>
               </button>
+              {/* Le tendre à un joueur d'à côté : il devra dire oui. */}
+              {voisins.map((v) => {
+                const place =
+                  v.libre === null || (enChoix.bonusSac ?? 0) > 0 || (enChoix.places ?? 0) <= v.libre + EPSILON_SAC
+                const deja = tendus.some((d) => d.placementId === enChoix.placementId && d.a === v.nom)
+                return (
+                  <button
+                    key={v.id}
+                    className="m-f-remettre m-f-donner"
+                    style={teinte(v.couleur)}
+                    disabled={!place || !v.joignable || deja}
+                    onClick={() => void tendre('donner', { placementId: enChoix.placementId, a: v.id })}
+                  >
+                    Donner à {v.nom}
+                    {deja ? (
+                      <i>en attente</i>
+                    ) : !place ? (
+                      <i>poches pleines</i>
+                    ) : !v.joignable ? (
+                      <i>non connecté</i>
+                    ) : enChoix.qte > 1 ? (
+                      <i>un seul</i>
+                    ) : null}
+                  </button>
+                )
+              })}
               {/* Le rendre : il quitte le sac et retourne dans l'inventaire. */}
               {inventaires.map((inv) => (
                 <button
                   key={inv.id}
-                  className="m-f-remettre"
+                  className="m-f-remettre m-f-inv m-c-inv"
                   onClick={() => void geste('remettre', { placementId: enChoix.placementId, inventaireId: inv.id })}
                 >
                   Remettre dans {inv.nom}
@@ -2047,6 +2238,99 @@ function Sac({ etat, jeton }: { etat: Etat; jeton: string }): JSX.Element {
         </div>,
         document.body
       ) : null}
+    </div>
+  )
+}
+
+/* ---------------- donner à un autre joueur ---------------- */
+
+/** Envoie un geste de don ; rend le refus à montrer, ou `null`. */
+async function envoyerDon(jeton: string, route: string, corps: object): Promise<string | null> {
+  try {
+    const r = await fetch(`${API}/api/${route}?t=${encodeURIComponent(jeton)}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(corps)
+    })
+    if (r.ok) return null
+    return ((await r.json().catch(() => ({}))) as { erreur?: string }).erreur ?? 'Ça n’est pas passé.'
+  } catch {
+    return 'Le maître du jeu ne répond pas.'
+  }
+}
+
+/**
+ * Un joueur d'à côté lui tend un objet : par-dessus toutes les pages, jusqu'à
+ * sa réponse. Toucher à côté ne répond pas — un oui ou un non, rien d'autre.
+ */
+function DonRecu({ don, jeton }: { don: DonRecuTel; jeton: string }): JSX.Element {
+  const [erreur, setErreur] = useState<string | null>(null)
+  const [envoi, setEnvoi] = useState(false)
+  useEffect(() => {
+    navigator.vibrate?.([120, 60, 120])
+  }, [])
+  const repondre = async (oui: boolean): Promise<void> => {
+    if (envoi) return
+    setEnvoi(true)
+    setErreur(await envoyerDon(jeton, 'donner/repondre', { id: don.id, oui }))
+    setEnvoi(false)
+  }
+  const o = don.objet
+  return createPortal(
+    <div className="m-feuille-fond m-don-fond">
+      <div className="m-feuille m-don" role="alertdialog" aria-labelledby="m-don-titre">
+        <p id="m-don-titre">
+          <b style={teinte(don.couleur)}>{don.de}</b> te tend un objet
+        </p>
+        <span className="m-don-img" style={teinte(o.teinte)}>
+          {o.outil ? (
+            <img className="m-carte-outil" src={imageOutil(o.outil)} alt="" draggable={false} />
+          ) : o.image ? (
+            <Visage url={API + o.image} cadre={o.cadre} alt="" />
+          ) : (
+            <span className="m-carte-init">{initiales(o.nom)}</span>
+          )}
+        </span>
+        <b className="m-don-nom">{o.nom}</b>
+        {erreur ? <p className="m-don-erreur" role="alert">{erreur}</p> : null}
+        <div className="m-don-choix">
+          <button disabled={envoi} onClick={() => void repondre(false)}>
+            Non merci
+          </button>
+          <button className="oui" disabled={envoi} onClick={() => void repondre(true)}>
+            Prendre
+            <i>dans mes poches</i>
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  )
+}
+
+/** La réponse de l'autre, dite quelques secondes à celui qui tendait l'objet. */
+function IssueDuDon({
+  issue
+}: {
+  issue: { id: number; oui: boolean; nom: string; a: string } | null
+}): JSX.Element | null {
+  const [dite, setDite] = useState<typeof issue>(null)
+  /* Celle qui était déjà là à l'ouverture de la page a été dite. */
+  const vue = useRef(issue?.id ?? 0)
+  useEffect(() => {
+    if (!issue || issue.id === vue.current) return
+    vue.current = issue.id
+    setDite(issue)
+  }, [issue?.id])
+  useEffect(() => {
+    if (!dite) return
+    const t = setTimeout(() => setDite(null), 5000)
+    return () => clearTimeout(t)
+  }, [dite])
+  if (!dite) return null
+  return (
+    <div className={`m-don-issue${dite.oui ? ' oui' : ''}`} role="status">
+      {dite.oui ? `${dite.a} a pris ${dite.nom}.` : `${dite.a} n’a pas voulu de ${dite.nom}. Tu le gardes.`}
     </div>
   )
 }
@@ -2238,6 +2522,8 @@ function Poche({
 
       {doc ? (
         <Lire
+          jeton={jeton}
+          lectureSeule={!!etat.spectateur}
           doc={doc}
           suite={feuilletables}
           onAller={ouvre}
@@ -2396,11 +2682,16 @@ function LireMot({ mot, onClose }: { mot: MotTel; onClose: () => void }): JSX.El
  * lecteur du navigateur.
  */
 function Lire({
+  jeton,
+  lectureSeule,
   doc,
   suite,
   onAller,
   onClose
 }: {
+  jeton: string
+  /** Un spectateur regarde ; il ne montre rien à la table. */
+  lectureSeule: boolean
   doc: DocPoche
   /** Les documents qu'on feuillette d'ici, dans l'ordre de la liste. */
   suite: DocPoche[]
@@ -2410,6 +2701,31 @@ function Lire({
   const i = suite.findIndex((d) => d.id === doc.id)
   const avant = i > 0 ? suite[i - 1] : null
   const apres = i >= 0 && i < suite.length - 1 ? suite[i + 1] : null
+  const [envoi, setEnvoi] = useState(false)
+  const [erreur, setErreur] = useState<string | null>(null)
+  useEffect(() => setErreur(null), [doc.id])
+  const montree = doc.aLEcran === 'moi'
+  /* Tendre l'image à toute la table, ou la reprendre. */
+  const montrer = async (): Promise<void> => {
+    if (envoi) return
+    setEnvoi(true)
+    setErreur(null)
+    try {
+      const r = await fetch(
+        `${API}/api/pochette/${montree ? 'retirer' : 'montrer'}?t=${encodeURIComponent(jeton)}`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ id: doc.id })
+        }
+      )
+      if (!r.ok) setErreur(((await r.json().catch(() => ({}))) as { erreur?: string }).erreur ?? 'Refusé.')
+    } catch {
+      setErreur('Le maître du jeu ne répond pas.')
+    } finally {
+      setEnvoi(false)
+    }
+  }
   /* Glisser vers la gauche montre la suivante, comme on tourne une page. */
   const glisse = (sens: -1 | 1): void => {
     const d = sens > 0 ? apres : avant
@@ -2445,6 +2761,22 @@ function Lire({
           <ImagePincee key={doc.id} src={API + (doc.url ?? '')} alt={doc.titre} onGlisse={glisse} />
         )}
       </div>
+      {doc.genre === 'image' && !lectureSeule ? (
+        <div className="m-lire-montrer">
+          {erreur ? <p role="alert">{erreur}</p> : null}
+          <button
+            className={montree ? 'on' : undefined}
+            disabled={envoi || doc.aLEcran === 'autre'}
+            onClick={() => void montrer()}
+          >
+            {montree
+              ? 'Retirer de l’écran'
+              : doc.aLEcran === 'autre'
+                ? 'Déjà à l’écran'
+                : 'Montrer à l’écran'}
+          </button>
+        </div>
+      ) : null}
       <div className="m-lire-pied">
         {suite.length > 1 ? (
           <button
@@ -2641,6 +2973,8 @@ export interface JetFait {
   /** Son heure au journal ; à défaut, celle du téléphone au moment de l'envoi. */
   at: string
   carac: string
+  /** Le dé lancé, quand ce n'est pas le d20. */
+  faces?: number
   de: number
   bonus: number
   lignes: LigneBonus[]
@@ -2662,6 +2996,9 @@ export function noterMonJet(f: Omit<JetFait, 'n'>): JetFait {
   return fait
 }
 
+/** « 14 +3 = », à lire devant le total ; rien pour un dé seul, qui n'additionne rien. */
+const calculDe = (f: JetFait): string => (f.carac === DE_SEUL ? '' : `${f.de} ${signe(f.bonus)} = `)
+
 const NATUREL_DIT: Record<'critique' | 'maladresse', string> = {
   critique: '20 naturel',
   maladresse: '1 naturel'
@@ -2674,16 +3011,36 @@ function nomCaracAttendue(etat: Etat): string {
   return c?.label ?? 'Volonté'
 }
 
+/** Comment il jette : le dé de l'application, ou le sien, recopié. Retenu d'une soirée à l'autre. */
+type ModeJet = 'lancer' | 'saisir'
+const CLE_MODE_JET = 'ecran-du-maitre/mode-jet'
+const modeJetGarde = (): ModeJet => {
+  try {
+    return localStorage.getItem(CLE_MODE_JET) === 'saisir' ? 'saisir' : 'lancer'
+  } catch {
+    return 'lancer'
+  }
+}
+
 function Jet({ etat, jeton }: { etat: Etat; jeton: string }): JSX.Element {
   const caracs = etat.perso?.caracs ?? []
   const attendu = etat.jetAttendu ?? null
-  const [cle, setCle] = useState<string>(
-    attendu && caracs.some((c) => c.key === attendu.caracKey) ? attendu.caracKey : (caracs[0]?.key ?? '')
+  const [faces, setFaces] = useState(20)
+  /* La pierre du dé choisi se peint d'avance : au lancer, elle est prête. */
+  const decor = etat.joueur?.decorDe
+  useEffect(() => preparerMatiere(faces, lireDecor(decor)), [faces, decor])
+  /* `null` : à choisir. Rien n'est coché d'avance, ni gardé d'un jet au suivant :
+     on lançait sur la caractéristique d'avant sans y penser. */
+  const [cle, setCle] = useState<string | null>(
+    attendu && caracs.some((c) => c.key === attendu.caracKey) ? attendu.caracKey : null
   )
   /* Un jet attendu qui arrive pendant qu'on est là : la bonne carac se choisit seule. */
   const attenduCle = attendu ? `${attendu.caracKey}|${attendu.titre}` : ''
   useEffect(() => {
-    if (attendu && caracs.some((c) => c.key === attendu.caracKey)) setCle(attendu.caracKey)
+    if (attendu && caracs.some((c) => c.key === attendu.caracKey)) {
+      setCle(attendu.caracKey)
+      setFaces(20)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attenduCle])
   const [de, setDe] = useState<number | null>(null)
@@ -2697,21 +3054,44 @@ function Jet({ etat, jeton }: { etat: Etat; jeton: string }): JSX.Element {
   useEffect(() => () => void (delaiRetrait.current && clearTimeout(delaiRetrait.current)), [])
   /* Le d20 lancé par l'application, déplié par-dessus l'onglet le temps qu'il tombe. */
   const [lance, setLance] = useState<JetFait | null>(null)
-  useRetourFerme(!!lance, () => setLance(null))
+  const [mode, setMode] = useState<ModeJet>(modeJetGarde)
+  const changerMode = (m: ModeJet): void => {
+    setMode(m)
+    setErreur(null)
+    try {
+      localStorage.setItem(CLE_MODE_JET, m)
+    } catch {
+      /* Sans stockage, le choix tient le temps de l'onglet. */
+    }
+  }
+  /* D'où le dé part, et avec quel élan. Il roule avant même la réponse. */
+  const [jete, setJete] = useState<Roulant | null>(null)
+  const jeterSeul = useRef<(() => void) | null>(null)
+  const fermerLance = (): void => {
+    setLance(null)
+    setJete(null)
+  }
+  useRetourFerme(!!lance, fermerLance)
+  /* Le décor de ses dés, derrière le pinceau ; le bouton retour le referme. */
+  const [enDecor, setEnDecor] = useState(false)
+  useRetourFerme(enDecor, () => setEnDecor(false))
   const minuteur = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => () => void (minuteur.current && clearTimeout(minuteur.current)), [])
   useEffect(() => {
-    if (caracs.length && !caracs.some((c) => c.key === cle)) setCle(caracs[0].key)
+    if (cle !== null && cle !== SANS_CARAC && !caracs.some((c) => c.key === cle)) setCle(null)
   }, [caracs, cle])
 
   const carac = caracs.find((c) => c.key === cle) ?? null
+  /* « Dé seul » : le d20 nu, sans carac ni bonus. */
+  const deSeul = cle === SANS_CARAC
+  const aChoisir = !carac && !deSeul
   const bonus = carac ? bonusDe(carac) : 0
-  const nat = de === null ? null : naturel(de)
+  const nat = de === null ? null : naturel(de, faces)
 
   /**
-   * Envoyer vide la valeur du dé et laisse tout le reste en place : à la table
-   * on enchaîne, et le plus souvent sur la même caractéristique. La
+   * Envoyer vide la valeur du dé et la caractéristique, à redire à chaque jet ;
+   * le dé choisi, lui, reste. La
    * confirmation prend la place du bouton, le temps de se lire — mise
    * au-dessus, elle décalerait l'écran sous le pouce.
    */
@@ -2720,17 +3100,28 @@ function Jet({ etat, jeton }: { etat: Etat; jeton: string }): JSX.Element {
    * le fait tomber sur l'écran de la table ; le téléphone anime le chiffre
    * qu'on lui rend. Ainsi le dé de la table et celui de la main sont le même.
    */
-  const envoyer = async (lancer = false): Promise<void> => {
-    if (!carac || (!lancer && de === null)) return
+  const envoyer = async (jet?: Roulant): Promise<void> => {
+    const lancer = !!jet
+    if ((!carac && !deSeul) || (!lancer && de === null)) return
     setEnvoi('encours')
     setErreur(null)
-    const r = await fetch(`${API}/api/roll?t=${encodeURIComponent(jeton)}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(lancer ? { caracKey: carac.key, lancer: true } : { caracKey: carac.key, de })
-    })
+    setJete(jet ?? null)
+    let r: Response
+    try {
+      r = await fetch(`${API}/api/roll?t=${encodeURIComponent(jeton)}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ caracKey: carac?.key ?? null, faces, ...(lancer ? { lancer: true } : { de }) })
+      })
+    } catch {
+      /* Le Wi-Fi a lâché : sans cela, le bouton restait bloqué sur « Envoi… ». */
+      setEnvoi('non')
+      setJete(null)
+      return setErreur('Le maître du jeu ne répond pas.')
+    }
     if (!r.ok) {
       setEnvoi('non')
+      setJete(null)
       return setErreur((await r.json()).erreur)
     }
     /* Le compte du serveur fait foi ; un serveur plus ancien ne rend que le total. */
@@ -2740,17 +3131,21 @@ function Jet({ etat, jeton }: { etat: Etat; jeton: string }): JSX.Element {
       n: (mesJets[0]?.n ?? 0) + 1,
       id: rep.id,
       at: rep.at ?? new Date().toISOString(),
-      carac: carac.code ?? abrege(carac.label),
+      carac: carac ? (carac.code ?? abrege(carac.label)) : DE_SEUL,
+      faces,
       de: valeur,
       bonus: rep.bonus ?? bonus,
-      lignes: rep.lignes ?? carac.bonus ?? [],
+      lignes: rep.lignes ?? carac?.bonus ?? [],
       total: rep.total,
-      naturel: rep.naturel ?? naturel(valeur)
+      naturel: rep.naturel ?? naturel(valeur, faces)
     }
     if (lancer) setLance(fait)
+    /* Le voile n'est pas encore tombé : la page dirait le résultat avant le dé. */
+    if (lancer) await new Promise((ok) => setTimeout(ok, 400))
     mesJets = [fait, ...mesJets].slice(0, 8)
     setFaits(mesJets)
     setDe(null)
+    setCle(null)
     setEnvoi('fait')
     if (minuteur.current) clearTimeout(minuteur.current)
     minuteur.current = setTimeout(() => setEnvoi('non'), 2600)
@@ -2802,15 +3197,57 @@ function Jet({ etat, jeton }: { etat: Etat; jeton: string }): JSX.Element {
       {attendu ? (
         <div className="m-ja-encart" role="status">
           <b>Le MJ attend ton jet de {nomCaracAttendue(etat)}</b>
-          <span>{attendu.titre} — lance ton d20 ou saisis ton dé ci-dessous.</span>
-          {cle !== attendu.caracKey && caracs.some((c) => c.key === attendu.caracKey) ? (
-            <button className="m-ja-choisir" onClick={() => setCle(attendu.caracKey)}>
+          <span>{attendu.titre} — lance ton d20 ou saisis ton dé.</span>
+          {(cle !== attendu.caracKey || faces !== 20) && caracs.some((c) => c.key === attendu.caracKey) ? (
+            <button className="m-ja-choisir" onClick={() => {
+                setCle(attendu.caracKey)
+                setFaces(20)
+                setDe(null)
+              }}
+            >
               Choisir {nomCaracAttendue(etat)}
             </button>
           ) : null}
         </div>
       ) : null}
+      <div className="m-jet-modes" role="tablist" aria-label="Façon de jeter">
+        <button role="tab" aria-selected={mode === 'lancer'} onClick={() => changerMode('lancer')}>
+          Lancer le dé
+        </button>
+        <button role="tab" aria-selected={mode === 'saisir'} onClick={() => changerMode('saisir')}>
+          Saisir mon dé
+        </button>
+      </div>
       <section>
+        <div className="m-jet-tete">
+          <span className="m-eyebrow">Quel dé</span>
+          {mode === 'lancer' && etat.joueur?.decorDe !== undefined && !etat.spectateur ? (
+            <button className="m-pinceau" onClick={() => setEnDecor(true)} aria-label="Décorer mes dés" title="Décorer mes dés">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20.5 3.5c-3.6 1.2-8 5.2-10.6 9l2.6 2.6c3.8-2.6 6.8-7 8-11.6z" />
+                <path d="M9.4 13.2c-2.6-.3-4.3 1.2-4.5 3.4-.1 1.6-.8 2.5-1.9 3 3 1.4 7.6.9 8.7-2.1.4-1.2.1-2.2-.5-3" />
+              </svg>
+            </button>
+          ) : null}
+        </div>
+        <div className="m-surquoi">
+          {FACES_DES.map((f) => (
+            <button
+              key={f}
+              className="m-sq"
+              aria-pressed={f === faces}
+              onClick={() => {
+                setFaces(f)
+                setDe(null)
+              }}
+            >
+              d{f}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className={aChoisir ? 'm-a-choisir' : undefined}>
         <span className="m-eyebrow">Sur quelle caractéristique</span>
         <div className="m-surquoi">
           {caracs.map((c) => (
@@ -2823,6 +3260,9 @@ function Jet({ etat, jeton }: { etat: Etat; jeton: string }): JSX.Element {
               {c.code ?? abrege(c.label)} <b>{signe(bonusDe(c))}</b>
             </button>
           ))}
+          <button className="m-sq" aria-pressed={deSeul} onClick={() => setCle(SANS_CARAC)}>
+            {DE_SEUL}
+          </button>
         </div>
         {/* D'où vient le chiffre du bouton, dès qu'il n'est plus la carac seule. */}
         {carac?.bonus?.length ? (
@@ -2841,71 +3281,118 @@ function Jet({ etat, jeton }: { etat: Etat; jeton: string }): JSX.Element {
         ) : null}
       </section>
 
-      <button
-        className="m-btn m-btn-brass m-lancer-bouton"
-        disabled={!carac || envoi === 'encours'}
-        onClick={() => void envoyer(true)}
-      >
-        <svg viewBox="0 0 100 100" aria-hidden="true">
-          <polygon points="50,3 93,27 93,73 50,97 7,73 7,27" />
-          <polygon points="50,22 78,68 22,68" />
-        </svg>
-        Lancer le d20
-      </button>
+      {mode === 'lancer' ? (
+        <>
+          <DeAuDoigt
+            className="m-tapis"
+            faces={faces}
+            decor={decor}
+            couleur={teinte(etat.joueur?.couleur ?? null)}
+            inactif={aChoisir || envoi === 'encours'}
+            dit={aChoisir ? 'Choisis d’abord une caractéristique' : 'Attrape le dé et lance-le'}
+            parti={!!jete}
+            seul={jeterSeul}
+            onLancer={(jet) => void envoyer(jet)}
+          />
 
-      <section>
-        <span className="m-eyebrow">Ou la valeur de ton vrai dé</span>
-        <div className="m-des" role="radiogroup" aria-label="Valeur du dé">
-          {Array.from({ length: 20 }, (_, i) => i + 1).map((v) => (
+          <button
+            className="m-btn m-btn-brass m-lancer-bouton"
+            disabled={aChoisir || envoi === 'encours'}
+            onClick={() => jeterSeul.current?.()}
+          >
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              <polygon points="50,3 93,27 93,73 50,97 7,73 7,27" />
+              <polygon points="50,22 78,68 22,68" />
+            </svg>
+            {aChoisir ? 'Choisis une caractéristique' : `Lancer le d${faces}`}
+          </button>
+        </>
+      ) : (
+        <>
+          <section>
+            <span className="m-eyebrow">La valeur de ton dé</span>
+            {faces === 100 ? (
+              /* Cent cases ne tiennent pas sous le pouce : la valeur se tape. */
+              <input
+                className="m-de-cent"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={100}
+                placeholder="1 à 100"
+                aria-label="Valeur du dé, de 1 à 100"
+                value={de ?? ''}
+                onChange={(e) => {
+                  const v = Number(e.target.value)
+                  setDe(Number.isInteger(v) && v >= 1 && v <= 100 ? v : null)
+                }}
+              />
+            ) : (
+            <div className="m-des" role="radiogroup" aria-label="Valeur du dé">
+              {Array.from({ length: faces }, (_, i) => i + 1).map((v) => (
+                <button
+                  key={v}
+                  className="m-de"
+                  role="radio"
+                  aria-checked={v === de}
+                  onClick={() => setDe(v === de ? null : v)}
+                >
+                  {v}
+                </button>
+              ))}
+            </div>
+            )}
+          </section>
+
+          <div className="m-somme">
+            {de === null ? (
+              <span className="m-pt">choisis la valeur annoncée</span>
+            ) : aChoisir ? (
+              <span className="m-pt">choisis une caractéristique</span>
+            ) : (
+              <>
+                {deSeul ? null : `${de} ${signe(bonus)} = `}
+                <b>{de + bonus}</b>
+                {nat ? <span className={`m-nat m-nat-${nat}`}>{NATUREL_DIT[nat]}</span> : null}
+              </>
+            )}
+          </div>
+
+          {/* Le bouton et la confirmation occupent la même place : rien ne bouge
+              sous le pouce entre l'envoi et le jet suivant. */}
+          {envoi === 'fait' ? (
+            <p className={`m-envoye${faits[0]?.naturel ? ` m-envoye-${faits[0].naturel}` : ''}`} role="status">
+              {faits[0]
+                ? `Envoyé : ${nomDuJet(faits[0].carac, faits[0].faces)} ${calculDe(faits[0])}${faits[0].total}${
+                    faits[0].naturel ? ` · ${NATUREL_DIT[faits[0].naturel]}` : ''
+                  }`
+                : 'Jet envoyé au maître du jeu.'}
+            </p>
+          ) : (
             <button
-              key={v}
-              className="m-de"
-              role="radio"
-              aria-checked={v === de}
-              onClick={() => setDe(v === de ? null : v)}
+              className="m-btn m-btn-brass m-envoyer"
+              disabled={de === null || aChoisir || envoi === 'encours'}
+              onClick={() => void envoyer()}
             >
-              {v}
+              {envoi === 'encours' ? 'Envoi…' : 'Envoyer au maître du jeu'}
             </button>
-          ))}
-        </div>
-      </section>
-
-      <div className="m-somme">
-        {de === null ? (
-          <span className="m-pt">choisis la valeur annoncée</span>
-        ) : (
-          <>
-            {de} {signe(bonus)} = <b>{de + bonus}</b>
-            {nat ? <span className={`m-nat m-nat-${nat}`}>{NATUREL_DIT[nat]}</span> : null}
-          </>
-        )}
-      </div>
+          )}
+        </>
+      )}
 
       {erreur ? <ErreurCopiable message={erreur} /> : null}
 
-      {/* Le bouton et la confirmation occupent la même place : rien ne bouge
-          sous le pouce entre l'envoi et le jet suivant. */}
-      {envoi === 'fait' ? (
-        <p className={`m-envoye${faits[0]?.naturel ? ` m-envoye-${faits[0].naturel}` : ''}`} role="status">
-          {faits[0]
-            ? `Envoyé : ${faits[0].carac} ${faits[0].de} ${signe(faits[0].bonus)} = ${faits[0].total}${
-                faits[0].naturel ? ` · ${NATUREL_DIT[faits[0].naturel]}` : ''
-              }`
-            : 'Jet envoyé au maître du jeu.'}
-        </p>
-      ) : (
-        <button
-          className="m-btn m-btn-brass m-envoyer"
-          disabled={de === null || envoi === 'encours'}
-          onClick={() => void envoyer()}
-        >
-          {envoi === 'encours' ? 'Envoi…' : 'Envoyer au maître du jeu'}
-        </button>
-      )}
-
-      {lance ? (
-        <DeLance fait={lance} couleur={etat.joueur?.couleur ?? null} onClose={() => setLance(null)} />
+      {jete ? (
+        <DeLance
+          fait={lance}
+          jet={jete}
+          faces={faces}
+          couleur={etat.joueur?.couleur ?? null}
+          decor={etat.joueur?.decorDe}
+          onClose={fermerLance} />
       ) : null}
+
+      {enDecor ? <MesDes etat={etat} jeton={jeton} onClose={() => setEnDecor(false)} /> : null}
 
       {etat.stats ? (
         <StatsAEmporter stats={etat.stats} persoId={etat.perso?.id ?? null} campagne={etat.campagne} />
@@ -2918,9 +3405,9 @@ function Jet({ etat, jeton }: { etat: Etat; jeton: string }): JSX.Element {
             {faits.map((f) => (
               <li key={f.n} className={f.naturel ? `m-nat-${f.naturel}` : undefined}>
                 <time className="m-mj-heure">{heureLocale(f.at)}</time>
-                <span>{f.carac}</span>
+                <span>{nomDuJet(f.carac, f.faces)}</span>
                 <span className="m-mj-calc">
-                  {f.de} {signe(f.bonus)}
+                  {f.carac === DE_SEUL ? null : `${f.de} ${signe(f.bonus)}`}
                 </span>
                 <b>{f.total}</b>
                 {f.naturel ? <em>{NATUREL_DIT[f.naturel]}</em> : null}
@@ -2948,12 +3435,20 @@ function Jet({ etat, jeton }: { etat: Etat; jeton: string }): JSX.Element {
  */
 function DeLance({
   fait,
+  jet,
+  faces,
   couleur,
+  decor,
   onClose
 }: {
-  fait: JetFait
+  /** `null` : il roule déjà, le poste n'a pas encore répondu. */
+  fait: JetFait | null
+  /** Il part du tapis, avec cet élan. */
+  jet: Roulant
+  faces: number
   /** La couleur du joueur : le dé la prend. */
   couleur: string | null
+  decor?: string | null
   onClose: () => void
 }): JSX.Element {
   const [pose, setPose] = useState(false)
@@ -2964,11 +3459,16 @@ function DeLance({
       onClick={() => pose && onClose()}
       aria-label="Fermer le dé"
     >
-      <D20 valeur={fait.de} onPose={() => setPose(true)} />
+      <DeJete jet={jet} faces={faces} valeur={fait?.de ?? null} decor={decor} onPose={() => setPose(true)} />
       <span className={`m-lancer-calc${pose ? ' vu' : ''}`}>
-        {fait.carac} · {fait.de} {signe(fait.bonus)} = <b>{fait.total}</b>
-        {fait.naturel ? (
-          <span className={`m-nat m-nat-${fait.naturel}`}>{NATUREL_DIT[fait.naturel]}</span>
+        {fait ? (
+          <>
+            {nomDuJet(fait.carac, fait.faces)} · {calculDe(fait)}
+            <b>{fait.total}</b>
+            {fait.naturel ? (
+              <span className={`m-nat m-nat-${fait.naturel}`}>{NATUREL_DIT[fait.naturel]}</span>
+            ) : null}
+          </>
         ) : null}
       </span>
       <span className={`m-lancer-dit${pose ? ' vu' : ''}`}>Aussi sur l’écran de la table · touche pour fermer</span>
@@ -3009,6 +3509,10 @@ const MENE_MS = 550
 
 /** Tous les combien l'ombre suit le pion qui marche, en millisecondes. */
 const OMBRE_MS = 90
+/** Combien de temps une empreinte reste dans la carte de la lampe UV une fois hors du faisceau, en millisecondes. */
+const GARDE_EMPREINTE_MS = 15_000
+/** Un plan ou ses murs qui n'arrivent pas : on redemande au bout de ce temps, en millisecondes. */
+const REESSAI_MS = 1500
 
 /**
  * Safari (et tout navigateur d'iPhone ou d'iPad, qui en est un) calcule le
@@ -3036,14 +3540,17 @@ const PION_POINT_MIN_PX = 9
 function Plan({
   etat,
   jeton,
-  ondes
+  ondes,
+  onSac
 }: {
   etat: Etat
   jeton: string
   ondes: MobilePing[]
+  /** Ouvrir la page Sac : l’inventaire à côté du pion s’y trouve. Absent : pas de page Sac ici. */
+  onSac?: () => void
 }): JSX.Element {
   const [refus, setRefus] = useState<string | null>(null)
-  const [calque, setCalque] = useState<CalqueBrouillard | null>(null)
+  const [calqueRecu, setCalqueRecu] = useState<(CalqueBrouillard & { placeId: number }) | null>(null)
   /* Le PNJ regardé qu'on agrandit d'un toucher ; le bouton retour le referme. */
   const [zoomPnj, setZoomPnj] = useState<{ url: string; nom: string; par: string[] } | null>(null)
   useRetourFerme(!!zoomPnj, () => setZoomPnj(null))
@@ -3087,6 +3594,7 @@ function Plan({
   /* La dernière tape : deux coups rapprochés au même endroit font un ping. */
   const tape = useRef<{ t: number; x: number; y: number }>({ t: 0, x: 0, y: 0 })
 
+  const procheInv = (etat.inventaires ?? []).filter((i) => i.pres)
   const lieuId = etat.lieu?.id ?? null
   const mien = etat.pions.find((p) => p.mien) ?? null
 
@@ -3095,11 +3603,50 @@ function Plan({
    * l'image avoue en arrivant. C'est le repère dans lequel les murs sont
    * écrits : sans elle, l'ombre tomberait à côté de la carte.
    */
-  const [nat, setNat] = useState<{ w: number; h: number } | null>(null)
+  /*
+   * Le plan à l'écran. Le suivant se charge en coulisse : tant qu'il n'est pas
+   * là, l'ancien reste, avec ses dimensions et ses murs, donc avec son ombre.
+   * Un meuble déplacé en séance fait un plan neuf, que le poste n'a pas
+   * toujours fini de mesurer : l'ombre s'en allait, et la carte entière se
+   * montrait le temps du chargement.
+   */
+  const planVoulu = etat.lieu?.plan ?? null
+  const [planVu, setPlanVu] = useState<{ lieuId: number | null; src: string; w: number; h: number } | null>(null)
   useEffect(() => {
+    if (!planVoulu) {
+      setPlanVu(null)
+      return
+    }
+    let vivant = true
+    let encore: ReturnType<typeof setTimeout> | undefined
+    const charger = (): void => {
+      const im = new Image()
+      im.onload = () => {
+        if (vivant) setPlanVu({ lieuId, src: planVoulu, w: im.naturalWidth, h: im.naturalHeight })
+      }
+      im.onerror = () => {
+        if (vivant) encore = setTimeout(charger, REESSAI_MS)
+      }
+      im.src = API + planVoulu
+    }
+    charger()
+    return () => {
+      vivant = false
+      clearTimeout(encore)
+    }
+  }, [lieuId, planVoulu])
+  /* Le même lieu, mais son plan neuf n'est pas encore arrivé. */
+  const redessine = !!planVu && planVu.lieuId === lieuId && planVu.src !== planVoulu
+  const mesure = useRef<{ w: number; h: number } | null>(null)
+  if (!redessine) {
     const l = etat.lieu
-    setNat(l?.w && l?.h ? { w: l.w, h: l.h } : null)
-  }, [lieuId, etat.lieu?.w, etat.lieu?.h])
+    const ici = planVu?.lieuId === lieuId ? planVu : null
+    const w = l?.w && l?.h ? l.w : ici?.w
+    const h = l?.w && l?.h ? l.h : ici?.h
+    if (!w || !h) mesure.current = null
+    else if (mesure.current?.w !== w || mesure.current?.h !== h) mesure.current = { w, h }
+  }
+  const nat = mesure.current
 
   /*
    * Le calque d'ombre, relu quand on change de lieu ou qu'une porte s'ouvre.
@@ -3108,22 +3655,39 @@ function Plan({
    */
   useEffect(() => {
     if (lieuId == null || etat.gele) {
-      setCalque(null)
+      setCalqueRecu(null)
       return
     }
     let vivant = true
-    void fetch(`${API}/api/calque?t=${encodeURIComponent(jeton)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((c) => {
-        if (vivant) setCalque(c && c.placeId === lieuId ? c : null)
-      })
-      .catch(() => {
-        /* Le poste ne répond pas : pas d'ombre, mais la carte reste. */
-      })
+    let encore: ReturnType<typeof setTimeout> | undefined
+    const lire = async (): Promise<void> => {
+      try {
+        const r = await fetch(`${API}/api/calque?t=${encodeURIComponent(jeton)}`)
+        const c = r.ok ? await r.json() : null
+        if (!vivant) return
+        if (c && c.placeId === lieuId) {
+          setCalqueRecu(c)
+          return
+        }
+      } catch {
+        /* Le poste ne répond pas : on redemande. */
+      }
+      /* Sans réponse, le calque d'avant sert encore ; et sans calque du tout,
+         la carte reste couverte — jamais nue. */
+      if (vivant) encore = setTimeout(() => void lire(), REESSAI_MS)
+    }
+    void lire()
     return () => {
       vivant = false
+      clearTimeout(encore)
     }
   }, [lieuId, etat.calqueRev, etat.gele, jeton])
+  /* Les murs changent avec le plan, pas avant lui. Et ceux d'un autre lieu ne valent rien ici. */
+  const calqueTenu = useRef<CalqueBrouillard | null>(null)
+  if (!redessine) calqueTenu.current = calqueRecu?.placeId === lieuId ? calqueRecu : null
+  const calque = calqueTenu.current
+  /* De quoi dessiner l'ombre, ou la carte reste couverte. */
+  const couvert = !!planVoulu && (!nat || !calque || planVu?.lieuId !== lieuId)
 
   /*
    * Où en est son pion, ici et maintenant.
@@ -3655,13 +4219,59 @@ function Plan({
    * violet (la teinte d'une lampe dans l'ombre est trop discrète, et Safari
    * ne la montre pas), et les empreintes révélées n'apparaissent que dedans.
    */
-  const faisceaux = useMemo(
-    () =>
-      calque && nat
-        ? faisceauxUv(calque, yeux, nat.w, nat.h).map((f) => f.pts.map((q) => `${q.x},${q.y}`).join(' '))
-        : [],
-    [calque, yeux, nat]
-  )
+  const lampes = useMemo(() => (calque && nat ? faisceauxUv(calque, yeux, nat.w, nat.h) : []), [calque, yeux, nat])
+  const faisceaux = useMemo(() => lampes.map((f) => f.pts.map((q) => `${q.x},${q.y}`).join(' ')), [lampes])
+  /*
+   * Les empreintes révélées que **sa** lampe éclaire, la plus proche d'abord :
+   * elles se montrent dans la carte de la lampe. Un bout éclairé suffit, comme
+   * sur le plan : le faisceau est étroit, et n'en garder que le centre la
+   * faisait disparaître au moindre pas.
+   */
+  const sousMaLampe = useMemo((): number[] => {
+    const moi = mien?.characterId
+    if (moi == null || !nat || !calque?.empreintes?.length) return []
+    const points = calque.empreintes.flatMap((e) => {
+      const r = Math.max(e.taille, 0.02) * 0.4
+      const autour = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => ({
+        id: e.id,
+        x: e.x + r * Math.cos((k * Math.PI) / 4),
+        y: e.y + (r * Math.sin((k * Math.PI) / 4) * nat.w) / nat.h
+      }))
+      return [{ id: e.id, x: e.x, y: e.y }, ...autour]
+    })
+    const vues = eclairees(
+      points,
+      lampes.filter((f) => f.characterId === moi),
+      nat.w,
+      nat.h
+    )
+    const loin = (e: { x: number; y: number }): number =>
+      Math.hypot((e.x - poseOmbre.x) * nat.w, (e.y - poseOmbre.y) * nat.h)
+    return calque.empreintes
+      .filter((e) => vues.has(e.id))
+      .sort((a, b) => loin(a) - loin(b))
+      .map((e) => e.id)
+  }, [lampes, calque, nat, mien?.characterId, poseOmbre.x, poseOmbre.y])
+  /* La dernière vue reste un moment dans la carte, le temps de la regarder. */
+  const [gardees, setGardees] = useState<number[]>([])
+  const cleSousMaLampe = sousMaLampe.join(',')
+  useEffect(() => {
+    if (sousMaLampe.length) {
+      setGardees(sousMaLampe)
+      return
+    }
+    const fin = setTimeout(() => setGardees([]), GARDE_EMPREINTE_MS)
+    return () => clearTimeout(fin)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cleSousMaLampe])
+  /* Lampe éteinte ou autre lieu : plus rien à regarder. */
+  const maLampe = lampesUv(etat.objets).some((l) => l.allumee)
+  useEffect(() => setGardees([]), [lieuId, maLampe])
+  const empreintesUv = (sousMaLampe.length ? sousMaLampe : gardees).flatMap((id): EmpreinteEclairee[] => {
+    /* Relue dans le calque : recachée ou passée de floue à nette, la carte suit. */
+    const e = calque?.empreintes?.find((x) => x.id === id)
+    return e ? [{ id, url: API + e.url, flou: e.flou, passee: !sousMaLampe.length }] : []
+  })
   const clipUv = useId()
 
   /* Les pions « au regard » hors de tout champ de vision : on ne les dessine
@@ -3805,19 +4415,8 @@ function Plan({
         >
         {/* La carte se lit maintenant au lieu de s'effacer : l'ombre ne laisse
             voir que ce que son personnage voit, alors il peut la regarder. */}
-        {etat.lieu.plan ? (
-          <img
-            className="m-plan-fond"
-            src={API + etat.lieu.plan}
-            alt=""
-            draggable={false}
-            onLoad={(e) => {
-              const im = e.currentTarget
-              if (!nat && im.naturalWidth && im.naturalHeight) {
-                setNat({ w: im.naturalWidth, h: im.naturalHeight })
-              }
-            }}
-          />
+        {planVu && !couvert ? (
+          <img className="m-plan-fond" src={API + planVu.src} alt="" draggable={false} />
         ) : null}
         {/* Les murs abattus : le plan redessiné là où ils étaient, sous l'ombre. */}
         {calque && nat ? <Breches ouvertures={calque.ouvertures} w={nat.w} h={nat.h} prefixe={API} /> : null}
@@ -4033,6 +4632,12 @@ function Plan({
           )
         })}
         </div>
+        {couvert || redessine ? (
+          <div className={`m-plan-attente${couvert ? ' couvre' : ''}`} role="status">
+            <span className="m-plan-roue" aria-hidden="true" />
+            {couvert ? 'Le plan arrive…' : 'Le plan se redessine…'}
+          </div>
+        ) : null}
         {/* Hors de l'agrandissement : le bouton garde sa taille sous le pouce. */}
         {porteProche ? (
           <button
@@ -4062,6 +4667,18 @@ function Plan({
             </button>
           </div>
         ) : null}
+        {/* Son pion arrive près du camion : l'inventaire s'ouvre d'un toucher.
+            Posé sur la carte, il ne pousse pas les flèches sous le doigt. */}
+        {onSac && !etat.spectateur && procheInv.length ? (
+          <button
+            className="m-inv-pres"
+            onPointerDown={(e) => e.stopPropagation()}
+            onPointerUp={(e) => e.stopPropagation()}
+            onClick={onSac}
+          >
+            {procheInv.map((i) => i.nom).join(', ')} <b>Ouvrir ›</b>
+          </button>
+        ) : null}
       </div>
 
       {refus ? <ErreurCopiable message={refus} /> : null}
@@ -4071,6 +4688,7 @@ function Plan({
       <ObjetsDuPion
         outils={etat.outils ?? []}
         lampesUv={lampesUv(etat.objets)}
+        empreintes={empreintesUv}
         jeton={jeton}
         api={API}
         aPortee={aPortee}

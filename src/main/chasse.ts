@@ -35,6 +35,8 @@ import { dansLeLieu, echelleDe, planDe } from './db/repos/echelle'
 import { barrieres, RAYON_PION, seCroisent, type Barriere, type Pt } from '@shared/murs'
 import {
   LARGEUR_PLAN_DEFAUT_M,
+  PORTEE_DONNER_M,
+  PORTEE_INVENTAIRE_M,
   PORTEE_LECTURE_M,
   PORTEE_RAMASSER_M,
   TEMPERATURE_MAX,
@@ -487,6 +489,64 @@ export function ramasserObjet(characterId: number, placementId: number): string 
   const main = mainLibre(characterId)
   if (main) porter(placementId, main)
   return null
+}
+
+/**
+ * Les personnages joueurs à qui celui-ci peut tendre un objet : leur pion est
+ * sur le même plan, tout près, sans mur entre eux. Un pion que le MJ cache n'y
+ * est pas — la liste le trahirait.
+ */
+export function voisinsDe(characterId: number, ctx: ContexteChasse = contexte()): number[] {
+  const p = pionDe(characterId, ctx.pions)
+  if (!p) return []
+  const ici = planDe(p.placeId)
+  const g = ctx.plan(p.placeId)
+  const a = ouEstLePion(p, g)
+  const pa = { x: a.x * g.w, y: a.y * g.h }
+  const pres = ctx.pions.filter((q) => {
+    if (!joueur(q) || q.cache || q.characterId === characterId || planDe(q.placeId) !== ici) return false
+    const b = ouEstLePion(q, g)
+    const pb = { x: b.x * g.w, y: b.y * g.h }
+    return trajet(a, b, g).m <= PORTEE_DONNER_M && !g.mursBras.some((m) => seCroisent(pa, pb, m.a, m.b))
+  })
+  return [...new Set(pres.map((q) => q.characterId!))]
+}
+
+/**
+ * Le pion du joueur est-il à côté de ce meuble (le camion garé) ? On mesure
+ * jusqu'à son **bord**, pas son centre : un camion est long. Un mur entre les
+ * deux l'en empêche, pas le contour du meuble lui-même.
+ */
+export function presDuMeuble(characterId: number, meubleId: string, ctx: ContexteChasse = contexte()): boolean {
+  const p = pionDe(characterId, ctx.pions)
+  if (!p) return false
+  const g = ctx.plan(p.placeId)
+  const c = g.construction
+  const o = c?.objets.find((x) => x.id === meubleId)
+  if (!c || !o) return false
+  const q = ouEstLePion(p, g)
+  /* Le pion, en cases, dans le repère du meuble (avant sa rotation). */
+  const a = (o.angle * Math.PI) / 180
+  const dx = q.x * c.largeur - o.x
+  const dy = q.y * c.hauteur - o.y
+  const lx = dx * Math.cos(a) + dy * Math.sin(a)
+  const ly = -dx * Math.sin(a) + dy * Math.cos(a)
+  const bx = Math.max(-o.l / 2, Math.min(o.l / 2, lx))
+  const by = Math.max(-o.h / 2, Math.min(o.h / 2, ly))
+  const m = Math.hypot(lx - bx, ly - by) * c.metresParCase
+  if (m > PORTEE_INVENTAIRE_M) return false
+  /* On s'arrête 30 cm avant le bord : le meuble bloque le pas, il ne se cache
+     pas lui-même. Tout contre, ou dedans : rien ne peut les séparer. */
+  if (m <= 0.3) return true
+  const k = 0.3 / m
+  const vx = bx + (lx - bx) * k
+  const vy = by + (ly - by) * k
+  const bord = {
+    x: ((o.x + vx * Math.cos(a) - vy * Math.sin(a)) / c.largeur) * g.w,
+    y: ((o.y + vx * Math.sin(a) + vy * Math.cos(a)) / c.hauteur) * g.h
+  }
+  const pion = { x: q.x * g.w, y: q.y * g.h }
+  return !g.mursBras.some((x) => seCroisent(pion, bord, x.a, x.b))
 }
 
 /** Une campagne qu'on ferme emporte ses contrôles : les numéros d'exemplaire ne valent que pour elle. */

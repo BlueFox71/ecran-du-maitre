@@ -1,0 +1,89 @@
+/* Le choix du décor d'un dé (ChoixDecor.tsx), au téléphone et aux Paramètres. */
+.cd {
+  --cd-or: var(--d20-couleur, var(--pion-ring, #d8a94a));
+  display: grid;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+}
+.cd-groupe {
+  min-width: 0;
+}
+.cd-titre {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.cd-choix {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 8px;
+}
+.cd-carte,
+.cd-encre {
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.cd-carte {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 7px;
+  min-width: 0;
+  padding: 9px 4px 8px;
+  text-align: center;
+}
+.cd-carte[aria-pressed='true'],
+.cd-encre[aria-pressed='true'] {
+  border-color: var(--brass);
+  box-shadow: 0 0 0 1px var(--brass);
+}
+.cd-pierre {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--cd-or);
+}
+.cd-face {
+  width: 58px;
+  height: 52px;
+}
+.cd-face polygon {
+  fill: color-mix(in srgb, var(--cd-or) 55%, #101418);
+  stroke: color-mix(in srgb, var(--cd-or) 38%, black);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+.cd-face g {
+  fill: none;
+  stroke-linejoin: round;
+}
+.cd-face text {
+  font-family: Georgia, 'Noto Serif', 'Times New Roman', serif;
+  font-weight: 700;
+}
+.cd-encres {
+  display: flex;
+  flex-wrap: wrap;
+}
+.cd-encre {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 13px;
+  font-size: 13px;
+}
+.cd-encre i {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid rgba(128, 128, 128, 0.6);
+}

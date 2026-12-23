@@ -7,7 +7,7 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { itemById, useStore } from '../store'
-import { emojiDe, sonsDAilleurs, useSons, viser } from '../sons'
+import { BATONS, duree, emojiDe, ondeDe, sonsDAilleurs, useSons, viser } from '../sons'
 import { Valeur } from './Valeur'
 import { COURSE, positionDe, texteVolume, volumeDe } from '../volume'
 import { IconClose, IconLecture, IconRetour, IconStop, IconVibre } from './Icons'
@@ -25,6 +25,7 @@ import {
 } from '@shared/types'
 import type { SonSurCarte } from '../../shared/Slide'
 import { EmblemeSon, fondSon, useImageSon } from './EmblemeSon'
+import { retirerCoup, useLecteurs } from '../lecteurs'
 
 /** Les chiffres jouent les bruitages, le point fait silence — hors d'un champ, sans Ctrl ni Alt. */
 export function useTouchesSon(): void {
@@ -42,7 +43,7 @@ export function useTouchesSon(): void {
       const son = useSons.getState().liste.find((x) => x.touche === e.key)
       if (!son) return
       e.preventDefault()
-      void window.jdr.regieSon.jouer(son.id)
+      void window.jdr.regieSon.jouer(son.id, true)
     }
     window.addEventListener('keydown', h)
     return () => window.removeEventListener('keydown', h)
@@ -160,10 +161,15 @@ function CeQuiJoue(): JSX.Element {
     return () => window.clearTimeout(t)
   }, [dernier?.n])
 
+  const pistes = useLecteurs((x) => x.pistes)
+  const coups = useLecteurs((x) => x.coups)
   const sonDe = (id: number | null | undefined): Son | null => liste.find((x) => x.id === id) ?? null
   const amb = sonDe(audio?.sonId)
   const nappes = (regie?.nappes ?? []).filter((n) => n.on)
-  const rien = !audio?.url && !nappes.length && !regie?.sources.length && !partis.length
+  /* Un son parti une fois reste là tant qu'il joue, avec sa barre de lecture. */
+  const enCoups = new Set(coups.map((c) => c.j.n))
+  const brefs = partis.filter((j) => !enCoups.has(j.n))
+  const rien = !audio?.url && !nappes.length && !regie?.sources.length && !coups.length && !brefs.length
 
   return (
     <section className="spx-etage spx-joue" aria-label="Ce qui joue">
@@ -214,6 +220,7 @@ function CeQuiJoue(): JSX.Element {
             nom={audio.title ?? amb?.nom ?? 'Ambiance'}
             sous={audio.playing ? 'ambiance' : 'ambiance · en pause'}
             volume={audio.volume}
+            lecteur={pistes.amb}
             onVolume={(v) => void window.jdr.display.audio({ volume: v })}
             onCouper={() => void window.jdr.display.audio({ itemId: null, url: null, title: null, playing: false, sonId: null })}
           />
@@ -228,6 +235,7 @@ function CeQuiJoue(): JSX.Element {
               nom={son?.nom ?? 'Nappe'}
               sous="nappe"
               volume={n.volume}
+              lecteur={pistes[`n${n.sonId}`]}
               onVolume={(v) => void window.jdr.regieSon.reglerNappe(n.sonId, { volume: v, on: true })}
               onCouper={() => void window.jdr.regieSon.retirerNappe(n.sonId)}
             />
@@ -244,10 +252,14 @@ function CeQuiJoue(): JSX.Element {
               nom={son?.nom ?? 'Son posé'}
               sous="suit les pions"
               jauge={src.gain}
+              lecteur={pistes[`z${src.zoneId}`]}
             />
           )
         })}
-        {partis.map((j) => (
+        {coups.map(({ j, el }) => (
+          <PisteCoup key={`c${j.n}`} j={j} el={el} general={general} />
+        ))}
+        {brefs.map((j) => (
           <Piste key={`j${j.n}`} nature={j.nature} emoji={j.emoji ?? emojiDe(j)} nom={j.nom} sous={j.qui ? `${j.qui} · vient de partir` : 'vient de partir'} jauge={0.9} />
         ))}
         {rien ? <span className="spx-rien">Silence. Un clic sur une tuile fait entendre un son.</span> : null}
@@ -280,6 +292,32 @@ function CeQuiJoue(): JSX.Element {
   )
 }
 
+/**
+ * Un son parti une fois, qui joue encore : son volume se règle ici, pour lui
+ * seul et le temps qu'il joue — la sonothèque garde le sien.
+ */
+function PisteCoup({ j, el, general }: { j: SonJoue; el: HTMLAudioElement; general: number }): JSX.Element {
+  const [volume, setVolume] = useState(j.volume)
+  return (
+    <Piste
+      nature={j.nature}
+      emoji={j.emoji ?? emojiDe(j)}
+      nom={j.nom}
+      sous={j.qui ? `${j.qui} · une fois` : 'une fois'}
+      volume={volume}
+      onVolume={(v) => {
+        setVolume(v)
+        el.volume = Math.max(0, Math.min(1, v * general))
+      }}
+      lecteur={el}
+      onCouper={() => {
+        el.pause()
+        retirerCoup(el)
+      }}
+    />
+  )
+}
+
 /** Une ligne de « Ce qui joue » : un curseur et une croix, ou une jauge pour ce qui ne se règle pas ici. */
 function Piste({
   nature,
@@ -290,7 +328,8 @@ function Piste({
   onVolume,
   onCouper,
   jauge,
-  survol
+  survol,
+  lecteur
 }: {
   /** Ce que la scène allume quand on la survole. */
   survol?: { zone?: number; son?: number }
@@ -303,6 +342,8 @@ function Piste({
   onCouper?: () => void
   /** De 0 à 1 : ce que le son donne en ce moment. */
   jauge?: number
+  /** Le lecteur qui le joue : sa barre de lecture avance sous la ligne. */
+  lecteur?: HTMLAudioElement
 }): JSX.Element {
   return (
     <div className={`spx-piste n-${nature}`} {...(survol ? viser(survol) : {})}>
@@ -334,6 +375,72 @@ function Piste({
       ) : (
         <span />
       )}
+      {lecteur ? <BarreLecture el={lecteur} nature={nature} /> : null}
+    </div>
+  )
+}
+
+/**
+ * La barre de lecture d'un son qui joue : les volumes de son fichier en
+ * bâtons (on voit d'avance où il porte et où il se tait), la part jouée qui
+ * se colore et avance. Un clic y saute.
+ */
+function BarreLecture({ el, nature }: { el: HTMLAudioElement; nature: NatureSon }): JSX.Element | null {
+  const [onde, setOnde] = useState<number[] | null>(null)
+  const [, battre] = useState(0)
+  const url = el.currentSrc || el.src
+  useEffect(() => {
+    setOnde(null)
+    if (!url) return
+    let vivant = true
+    void ondeDe(url).then((o) => vivant && setOnde(o))
+    return () => {
+      vivant = false
+    }
+  }, [url])
+  useEffect(() => {
+    let r = 0
+    let avant = 0
+    const tic = (t: number): void => {
+      r = requestAnimationFrame(tic)
+      if (t - avant < 100) return
+      avant = t
+      battre((n) => n + 1)
+    }
+    r = requestAnimationFrame(tic)
+    return () => cancelAnimationFrame(r)
+  }, [el])
+  const d = el.duration
+  if (!Number.isFinite(d) || d <= 0) return null
+  const x = Math.min(1, el.currentTime / d)
+  const batons = onde ?? Array.from({ length: BATONS }, () => 0.12)
+  const fait = Math.round(x * batons.length)
+  return (
+    <div
+      className={`snd-barre spx-lecture n-${nature} joue${onde ? '' : ' plate'}`}
+      role="slider"
+      aria-label="Barre de lecture"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(x * 100)}
+      title="Cliquer : aller à ce moment"
+      onClick={(e) => {
+        const zone = e.currentTarget.querySelector('.batons') ?? e.currentTarget
+        const b = zone.getBoundingClientRect()
+        el.currentTime = Math.min(1, Math.max(0, (e.clientX - b.left) / b.width)) * d
+        battre((n) => n + 1)
+      }}
+    >
+      <div className="batons">
+        {batons.map((v, i) => (
+          <i key={i} className={i < fait ? 'fait' : ''} style={{ height: `${Math.max(6, v * 100)}%` }} />
+        ))}
+        <span className="tete" style={{ left: `${x * 100}%` }} />
+      </div>
+      <span className="temps num">
+        {duree(el.currentTime)} / {duree(d)}
+        {el.loop ? ' ↻' : ''}
+      </span>
     </div>
   )
 }
@@ -547,16 +654,20 @@ function LaSeance({ lieu }: { lieu: Place | null }): JSX.Element {
 }
 
 /**
- * Une tuile de son : un clic le fait entendre selon sa nature — l'ambiance
- * vient en fondu, la nappe s'allume ou s'éteint, le bruitage part une fois.
+ * Une tuile de son : un clic le fait entendre une fois, sans boucle. Maj+clic
+ * garde le jeu selon la nature : l'ambiance vient en fondu, la nappe tourne.
  */
 function Tuile({ son, sous, on }: { son: Son; sous: string; on: boolean }): JSX.Element {
   const [part, setPart] = useState(0)
-  const jouer = (): void => {
-    if (son.nature === 'ambiance') void window.jdr.regieSon.ambiance(son.id)
-    else if (son.nature === 'nappe') void (on ? window.jdr.regieSon.retirerNappe(son.id) : window.jdr.regieSon.nappe(son.id))
+  /* Un clic le joue une fois, quelle que soit sa nature ; Maj+clic lance
+     l'ambiance en fondu ou la nappe en boucle. Une nappe qui tourne se coupe. */
+  const boucle = son.nature === 'ambiance' || son.nature === 'nappe'
+  const jouer = (e: React.MouseEvent): void => {
+    if (son.nature === 'nappe' && on) void window.jdr.regieSon.retirerNappe(son.id)
+    else if (e.shiftKey && son.nature === 'ambiance') void window.jdr.regieSon.ambiance(son.id)
+    else if (e.shiftKey && son.nature === 'nappe') void window.jdr.regieSon.nappe(son.id)
     else {
-      void window.jdr.regieSon.jouer(son.id)
+      void window.jdr.regieSon.jouer(son.id, true)
       setPart((n) => n + 1)
     }
   }
@@ -568,7 +679,9 @@ function Tuile({ son, sous, on }: { son: Son; sous: string; on: boolean }): JSX.
       style={fond.style}
       {...viser({ son: son.id })}
       title={`${son.nom}${son.touche ? ` — touche ${son.touche}` : ''} · ${
-        son.nature === 'ambiance' ? 'faire venir en fondu' : son.nature === 'nappe' ? (on ? 'couper' : 'lancer en boucle') : 'jouer une fois'
+        son.nature === 'nappe' && on
+          ? 'couper'
+          : `jouer une fois${boucle ? ` — Maj+clic : ${son.nature === 'ambiance' ? 'en ambiance, en fondu' : 'en boucle'}` : ''}`
       }${son.vibration ? ' · fait vibrer les téléphones' : ''}`}
       onClick={jouer}
     >

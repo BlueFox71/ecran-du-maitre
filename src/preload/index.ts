@@ -68,6 +68,7 @@ import type {
   FolderNode,
   GlypheObjet,
   Inventaire,
+  MeubleDuPlan,
   Objet,
   ObjetFamille,
   ObjetPlacement,
@@ -900,9 +901,14 @@ const api = {
     /** Un inventaire partagé — le camion, la malle. Il naît fermé. */
     inventaireAdd: (nom: string) => call<Inventaire>('objets:inventaireAdd', nom),
     /** Le renommer, ou l'ouvrir et le fermer aux téléphones. */
-    inventaireUpdate: (id: number, patch: { nom?: string; ouvert?: boolean; enPochette?: boolean }) =>
+    inventaireUpdate: (
+      id: number,
+      patch: { nom?: string; ouvert?: boolean; enPochette?: boolean; meubleId?: string | null }
+    ) =>
       call<Inventaire | null>('objets:inventaireUpdate', id, patch),
     /** Le supprimer : son contenu retourne à la réserve. */
+    /** Les meubles des plans de la séance, auxquels relier un inventaire. */
+    meublesDuPlan: () => call<MeubleDuPlan[]>('objets:meublesDuPlan'),
     inventaireRemove: (id: number) => call<void>('objets:inventaireRemove', id),
     /** Ranger des objets de la réserve dans un inventaire ; rend combien y sont entrés. */
     remplir: (inventaireId: number, objetIds: number[]) =>
@@ -1053,7 +1059,8 @@ const api = {
   /** La régie du son, pendant la partie : rien ne s'y écrit, tout s'y joue. */
   regieSon: {
     etat: () => call<SonsMj>('regieSon:etat'),
-    jouer: (sonId: number) => call<SonsMj>('regieSon:jouer', sonId),
+    /** `unCoup` : une fois, sans boucle, même une ambiance ou une nappe. */
+    jouer: (sonId: number, unCoup = false) => call<SonsMj>('regieSon:jouer', sonId, unCoup),
     ambiance: (sonId: number | null) => call<SonsMj>('regieSon:ambiance', sonId),
     nappe: (sonId: number) => call<SonsMj>('regieSon:nappe', sonId),
     reglerNappe: (sonId: number, patch: { volume?: number; on?: boolean }) =>

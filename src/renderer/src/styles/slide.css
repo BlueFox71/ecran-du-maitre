@@ -1287,6 +1287,21 @@ ul[data-type='taskList'] li > div p {
   object-fit: contain;
   user-select: none;
 }
+/* Qui la montre, quand c'est un joueur. */
+.fen-par {
+  position: absolute;
+  left: 0.6cqw;
+  bottom: 0.6cqw;
+  padding: 0.25em 0.8em;
+  border-radius: 99px;
+  border: 1px solid var(--pion-ring, currentColor);
+  background: rgba(5, 9, 11, 0.82);
+  color: var(--pion-ring, #fff);
+  font-size: max(10px, 1.3cqw);
+  font-weight: 600;
+  line-height: 1.3;
+  pointer-events: none;
+}
 .fenetre-image.live {
   pointer-events: auto;
   cursor: grab;

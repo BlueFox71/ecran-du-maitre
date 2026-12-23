@@ -106,6 +106,15 @@ function itemEncoreUtilise(itemId: number): boolean {
   return false
 }
 
+/** La taille d'un PNG, écrite dans son en-tête ; `null` si ce n'en est pas un. */
+export function tailleDuPng(png: Uint8Array): { w: number; h: number } | null {
+  const b = Buffer.from(png.buffer, png.byteOffset, png.byteLength)
+  if (b.length < 24 || b.readUInt32BE(0) !== 0x89504e47 || b.toString('latin1', 12, 16) !== 'IHDR') return null
+  const w = b.readUInt32BE(16)
+  const h = b.readUInt32BE(20)
+  return w && h ? { w, h } : null
+}
+
 /**
  * Enregistrer : l'image devient la carte, la construction est retenue, le
  * calque en dérive.
@@ -162,6 +171,12 @@ export function enregistrer(
     effacerTout([...ecrites, rel])
     throw new Error('Le plan enregistré n’a pas été retrouvé')
   }
+
+  /* Ses dimensions tout de suite, lues dans l'image : l'examen des fichiers ne
+     passe que plus tard, et d'ici là les téléphones n'auraient pas de repère
+     pour dessiner l'ombre. */
+  const taille = tailleDuPng(png)
+  if (taille) getDb().prepare(`UPDATE item SET width = ?, height = ? WHERE id = ?`).run(taille.w, taille.h, neuf.id)
 
   const ancienne = p.mapItemId
   const ancienItem = ancienne ? lib.getItem(ancienne) : null

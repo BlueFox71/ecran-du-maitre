@@ -71,7 +71,7 @@ it('réinitialiser la séance : jets des joueurs et jets MJ se vident chacun à 
   const rien = {
     objets: false, jaugesPj: false, jaugesPnj: false, modifs: false, journalJauges: false,
     journalJets: false, jetsMj: false, tiragesTables: false, etatSm: false, surlignages: false,
-    pionsPj: false, sons: false, mots: false, lieux: false, portes: false, empreintes: false,
+    pionsPj: false, sons: false, mots: false, lieux: false, nomsPieces: false, portes: false, empreintes: false,
     pochette: false, coches: false, carnet: false
   }
   rolls.recordRoll({ characterId: null, label: 'FOR', system: 'd20-plus', target: 1, die: 12 })
@@ -83,4 +83,31 @@ it('réinitialiser la séance : jets des joueurs et jets MJ se vident chacun à 
   rolls.rollMj({ faces: 6, characterId: null, label: 'Jet MJ', bonus: 0 }, 3)
   reinitialiser({ ...rien, journalJets: true } as any)
   expect(rolls.listRolls().map((r) => r.label)).toEqual(['Jet MJ'])
+})
+
+it('un dé seul : ni carac ni bonus, et le « prochain jet » ne s’use pas', async () => {
+  const { noterJet } = await import('../../jetDuPerso')
+  const chars = await import('../repos/characters')
+  const { getDb, activeCampaignId, activeSessionId } = await import('../index')
+  const modifs = [{ id: 'm1', valeur: 3, raison: 'Béni', caracKey: null, duree: { genre: 'jets', reste: 1 } }]
+  const id = Number(
+    getDb()
+      .prepare(`INSERT INTO character (campaign_id, template_id, session_id, name, data, kind) VALUES (?, ?, ?, 'Ada', ?, 'pj')`)
+      .run(activeCampaignId(), chars.campaignSheet().id, activeSessionId(), JSON.stringify({ stats: {}, modifs })).lastInsertRowid
+  )
+  const fait = noterJet(chars.getCharacter(id)!, null, 14)!
+  expect(fait).toMatchObject({ bonus: 0, total: 14, lignes: [], use: false, reussi: null })
+  expect(fait.roll).toMatchObject({ label: 'Dé seul', formula: '1d20', target: 0, result: 14, detail: 'd20=14', mj: 0 })
+  expect(chars.getCharacter(id)!.data.modifs).toHaveLength(1)
+  /* Un autre dé : son nom et sa formule le disent, et un 1 n'y est pas une maladresse. */
+  const d6 = noterJet(chars.getCharacter(id)!, null, 1, undefined, 6)!
+  expect(d6.roll).toMatchObject({ label: 'Dé seul · d6', formula: '1d6', result: 1, detail: 'd6=1', level: 'neutre' })
+  const st = chars.campaignSheet().spec.stats[0]
+  const d100 = noterJet(chars.getCharacter(id)!, st.key, 87, undefined, 100)!
+  expect(d100.roll).toMatchObject({ formula: '1d100', result: 87 + d100.bonus, target: d100.bonus, level: 'neutre' })
+  expect(d100.bonus).toBe(3)
+  /* Une compétence reste au d20, quoi qu'on demande. */
+  expect(noterJet(chars.getCharacter(id)!, st.key, 12, { nom: 'Tarot', seuil: 10 }, 6)!.roll.formula).toBe('1d20')
+  /* Une carac inconnue reste refusée : seul `null` veut dire « aucune ». */
+  expect(noterJet(chars.getCharacter(id)!, 'nexistepas', 14)).toBeNull()
 })

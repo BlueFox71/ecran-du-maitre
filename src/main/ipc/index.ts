@@ -4,6 +4,7 @@ import { extname, join } from 'node:path'
 import { activeCampaignId, activeSessionId, dataRoot, getDb, isDbOpen } from '../db'
 import * as lib from '../db/repos/library'
 import * as places from '../db/repos/places'
+import { meublesConstruits } from '../db/repos/construction'
 import * as echelle from '../db/repos/echelle'
 import { DIRECTIONS, faireUnPas, voiesOuvertes, type Direction } from '@shared/fleches'
 import { arreterVol, enVol } from '../pionsEnVol'
@@ -826,7 +827,33 @@ export function registerIpc(): void {
     display.versMj('pochette:changee', null)
     return remue(bilan)
   })
-  on('objets:inventaireUpdate', (id: number, patch: { nom?: string; ouvert?: boolean; enPochette?: boolean }) =>
+  /* Les meubles des plans de la séance, leur nom et leur place : où garer un inventaire. */
+  ipcMain.handle('objets:meublesDuPlan', () => {
+    const assets = new Map(constructionAssets.tousLesAssets().map((a) => [a.id, a]))
+    const vus = new Set<string>()
+    return places.listPlaces().flatMap((l) =>
+      meublesConstruits(l.id).flatMap((m) => {
+        if (vus.has(m.id)) return []
+        vus.add(m.id)
+        const a = assets.get(m.assetId)
+        return [
+          {
+            id: m.id,
+            nom: a?.nom ?? 'Meuble',
+            lieu: l.name,
+            mapItemId: l.mapItemId,
+            x: m.x,
+            y: m.y,
+            asset: a ? { source: a.source, fichier: a.fichier } : null
+          }
+        ]
+      })
+    )
+  })
+  on('objets:inventaireUpdate', (
+    id: number,
+    patch: { nom?: string; ouvert?: boolean; enPochette?: boolean; meubleId?: string | null }
+  ) =>
     remue(objets.updateInventaire(id, patch))
   )
   on('objets:inventaireRemove', (id: number) => {
@@ -1047,7 +1074,7 @@ export function registerIpc(): void {
 
   /* La régie du son : rien ne s'écrit, tout se joue. */
   ipcMain.handle('regieSon:etat', () => regieSon.etat())
-  ipcMain.handle('regieSon:jouer', (_e, sonId: number) => regieSon.jouer(sonId))
+  ipcMain.handle('regieSon:jouer', (_e, sonId: number, unCoup?: boolean) => regieSon.jouer(sonId, { unCoup: !!unCoup }))
   ipcMain.handle('regieSon:ambiance', (_e, sonId: number | null) => regieSon.ambiance(sonId))
   ipcMain.handle('regieSon:nappe', (_e, sonId: number) => regieSon.ajouterNappe(sonId))
   ipcMain.handle('regieSon:reglerNappe', (_e, sonId: number, patch: any) =>
@@ -1084,14 +1111,22 @@ export function registerIpc(): void {
     const n = empreintes.numero(Number(id))
     if (!n) return null
     const e = empreintesRepo.getEmpreinte(Number(id))
-    if (!e || empreintesRepo.imageTransposee(e.id) != null) return { photo: n.photo, deja: true }
-    const rel = fsLib.ecrireImageDeLApp(galerieUv.DOSSIER_EMPREINTES, `Photo n°${n.photo} — ${n.piece}`, octets)
+    if (!e) return { photo: n.photo, deja: true }
+    const deja = empreintesRepo.photoMontree(e.id)
+    /* La même photo qu'avant (séance rejouée, document retiré) : on remontre
+       son fichier au lieu d'en écrire un second. */
+    const ancien = empreintesRepo.imageTransposee(e.id)
+    const avant = ancien == null ? null : lib.getItem(ancien)
+    const rel =
+      avant?.relPath && fsLib.memeContenu(avant.relPath, octets)
+        ? avant.relPath
+        : fsLib.ecrireImageDeLApp(galerieUv.DOSSIER_EMPREINTES, `Photo n°${n.photo} — ${n.piece}`, octets)
     const item = lib.itemByPath(rel)
     if (!item) throw new Error('La photo enregistrée n’a pas été retrouvée')
     empreintes.transposerItem(e.id, item.id)
     mobile.broadcast()
     display.versMj('pochette:changee', null)
-    return { photo: n.photo, deja: false }
+    return { photo: n.photo, deja }
   })
   on('empreintes:juger', (id: number, etat: any) => empreintes.juger(Number(id), etat))
   empreintes.brancher()
@@ -1622,9 +1657,9 @@ export function registerIpc(): void {
   /* Un jet saisi pour un personnage : le serveur refait le compte — carac,
      bonus et malus — comme pour un téléphone, et use ce qui s'use. */
   on('rolls:record', (req: any) => {
-    const perso = req?.characterId != null && req.caracKey ? chars.getCharacter(req.characterId) : null
+    const perso = req?.characterId != null && (req.caracKey || req.caracKey === null) ? chars.getCharacter(req.characterId) : null
     if (!perso) return rolls.recordRoll(req)
-    const fait = noterJet(perso, String(req.caracKey), Number(req.die))
+    const fait = noterJet(perso, req.caracKey === null ? null : String(req.caracKey), Number(req.die), undefined, req.faces)
     if (!fait) return rolls.recordRoll(req)
     if (fait.use) mobile.broadcast()
     return fait.roll
@@ -1658,7 +1693,7 @@ export function registerIpc(): void {
     if (r.pions) display.refreshPions()
     /* Portes refermées, empreintes recachées, mémoire du brouillard oubliée :
        chaque écran relit son calque. Une apparence de lieu suit aussi. */
-    if (choix.lieux || choix.portes || choix.empreintes || choix.objets) {
+    if (choix.lieux || choix.nomsPieces || choix.portes || choix.empreintes || choix.objets) {
       display.calqueABouge()
       display.rehabiller()
     }

@@ -26,6 +26,7 @@ export function reinitialiser(c: ChoixReinit): {
   sons: number
   mots: number
   lieux: number
+  nomsPieces: number
   portes: number
   empreintes: number
   documents: number
@@ -67,6 +68,11 @@ export function reinitialiser(c: ChoixReinit): {
   const lieux = c.lieux ? db.prepare(`UPDATE place SET seen = 0 WHERE seen = 1 AND id IN (${LIEUX})`).run().changes : 0
   /* L'écran des joueurs, la Régie et les téléphones oublient ce qu'ils avaient vu. */
   if (c.lieux) oublierBrouillard()
+
+  /* Les noms écrits sur le plan des joueurs : masqués, comme une pièce neuve. */
+  const nomsPieces = c.nomsPieces
+    ? db.prepare(`UPDATE place SET nom_montre = 0 WHERE nom_montre = 1 AND id IN (${LIEUX})`).run().changes
+    : 0
 
   /* Portes, fenêtres, murs à abattre : fermés. Les verrous préparés restent. */
   const portes = c.portes
@@ -155,6 +161,7 @@ export function reinitialiser(c: ChoixReinit): {
     sons: sonsRearmes,
     mots: motsRepris,
     lieux,
+    nomsPieces,
     portes,
     empreintes,
     documents,

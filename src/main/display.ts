@@ -557,7 +557,7 @@ export type ReglageFenetre = Partial<Pick<FenetreImage, 'x' | 'y' | 'largeur'>> 
  * pose en cascade sur la précédente, à sa taille, pour ne pas la cacher tout
  * à fait.
  */
-export function ouvrirFenetre(itemId: number, grande = false): DisplayState {
+export function ouvrirFenetre(itemId: number, grande = false, par?: FenetreImage['par']): DisplayState {
   const deja = state.fenetres.find((f) => f.itemId === itemId)
   if (deja) {
     state.fenetres = [...state.fenetres.filter((f) => f !== deja), deja]
@@ -584,7 +584,8 @@ export function ouvrirFenetre(itemId: number, grande = false): DisplayState {
           x: 0.5,
           y: 0.5,
           largeur: Math.round(Math.min(70, (85 * ratio) / ecran)),
-          ratio
+          ratio,
+          ...(par ? { par } : {})
         }
       : {
           itemId,
@@ -598,6 +599,29 @@ export function ouvrirFenetre(itemId: number, grande = false): DisplayState {
   ]
   broadcast()
   return state
+}
+
+/**
+ * Un joueur montre à la table une image de sa pochette. Une seule par joueur :
+ * la nouvelle prend la place de celle qu'il montrait. Rend `false` si l'image
+ * est déjà à l'écran, montrée par un autre — on ne la lui prend pas.
+ */
+export function montrerDocument(itemId: number, par: NonNullable<FenetreImage['par']>): boolean {
+  const deja = state.fenetres.find((f) => f.itemId === itemId)
+  if (deja) return deja.par?.playerId === par.playerId
+  const it = getItem(itemId)
+  if (it?.kind !== 'image' || !mediaUrl(it.relPath)) return false
+  state.fenetres = state.fenetres.filter((f) => f.par?.playerId !== par.playerId)
+  ouvrirFenetre(itemId, true, par)
+  return true
+}
+
+/** Le joueur retire l'image qu'il montrait — jamais celles du MJ ni d'un autre. */
+export function retirerDocument(playerId: number): void {
+  const reste = state.fenetres.filter((f) => f.par?.playerId !== playerId)
+  if (reste.length === state.fenetres.length) return
+  state.fenetres = reste
+  broadcast()
 }
 
 /** Déplace, retaille ou ramène devant la fenêtre d'une image. */

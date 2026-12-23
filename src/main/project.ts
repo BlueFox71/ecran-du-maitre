@@ -21,6 +21,7 @@ import * as tours from './tours'
 import * as prepa from './preparation'
 import * as regieSon from './sons'
 import * as chasse from './chasse'
+import * as dons from './dons'
 import * as empreintes from './empreintes'
 import * as parole from './parole'
 import * as fsLib from './library'
@@ -148,6 +149,7 @@ export function switchTo(dir: string, avantRechargement?: () => void): ProjectIn
   /* Ses sons aussi : les nappes et les sons posés étaient les siens. */
   regieSon.oublier()
   chasse.oublier()
+  dons.oublier()
   empreintes.oublier()
   parole.oublier()
   display.refreshJoueurs()
@@ -270,6 +272,7 @@ export function closeProject(): void {
   prepa.oublier()
   regieSon.oublier()
   chasse.oublier()
+  dons.oublier()
   empreintes.oublier()
   parole.oublier()
   closeDb()

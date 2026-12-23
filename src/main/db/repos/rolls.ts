@@ -2,11 +2,16 @@ import { randomInt } from 'node:crypto'
 import { activeCampaignId, activeSessionId, getDb } from '../index'
 import type { Roll, RollLevel, RollRecord, RollRequest } from '@shared/types'
 import { horodatageLocal } from '@shared/heure'
+import { FACES_DES } from '@shared/jet'
 
 /** Dé équitable : tirage cryptographique, pas de Math.random. */
 export function die(faces: number): number {
   return randomInt(1, faces + 1)
 }
+
+/** Le dé d'un jet : d100 sous le seuil, sinon celui demandé — le d20 à défaut. */
+const facesDe = (req: RollRequest): number =>
+  req.system === 'd100-under' ? 100 : FACES_DES.includes(req.faces ?? 20) ? (req.faces ?? 20) : 20
 
 /**
  * Résolution d'un jet.
@@ -14,6 +19,7 @@ export function die(faces: number): number {
  *               critique sur 1, maladresse sur 100 (et 96-100 si le seuil est sous 50).
  * d20-plus    : D&D 5e et systèmes maison — `target` est ce qu'on ajoute
  *               (modificateur ou caractéristique), le total est comparé par le MJ.
+ *               `faces` y change le dé ; critique et maladresse restent au d20.
  *
  * `donne` est la valeur lue sur le dé du joueur. Fournie, elle remplace le
  * tirage : la lecture du résultat reste la même, qu'on ait tiré ou recopié.
@@ -23,11 +29,12 @@ export function resolve(
   donne?: number
 ): { result: number; detail: string; level: RollLevel } {
   if (req.system === 'd20-plus') {
-    const d = donne ?? die(20)
+    const faces = facesDe(req)
+    const d = donne ?? die(faces)
     const total = d + req.target
-    const level: RollLevel = d === 20 ? 'critique' : d === 1 ? 'maladresse' : 'neutre'
+    const level: RollLevel = faces !== 20 ? 'neutre' : d === 20 ? 'critique' : d === 1 ? 'maladresse' : 'neutre'
     const sign = req.target >= 0 ? '+' : '−'
-    return { result: total, detail: `d20=${d} ${sign}${Math.abs(req.target)}`, level }
+    return { result: total, detail: `d${faces}=${d} ${sign}${Math.abs(req.target)}`, level }
   }
 
   const r = donne ?? die(100)
@@ -127,7 +134,7 @@ function saveRoll(
   req: RollRequest & { skillKey?: string },
   { result, detail, level }: { result: number; detail: string; level: RollLevel }
 ): Roll {
-  const formula = req.system === 'd20-plus' ? '1d20' : '1d100'
+  const formula = `1d${facesDe(req)}`
   const info = getDb()
     .prepare(
       `INSERT INTO roll (campaign_id, session_id, character_id, label, formula, target, result, detail, level, skill_key)
@@ -160,7 +167,7 @@ export function addRoll(req: RollRequest): Roll {
  * pas de ligne du tout.
  */
 export function recordRoll(req: RollRecord): Roll {
-  const faces = req.system === 'd20-plus' ? 20 : 100
+  const faces = facesDe(req)
   const d = Math.min(faces, Math.max(1, Math.round(req.die)))
   const r = resolve(req, d)
   return saveRoll(req, req.detail ? { ...r, detail: req.detail } : r)
@@ -182,7 +189,7 @@ export function usagesCompetence(characterId: number, skillKey: string): number 
 }
 
 /** Les dés que le MJ peut lancer depuis le Paravent. */
-export const FACES_MJ = [4, 6, 8, 10, 12, 20, 100]
+export const FACES_MJ = FACES_DES
 
 /**
  * Jet **du MJ**, tiré par l'application : un dé de `faces`, plus un bonus

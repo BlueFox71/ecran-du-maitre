@@ -740,3 +740,53 @@ it('un outil rangé dans les poches s’éteint ; repris en main, il reste étei
   chasse.recalculer(false)
   expect(de(emf)?.allume).toBe(false)
 })
+
+/* ---------------- l'inventaire garé sur le plan ---------------- */
+
+/* Un camion de 4 × 2 cases (12 × 6 m) au centre d'un terrain de 10 × 10 cases de 3 m. */
+const camion = (extra: object = {}): never =>
+  ({ id: 'camion', assetId: 'x', x: 5, y: 5, l: 4, h: 2, angle: 0, bloquePas: true, bloqueVue: true, ...extra }) as never
+const pres = (x: number, y: number): boolean => {
+  const a = pj(`P${x}-${y}`)
+  addPion({ placeId: salle, characterId: a, x, y })
+  return chasse.presDuMeuble(a, 'camion')
+}
+
+it('près du camion : la distance se compte du bord, pas du centre', () => {
+  construire(salle, { objets: [camion()] })
+  expect(pres(0.5, 0.5)).toBe(true)
+  expect(pres(0.79, 0.5)).toBe(true)
+  expect(pres(0.81, 0.5)).toBe(false)
+  expect(pres(0.5, 0.69)).toBe(true)
+  expect(pres(0.5, 0.71)).toBe(false)
+})
+
+it('un camion tourné : son bord tourne avec lui', () => {
+  construire(salle, { objets: [camion({ angle: 90 })] })
+  expect(pres(0.79, 0.5)).toBe(false)
+  expect(pres(0.5, 0.79)).toBe(true)
+})
+
+it('un mur entre le pion et le camion l’en empêche, son propre contour non', () => {
+  construire(salle, { objets: [camion()] })
+  addMur({ placeId: salle, nature: 'mur', pts: [[0.3, 0.4], [0.7, 0.4], [0.7, 0.6], [0.3, 0.6], [0.3, 0.4]] })
+  chasse.plansChanges()
+  expect(pres(0.76, 0.5)).toBe(true)
+  addMur({ placeId: salle, nature: 'mur', pts: [[0.74, 0], [0.74, 1]] })
+  chasse.plansChanges()
+  expect(pres(0.77, 0.5)).toBe(false)
+})
+
+it('sans pion, ou meuble absent du plan : pas d’accès', () => {
+  construire(salle)
+  expect(pres(0.5, 0.5)).toBe(false)
+  expect(chasse.presDuMeuble(pj('Nulle part'), 'camion')).toBe(false)
+})
+
+it('relier un inventaire à un meuble, puis le rendre à tous', () => {
+  const i = objets.addInventaire('Camion')
+  expect(i.meubleId).toBeNull()
+  expect(objets.updateInventaire(i.id, { meubleId: 'camion' })!.meubleId).toBe('camion')
+  expect(objets.updateInventaire(i.id, { nom: 'Van' })!.meubleId).toBe('camion')
+  expect(objets.updateInventaire(i.id, { meubleId: null })!.meubleId).toBeNull()
+})

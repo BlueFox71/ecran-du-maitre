@@ -2423,5 +2423,22 @@ export const MIGRATIONS: Migration[] = [
     id: 117,
     sql: `ALTER TABLE roll ADD COLUMN skill_key TEXT;
           CREATE INDEX idx_roll_skill ON roll(session_id, character_id, skill_key);`
+  },
+  {
+    /*
+     * Le décor des dés d'un joueur : « nuit/celeste/or » (voir decorDes.ts).
+     * NULL : le dé uni, comme avant.
+     */
+    id: 118,
+    sql: `ALTER TABLE player ADD COLUMN de_decor TEXT;`
+  },
+  {
+    /*
+     * Le meuble du plan où se trouve un inventaire (le camion garé) : on n'y
+     * pioche que le pion à côté. C'est l'identifiant de l'objet dans la
+     * construction, que les copies d'un lieu gardent. NULL : accessible partout.
+     */
+    id: 119,
+    sql: `ALTER TABLE inventaire ADD COLUMN meuble_id TEXT;`
   }
 ]

@@ -27,12 +27,12 @@ export function DemandesEmpreintes(): JSX.Element | null {
 
   if (!alertes.length) return null
   /* Révélée floue ou nette, sa photo part aussitôt dans la pochette, à toute
-     la table (une seule fois : une empreinte déjà transposée ne repart pas). */
+     la table — ou y revient, si elle en avait été retirée ou recachée. */
   const juger = async (id: number, etat: EtatEmpreinte): Promise<void> => {
     await window.jdr.empreintes.juger(id, etat)
     if (etat === 'cache') return
     const e = (await window.jdr.empreintes.seance()).find((x) => x.id === id)
-    if (!e || e.transposee) return
+    if (!e) return
     try {
       await transposer(e)
       useStore.getState().toast('Photo de l’empreinte rangée dans la pochette')

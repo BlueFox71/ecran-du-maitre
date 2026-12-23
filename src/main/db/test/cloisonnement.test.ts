@@ -125,13 +125,15 @@ it('réinitialiser remet la partie de la séance ouverte à son départ, et elle
   }
   const a = partie(s1)
   const b = partie(s2)
+  for (const x of [a, b]) db().prepare(`UPDATE place SET nom_montre = 1 WHERE id = ?`).run(x.sous)
   activer(s2)
-  reinitialiser({ ...rien, objets: true, lieux: true, portes: true, empreintes: true, pochette: true, coches: true, carnet: true })
+  reinitialiser({ ...rien, objets: true, lieux: true, nomsPieces: true, portes: true, empreintes: true, pochette: true, coches: true, carnet: true })
 
   const val = (sql: string, id: number): unknown => Object.values(db().prepare(sql).get(id) as object)[0]
   for (const [x, attendu] of [[b, 0], [a, 1]] as const) {
     expect(val(`SELECT seen FROM place WHERE id = ?`, x.lieu)).toBe(attendu)
     expect(val(`SELECT seen FROM place WHERE id = ?`, x.sous)).toBe(attendu)
+    expect(val(`SELECT nom_montre FROM place WHERE id = ?`, x.sous)).toBe(attendu)
     expect(val(`SELECT ouverte FROM ouverture WHERE id = ?`, x.porte)).toBe(attendu)
     expect(val(`SELECT visible FROM pochette WHERE id = ?`, x.doc)).toBe(attendu)
     expect(val(`SELECT COUNT(*) FROM pochette_lu WHERE pochette_id = ?`, x.doc)).toBe(attendu)

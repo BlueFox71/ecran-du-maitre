@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useStore } from '../../store'
 import { ouvrirParametres } from '../parametres/registre'
 import { heureLocale } from '@shared/heure'
 import type { ContenuDes, LigneTable, ResultatTirage, TableDes, TirageDes, TypeEffet } from '@shared/tablesDes'
 import { Effet, Note, PastilleCouleur } from './Effet'
+import { FenetreTirage } from './FenetreTirage'
 import { D20 } from '../../../shared/D20'
 
 /**
@@ -30,9 +32,14 @@ export interface EtatTables {
   dernier: ResultatTirage | null
   sansRepetition: boolean
   setSansRepetition: (v: boolean) => void
-  lancer: () => Promise<void>
+  /** La fenêtre où le dé se lance. */
+  enLance: boolean
+  setEnLance: (v: boolean) => void
+  /** Tire et note ; la lecture ne le montre qu'à `montrer`, le dé une fois posé. */
+  tirer: () => Promise<ResultatTirage>
+  montrer: (r: ResultatTirage) => void
   effacer: () => Promise<void>
-  /** Monte à chaque tirage : relance l'animation du dé. */
+  /** Monte à chaque tirage : un dé neuf, qui brille. */
   coup: number
 }
 
@@ -81,20 +88,17 @@ export function useTablesParavent(actif: boolean): EtatTables {
     localStorage.setItem(CLE_SANS_REPETITION, v ? '1' : '0')
   }
 
-  const enCours = useRef(false)
-  const lancer = useCallback(async (): Promise<void> => {
-    if (!table || enCours.current) return
-    enCours.current = true
-    try {
-      const r = await window.jdr.tablesDes.tirer(table.id, sansRepetition)
-      setDernier(r)
-      setCoup((c) => c + 1)
-      setContenu((c) => ({ ...c, tables: c.tables.map((t) => (t.id === r.table.id ? r.table : t)) }))
-      setTirages((l) => [r.tirage, ...l].slice(0, 60))
-    } finally {
-      enCours.current = false
-    }
-  }, [table, sansRepetition])
+  const [enLance, setEnLance] = useState(false)
+  const tirer = async (): Promise<ResultatTirage> => {
+    if (!table) throw new Error('Aucune table de dés.')
+    return window.jdr.tablesDes.tirer(table.id, sansRepetition)
+  }
+  const montrer = (r: ResultatTirage): void => {
+    setDernier(r)
+    setCoup((c) => c + 1)
+    setContenu((c) => ({ ...c, tables: c.tables.map((t) => (t.id === r.table.id ? r.table : t)) }))
+    setTirages((l) => (l.some((x) => x.id === r.tirage.id) ? l : [r.tirage, ...l].slice(0, 60)))
+  }
 
   const effacer = async (): Promise<void> => {
     if (sid === null) return
@@ -103,9 +107,9 @@ export function useTablesParavent(actif: boolean): EtatTables {
     setContenu((c) => ({ ...c, tables: c.tables.map((t) => ({ ...t, sortis: [] })) }))
   }
 
-  /* Espace lance, tant que l'onglet est ouvert et qu'on n'écrit nulle part. */
+  /* Espace ouvre la fenêtre du dé (et l'y lance, son bouton ayant le focus), tant que l'onglet est ouvert et qu'on n'écrit nulle part. */
   useEffect(() => {
-    if (!actif) return
+    if (!actif || !table) return
     const f = (e: KeyboardEvent): void => {
       if (e.code !== 'Space' || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return
       const el = document.activeElement as HTMLElement | null
@@ -113,13 +117,13 @@ export function useTablesParavent(actif: boolean): EtatTables {
       /* Une fenêtre ouverte par-dessus (paramètres, confirmation) garde ses touches. */
       if (document.querySelector('.scrim')) return
       e.preventDefault()
-      void lancer()
+      setEnLance(true)
     }
     window.addEventListener('keydown', f)
     return () => window.removeEventListener('keydown', f)
-  }, [actif, lancer])
+  }, [actif, table])
 
-  return { contenu, types, tirages, table, choisir, dernier, sansRepetition, setSansRepetition, lancer, effacer, coup }
+  return { contenu, types, tirages, table, choisir, dernier, sansRepetition, setSansRepetition, enLance, setEnLance, tirer, montrer, effacer, coup }
 }
 
 /* ---------------- le fil : choisir la table ---------------- */
@@ -167,6 +171,7 @@ const plage = (l: LigneTable): string => (l.de === l.a ? String(l.de) : `${l.de}
 
 export function LectureTable({ e }: { e: EtatTables }): JSX.Element {
   const [voir, setVoir] = useState(false)
+  const poste = useStore((s) => s.poste)
   const t = e.table
   if (!t)
     return (
@@ -183,6 +188,12 @@ export function LectureTable({ e }: { e: EtatTables }): JSX.Element {
 
   return (
     <>
+      {e.enLance
+        ? createPortal(
+            <FenetreTirage table={t} tirer={e.tirer} montrer={e.montrer} onClose={() => e.setEnLance(false)} />,
+            document.body
+          )
+        : null}
       <header className="lect-head">
         <div>
           <span className="eyebrow">table de dés · pour toi seul</span>
@@ -199,7 +210,7 @@ export function LectureTable({ e }: { e: EtatTables }): JSX.Element {
         <div className="td-lancer">
           <button className="btn btn-brass td-bouton" onClick={(x) => {
               x.currentTarget.blur()
-              void e.lancer()
+              e.setEnLance(true)
             }} title="Espace">
             Lancer le d{t.faces}
           </button>
@@ -227,10 +238,9 @@ export function LectureTable({ e }: { e: EtatTables }): JSX.Element {
         </div>
 
         <div className="td-resultat">
-          {/* Le même d20 qui tombe qu'au téléphone et au jet MJ : seuls ses
-              chiffres suivent les faces de la table. */}
-          <div className="td-de" aria-live="polite">
-            {r ? <D20 key={e.coup} valeur={r.n} faces={t.faces} /> : <span className="td-de-vide">?</span>}
+          {/* Le dé qu'on vient de lancer, posé : il a déjà roulé dans la fenêtre. */}
+          <div className="td-de" aria-live="polite" style={{ ['--d20-couleur' as string]: poste.mjDe }}>
+            {r ? <D20 key={e.coup} valeur={r.n} faces={t.faces} decor={poste.mjDeDecor} sansChute /> : <span className="td-de-vide">?</span>}
           </div>
           <div className="td-res">
             {r ? (

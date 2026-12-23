@@ -570,14 +570,6 @@ img {
   transform: rotate(45deg);
 }
 
-.m-lecture {
-  margin: 0;
-  font-size: 11.5px;
-  color: var(--text-faint);
-  line-height: 1.5;
-  border-top: 1px solid var(--line-soft);
-  padding-top: 12px;
-}
 
 /* --- le jet -------------------------------------------------------------- */
 .m-surquoi {
@@ -710,6 +702,36 @@ img {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   gap: 7px;
+}
+/* Un aperçu de chaque dé, sous le choix de la couleur. */
+.m-mes-des {
+  --d20-taille: 58px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px 6px;
+  padding-top: 6px;
+}
+.m-mes-des figure {
+  margin: 0;
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+}
+.m-mes-des figcaption {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.m-de-cent {
+  width: 100%;
+  height: 52px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: ui-monospace, monospace;
+  font-size: 18px;
+  text-align: center;
 }
 .m-de {
   height: 52px;
@@ -1001,6 +1023,52 @@ img {
   pointer-events: none;
   will-change: transform;
 }
+/* Le plan se charge. Un mot en bas de la carte s'il en reste une à l'écran, avec
+   son ombre ; sinon tout est couvert : on ne montre jamais une carte sans ombre. */
+.m-plan-attente {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 13px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.m-plan-attente.couvre {
+  inset: 0;
+  transform: none;
+  justify-content: center;
+  border: 0;
+  border-radius: 0;
+  background: var(--sunk);
+}
+.m-plan-roue {
+  width: 15px;
+  height: 15px;
+  border: 2px solid var(--line);
+  border-top-color: var(--brass);
+  border-radius: 50%;
+  animation: m-plan-tourne 0.8s linear infinite;
+}
+@keyframes m-plan-tourne {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .m-plan-roue {
+    animation-duration: 3s;
+  }
+}
 /* Les portes, sous l'ombre : on ne voit que celles que son personnage voit. */
 .m-portes {
   position: absolute;
@@ -1257,22 +1325,25 @@ img {
 
 /* --- le pupitre : marcher et se tourner --------------------------------- */
 .m-pupitre {
+  container-type: inline-size;
   display: flex;
   justify-content: center;
   padding: 2px 0;
 }
-/* Une croix de manette pour marcher, un cadran pour se tourner. */
+/* Une croix de manette pour marcher, un cadran pour se tourner. Côte à côte, ils
+   font 374 px (180 + 22 + 172) : là où la place manque, tout rétrécit du même pas. */
 .m-rf {
-  --rf-case: 60px;
-  --rf-diag: 46px;
-  --rf-cadran: 172px;
-  --rf-cran: 44px;
-  --rf-rayon: 62px;
-  --rf-pion: 56px;
+  --rf-u: min(1px, 100cqw / 374);
+  --rf-case: calc(60 * var(--rf-u));
+  --rf-diag: calc(46 * var(--rf-u));
+  --rf-cadran: calc(172 * var(--rf-u));
+  --rf-cran: calc(44 * var(--rf-u));
+  --rf-rayon: calc(62 * var(--rf-u));
+  --rf-pion: calc(56 * var(--rf-u));
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 22px;
+  gap: calc(22 * var(--rf-u));
 }
 .m-rf-bloc {
   display: flex;
@@ -1862,6 +1933,43 @@ img {
   border: 0;
   background: #000;
 }
+/* Tendre l'image à toute la table, sous le document. */
+.m-lire-montrer {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  background: var(--ground);
+  border-top: 1px solid var(--line-soft);
+}
+.m-lire-montrer p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--blood);
+  text-align: center;
+}
+.m-lire-montrer button {
+  width: min(100%, 420px);
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--brass-line);
+  background: var(--brass-wash);
+  color: var(--brass-ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+.m-lire-montrer button.on {
+  border-color: var(--blood);
+  background: color-mix(in srgb, var(--blood) 20%, transparent);
+  color: var(--text);
+}
+.m-lire-montrer button:disabled {
+  opacity: 0.5;
+}
+.m-lire-montrer + .m-lire-pied {
+  border-top: 0;
+}
 .m-lire-pied {
   flex: none;
   display: flex;
@@ -2204,10 +2312,16 @@ img {
   font-size: 14.5px;
   text-align: left;
 }
+/* Où il est déjà. Sans la couleur du joueur : la sienne peut être le bleu des
+   poches ou le vert de l'inventaire. */
 .m-f-choix button.on {
-  border-color: var(--brass);
-  background: var(--brass-wash);
-  color: var(--brass-ink);
+  border-color: var(--text-dim);
+  color: var(--text);
+  font-weight: 600;
+}
+.m-f-choix button.on i {
+  font-weight: 400;
+  color: var(--text-dim);
 }
 /* Ce qu'un autre objet occupe déjà : dit, pas caché — le choisir déplacera
    l'autre, autant le savoir avant de tapoter. */
@@ -2221,8 +2335,22 @@ img {
   white-space: nowrap;
   max-width: 45%;
 }
-.m-f-sac {
-  border-style: dashed !important;
+/* Les poches et l'inventaire gardent ici la couleur de leur famille, celle de
+   la page derrière : l'azur, la mousse. */
+.m-f-remettre.m-f-sac,
+.m-f-remettre.m-f-inv {
+  border-color: color-mix(in srgb, var(--genre) 65%, transparent);
+  background: var(--genre-wash);
+  color: var(--genre);
+  font-weight: 600;
+}
+.m-f-remettre.m-f-sac.on {
+  border-color: var(--genre);
+  box-shadow: inset 0 0 0 1px var(--genre);
+}
+.m-f-sac i {
+  font-weight: 400;
+  color: var(--text-dim);
 }
 /* Le rendre à l'inventaire : en dessous des endroits du corps, à part. */
 /* Un sac à dos dans le sac : le porter d'un geste, en tête de la fenêtre. */
@@ -2233,40 +2361,193 @@ img {
   padding: 13px 14px;
   border: 1px solid var(--brass);
   border-radius: 9px;
-  background: var(--brass-wash);
-  color: var(--brass-ink);
+  /* Plein, et non teinté : ni les poches, ni l'inventaire. */
+  background: var(--brass);
+  color: var(--ground);
   font-size: 15px;
   font-weight: 600;
   text-align: left;
 }
 .m-f-porter i {
   font-style: normal;
-  font-weight: 400;
+  font-weight: 500;
   font-size: 12px;
-  color: var(--text-dim);
 }
 .m-f-remettre {
   width: 100%;
   padding: 12px 14px;
-  background: transparent;
-  border: 1px solid var(--brass-line);
+  border: 1px solid var(--line);
   border-radius: 9px;
-  color: var(--brass-ink);
   font-size: 14px;
   text-align: left;
 }
-/* Poser par terre : comme rendre, avec un mot sur où il atterrit. */
-.m-f-poser {
+/* Poser par terre : l'objet quitte ses affaires, le rouge le dit. */
+.m-f-choix .m-f-poser {
+  border-color: color-mix(in srgb, var(--blood) 65%, transparent);
+  background: var(--blood-wash);
+  color: var(--blood);
+  font-weight: 600;
+}
+.m-f-choix .m-f-poser i {
+  font-weight: 400;
+  color: var(--text-dim);
+}
+/* Les poches : un mot à droite, sur ce que ça occupe. */
+.m-f-sac {
   display: flex;
   align-items: baseline;
   gap: 8px;
-  margin-bottom: 8px;
 }
-.m-f-poser i {
+.m-f-sac i {
   margin-left: auto;
   font-style: normal;
   font-size: 11.5px;
-  color: var(--text-faint);
+}
+
+/* --- donner à un autre joueur -------------------------------------------- */
+.m-voisins {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text-dim);
+}
+.m-voisins b {
+  color: var(--pion-ring, var(--text));
+}
+.m-don-attente {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 9px 9px 13px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--raised);
+  font-size: 13.5px;
+}
+.m-don-attente span {
+  flex: 1;
+  min-width: 0;
+}
+.m-don-attente button {
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 13px;
+}
+/* À la couleur du pion de celui à qui on donne. */
+.m-f-remettre.m-f-donner {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  border-color: color-mix(in srgb, var(--pion-ring, var(--text-dim)) 65%, transparent);
+  background: color-mix(in srgb, var(--pion-ring, var(--text-dim)) 14%, var(--surface));
+  color: var(--pion-ring, var(--text));
+  font-weight: 600;
+}
+.m-f-donner i {
+  margin-left: auto;
+  font-style: normal;
+  font-weight: 400;
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+.m-f-donner:disabled {
+  opacity: 0.55;
+}
+.m-don-fond {
+  z-index: 60;
+}
+.m-feuille.m-don {
+  max-width: 340px;
+  justify-items: center;
+  padding: 20px 16px 16px;
+  text-align: center;
+}
+.m-don p {
+  margin: 0;
+  font-size: 15px;
+}
+.m-don p b {
+  color: var(--pion-ring, var(--text));
+}
+.m-don-img {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 132px;
+  height: 132px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--pion-fill, var(--sunk));
+}
+.m-don-img > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.m-don-img > img.m-carte-outil {
+  inset: 6px 0;
+  height: calc(100% - 12px);
+  object-fit: contain;
+}
+.m-don-nom {
+  font-size: 18px;
+}
+.m-don .m-don-erreur {
+  font-size: 13px;
+  color: var(--blood);
+}
+.m-don-choix {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.m-don-choix button {
+  display: grid;
+  place-content: center;
+  min-height: 52px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--raised);
+  color: var(--text);
+  font-size: 15px;
+}
+.m-don-choix button.oui {
+  border-color: var(--azur);
+  background: var(--azur-wash);
+  color: var(--azur);
+  font-weight: 600;
+}
+.m-don-choix i {
+  font-style: normal;
+  font-weight: 400;
+  font-size: 11.5px;
+}
+.m-don-issue {
+  position: fixed;
+  z-index: 55;
+  left: 50%;
+  top: calc(var(--haut-debut, 0px) + 74px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 11px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--raised);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  color: var(--text);
+  font-size: 14px;
+  text-align: center;
+  pointer-events: none;
+}
+.m-don-issue.oui {
+  border-color: var(--moss);
 }
 
 /* --- un inventaire ouvert : le camion, la malle ------------------------- */
@@ -2301,6 +2582,50 @@ img {
   border: 1px solid color-mix(in srgb, var(--genre) 60%, transparent);
   border-radius: 12px;
   background: color-mix(in srgb, var(--genre-wash) 45%, var(--ground));
+}
+/* Un inventaire est long : seize de front à la tablette en paysage, douze en
+   portrait, où seize ne laisseraient pas la place d'un doigt. */
+@media (min-width: 700px) {
+  .m-inv .m-grille {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 5px;
+  }
+  /* Des cases étroites : le nom prend deux lignes plutôt que de finir en « … ». */
+  .m-inv .m-carte-nom {
+    margin-block: 0 auto;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+    font-size: 10.5px;
+    line-height: 1.15;
+  }
+}
+@media (min-width: 900px) {
+  .m-inv .m-grille {
+    grid-template-columns: repeat(16, minmax(0, 1fr));
+  }
+}
+/* Les objets laissés ailleurs : gris, sans bouton — un pense-bête. */
+.m-connus,
+.m-c-connu {
+  --genre: var(--text-faint);
+  --genre-wash: var(--raised);
+}
+.m-connus .m-inv-titre {
+  color: var(--text);
+}
+.m-connus-ou {
+  display: grid;
+  gap: 6px;
+}
+.m-connus-ou h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-dim);
 }
 .m-inv-titre {
   margin: 0;
@@ -2901,6 +3226,40 @@ body.m-frisson .m-app {
 .m-prp-rappel span {
   font-size: 20px;
 }
+/* L'inventaire à côté du pion : dans un coin de la carte, rien ne bouge dessous.
+   Le bas est pris par la porte et le passage, la droite par le zoom. */
+.m-inv-pres {
+  position: absolute;
+  z-index: 6;
+  top: 6px;
+  left: 6px;
+  max-width: calc(70% - 12px);
+  min-height: 40px;
+  padding: 6px 15px;
+  border-radius: 99px;
+  border: 1px solid var(--moss);
+  background: color-mix(in srgb, var(--moss) 28%, var(--ground));
+  color: var(--text);
+  font-size: 13.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: m-inv-pres 0.2s ease-out;
+}
+.m-inv-pres b {
+  margin-left: 6px;
+}
+@keyframes m-inv-pres {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .m-inv-pres {
+    animation: none;
+  }
+}
 /* Le jet de Volonté que le MJ attend : en sang, il presse plus qu'une invite. */
 .m-jet-attendu {
   border-bottom-color: color-mix(in srgb, var(--blood) 60%, transparent);
@@ -3101,6 +3460,39 @@ body.m-frisson .m-app {
   overflow: hidden;
   --d20-taille: min(46vw, 34vh, 240px);
 }
+/* La page s'éteint derrière le dé qui roule, sans le couper. */
+.m-lancer {
+  animation: m-voile 0.35s ease-out both;
+}
+@keyframes m-voile {
+  from {
+    background-color: rgba(5, 9, 11, 0);
+  }
+}
+/* La ligne du calcul garde sa hauteur avant la réponse : le dé vise juste. */
+.m-lancer-calc {
+  min-height: 40px;
+}
+/* Le tapis où le dé attend le doigt (DeAuDoigt.tsx). */
+.m-tapis {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 18px 12px 12px;
+  border-radius: 10px;
+  border: 1px dashed var(--brass-line);
+  background: radial-gradient(ellipse at 50% 40%, var(--brass-wash), transparent 70%);
+}
+.m-tapis.inactif {
+  opacity: 0.5;
+}
+.m-tapis .de-main-de {
+  --d20-taille: 92px;
+}
+.m-tapis .de-main-dit {
+  font-size: 13px;
+  color: var(--text-dim);
+}
 .m-lancer-calc {
   font-size: 20px;
   color: var(--text);
@@ -3279,6 +3671,96 @@ button.m-regarde-img {
   border-top: 1px solid var(--line);
   background: var(--surface);
   animation: m-bio-monte 0.22s ease-out;
+}
+/* La feuille « Mes dés » : les dés en haut, toujours en vue, les choix qui défilent dessous. */
+.m-dd {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+.m-dd .m-mes-des {
+  gap: 9px 6px;
+  padding: 14px 18px 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.m-dd .m-mes-des figure {
+  gap: 7px;
+}
+.m-dd-choix {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 14px 18px calc(24px + env(safe-area-inset-bottom, 0px));
+}
+.m-dd .cd-carte,
+.m-dd .cd-encre {
+  background: var(--sunk);
+}
+/* Un téléphone couché : les dés sur une ligne, pour laisser de la place aux choix. */
+@media (max-height: 520px) {
+  .m-dd .m-mes-des {
+    --d20-taille: 38px;
+    grid-template-columns: repeat(7, 1fr);
+    padding-block: 8px;
+  }
+}
+/* Jet : lancer le dé, ou recopier le sien. */
+.m-jet-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--sunk);
+}
+.m-jet-modes button {
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-dim);
+  font-size: 15px;
+  font-weight: 600;
+}
+.m-jet-modes button[aria-selected='true'] {
+  border-color: var(--brass-line);
+  background: var(--brass-wash);
+  color: var(--brass-ink);
+}
+/* Rien n'est encore coché : c'est ici que ça se passe. */
+.m-a-choisir .m-eyebrow {
+  color: var(--brass-ink);
+}
+.m-a-choisir .m-sq {
+  border-color: var(--brass-line);
+}
+.m-jet-tete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.m-jet-tete .m-eyebrow {
+  margin: 0;
+}
+.m-pinceau {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -6px 0;
+  border-radius: 50%;
+  border: 1px solid var(--brass-line);
+  background: var(--brass-wash);
+  color: var(--brass-ink);
+}
+.m-pinceau svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+  stroke-linecap: round;
 }
 /* Sur tablette, une page posée au centre plutôt qu'une feuille du bas. */
 @media (min-width: 700px) {
@@ -3482,6 +3964,8 @@ button.m-regarde-img {
   width: 34px;
   height: 46px;
   display: grid;
+  /* La case borne l'image : sans cela, la photo débordait sous les boutons. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
 }
 .m-op-img img {
@@ -3534,8 +4018,8 @@ button.m-regarde-img {
   flex: none;
   display: grid;
   gap: 5px;
-  /* Une colonne de boutons de largeur fixe : « Allumer », « Éteindre », « Poser »
-     ou « Ramasser », la carte garde la même place pour son texte. */
+  /* Une colonne de boutons de largeur fixe : « Allumer », « Éteindre », « Poser
+     par terre » ou « Ramasser », la carte garde la même place pour son texte. */
   width: 7.4em;
 }
 .m-op-actions .m-op-btn {
@@ -3556,6 +4040,17 @@ button.m-regarde-img {
   border-color: var(--brass-line);
   background: var(--brass-wash);
   color: var(--brass-ink);
+}
+/* Il quitte ses affaires : le même rouge qu'au Sac. */
+.m-op-btn.m-op-poser {
+  padding-inline: 4px;
+}
+.m-op-btn.m-op-poser,
+.m-outil-btn.m-op-poser {
+  border-color: color-mix(in srgb, var(--blood) 65%, transparent);
+  background: var(--blood-wash);
+  color: var(--blood);
+  font-weight: 600;
 }
 .m-op-btn:disabled {
   opacity: 0.5;
@@ -3588,10 +4083,6 @@ button.m-regarde-img {
   color: var(--brass-ink);
   font-weight: 600;
 }
-/* Les mots des boutons ne tiennent qu'à la tablette. */
-.m-op-dit {
-  display: none;
-}
 /* L'appareil en grand, par-dessus la page ; le retour le referme. */
 .m-op-grand {
   position: fixed;
@@ -3617,7 +4108,7 @@ button.m-regarde-img {
 }
 @media (min-width: 900px) and (orientation: landscape) {
   .m-vue-pion {
-    grid-template-columns: minmax(0, 1fr) 320px;
+    grid-template-columns: minmax(0, 1fr) clamp(320px, 31vw, 390px);
     align-items: start;
     column-gap: 16px;
   }
@@ -3631,8 +4122,19 @@ button.m-regarde-img {
   .m-pion-plan .m-plan {
     width: min(100%, calc(78svh * var(--ratio, 1.6)));
   }
+  /* Le pupitre se tient en bas de la colonne, sous le pouce droit, et y reste
+     quand les objets au-dessus sont plus longs que l'écran. */
+  .m-pion-cote {
+    align-self: stretch;
+  }
   .m-pion-cote .m-pupitre {
-    margin-top: 6px;
+    order: 1;
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin-top: auto;
+    padding: 8px 0;
+    background: var(--ground);
   }
   .m-op-liste {
     flex-direction: column;
@@ -3658,9 +4160,6 @@ button.m-regarde-img {
   }
   .m-op-carte:not(.pose) .m-op-btn {
     flex: 1;
-  }
-  .m-op-dit {
-    display: inline;
   }
 }
 
@@ -3905,12 +4404,6 @@ button.m-regarde-img {
 .m-cn-groupe.barre .m-cn-qui {
   opacity: 0.8;
 }
-.m-cn-aide {
-  margin: 0;
-  font-size: 12px;
-  color: var(--text-faint);
-  text-align: center;
-}
 /* Deux teintes pour ne pas confondre les listes : l'azur des indices, le
    prune des entités. Ni l'or ni le rouge, qui sont ceux des marques. */
 .m-cn-indices {
@@ -3963,7 +4456,8 @@ button.m-regarde-img {
   border-radius: 0;
 }
 /* La croix et le cadran flottent à droite, là où l'Aventure n'a rien, l'un sur l'autre. */
-.m-plan-seul .m-pupitre { position: absolute; right: 18px; top: 50%; transform: translateY(-50%); z-index: 5; padding: 0; }
+.m-plan-seul .m-pupitre { position: absolute; right: 18px; top: 50%; transform: translateY(-50%); z-index: 5; padding: 0;
+  bottom: auto; margin: 0; background: none; container-type: normal; }
 .m-plan-seul .m-rf {
   flex-direction: column;
   gap: 12px;
@@ -4008,6 +4502,61 @@ button.m-regarde-img {
 }
 .m-empreinte.flou {
   filter: blur(5px) drop-shadow(0 0 5px rgba(123, 92, 255, 0.95));
+}
+
+/* L'empreinte éclairée, à la place de la photo de la lampe : dans le noir, sous
+   la même lueur violette que sur le plan. */
+.m-op-carte .m-op-img.m-op-empreinte {
+  width: 54px;
+  height: 54px;
+  overflow: hidden;
+  border: 1px solid rgba(123, 92, 255, 0.75);
+  border-radius: 8px;
+  background: #0b0818;
+  box-shadow: 0 0 10px rgba(123, 92, 255, 0.45);
+}
+/* Au téléphone, l'image et le bouton laissent peu de place : le mot passe à la ligne. */
+.m-op-empreinte + .m-op-texte .m-op-lu {
+  font-size: 13px;
+  line-height: 1.2;
+  white-space: normal;
+}
+.m-op-carte .m-op-img.m-op-empreinte.passee {
+  border-color: rgba(123, 92, 255, 0.35);
+  box-shadow: none;
+}
+.m-op-empreinte img {
+  width: 100%;
+  height: 100%;
+}
+.m-op-empreinte img.flou {
+  filter: blur(3px);
+}
+.m-loupe-images {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  max-height: 76dvh;
+  overflow: auto;
+}
+.m-loupe-uv img {
+  width: min(70vw, 420px);
+  max-height: 66dvh;
+  background: #0b0818;
+  box-shadow: 0 0 34px rgba(123, 92, 255, 0.5);
+}
+.m-loupe-images img:not(:only-child) {
+  width: min(40vw, 300px);
+}
+.m-loupe-images img.flou {
+  filter: blur(9px);
+}
+@media (min-width: 900px) and (orientation: landscape) {
+  .m-op-carte:not(.pose) .m-op-img.m-op-empreinte {
+    width: 86px;
+    height: 86px;
+  }
 }
 
 /* ---- Téléphone : le cône d'une lampe UV allumée (Mobile.tsx) ---- */
@@ -4174,9 +4723,35 @@ button.m-regarde-img {
 }
 
 /* --- Fiche : les compétences en fiches qu'on fait glisser (Competences.tsx) --- */
+/* L'onglet tient dans l'écran : la fiche prend la place qui reste et défile en
+   elle-même, les boutons ne quittent jamais le pouce. */
+.m-vue-cpt {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 14px;
+}
+.m-vue-cpt > section {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 560px);
+  margin-inline: auto;
+}
 .m-cpt {
-  display: grid;
-  gap: 10px;
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.m-cpt > * {
+  flex: none;
+}
+.m-cpt > .m-cpt-rail {
+  flex: 0 1 auto;
+  min-height: 0;
 }
 .m-cpt-rail {
   display: flex;
@@ -4199,6 +4774,26 @@ button.m-regarde-img {
   border-radius: 12px;
   overflow: hidden;
 }
+/* L'image en vignette, à côté du nom et de ce qu'il faut pour réussir. */
+.m-cpt-tete {
+  flex: none;
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 12px 12px 0;
+}
+.m-cpt-tete .m-cpt-img {
+  aspect-ratio: 1;
+  border-radius: 8px;
+}
+.m-cpt-tete .m-cpt-sans {
+  font-size: 40px;
+}
+.m-cpt-titre {
+  display: grid;
+  gap: 7px;
+}
 .m-cpt-img {
   display: block;
   width: 100%;
@@ -4215,19 +4810,24 @@ button.m-regarde-img {
 }
 .m-cpt-corps {
   display: grid;
+  align-content: start;
   gap: 8px;
-  padding: 12px 14px 14px;
+  padding: 10px 12px 12px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
-.m-cpt-corps h3 {
+.m-cpt-titre h3 {
   margin: 0;
-  font-size: 20px;
+  font-size: 18px;
+  line-height: 1.2;
   font-weight: 600;
   color: var(--text);
 }
 .m-cpt-corps p {
   margin: 0;
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 1.4;
   color: var(--text-dim);
   white-space: pre-line;
 }
@@ -4309,8 +4909,87 @@ button.m-regarde-img {
   background: var(--brass);
 }
 .m-cpt-gestes {
-  display: grid;
+  display: flex;
   gap: 8px;
+}
+.m-cpt-gestes .m-btn {
+  padding-inline: 8px;
+  font-size: 15px;
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* Tablette : la même fiche, à lire posée sur la table. */
+@media (min-width: 700px) and (min-height: 521px) {
+  .m-vue-cpt > section {
+    width: min(100%, 860px);
+  }
+  .m-cpt {
+    gap: 14px;
+  }
+  .m-cpt-tete {
+    grid-template-columns: clamp(110px, 22vh, 260px) minmax(0, 1fr);
+    gap: 24px;
+    padding: 22px 22px 0;
+  }
+  .m-cpt-tete .m-cpt-img {
+    border-radius: 12px;
+  }
+  .m-cpt-tete .m-cpt-sans {
+    font-size: 84px;
+  }
+  .m-cpt-titre {
+    gap: 14px;
+  }
+  .m-cpt-titre h3 {
+    font-size: 30px;
+  }
+  .m-cpt-tete .m-cpt-pastille {
+    font-size: 16px;
+    padding: 6px 12px;
+  }
+  .m-cpt-corps {
+    gap: 14px;
+    padding: 18px 22px 22px;
+  }
+  .m-cpt-corps p {
+    font-size: 19px;
+    line-height: 1.5;
+  }
+  .m-cpt .m-cpt-gain {
+    font-size: 18px;
+  }
+  .m-cpt-effet {
+    gap: 5px;
+    padding: 12px 16px;
+  }
+  .m-cpt-effet span {
+    font-size: 13px;
+  }
+  .m-cpt-fleche {
+    width: 60px;
+    height: 48px;
+    font-size: 34px;
+  }
+  .m-cpt-points i {
+    width: 10px;
+    height: 10px;
+  }
+  .m-cpt-gestes {
+    gap: 14px;
+  }
+  .m-cpt-gestes .m-btn {
+    min-height: 62px;
+    font-size: 19px;
+  }
+}
+/* Téléphone couché : trop peu de hauteur pour défiler dans la fiche, c'est la page qui défile. */
+@media (max-height: 520px) {
+  .m-vue-cpt {
+    height: auto;
+  }
+  .m-cpt-corps {
+    overflow-y: visible;
+  }
 }
 
 /* Le jet d'une compétence, par-dessus la fiche. */

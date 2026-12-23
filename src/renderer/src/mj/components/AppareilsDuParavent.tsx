@@ -509,8 +509,17 @@ function Tarot(): JSX.Element {
   const [carte, setCarte] = useState<string | null>(null)
   const [textes, setTextes] = useState<TexteTarot[]>([])
   const [saisie, setSaisie] = useState('')
+  /** Le texte de la séance en cours de retouche. */
+  const [edite, setEdite] = useState<{ id: number; texte: string } | null>(null)
   const f = useStore((s) => s.display?.fenetreChasse)
   const relire = async (): Promise<void> => setTextes(await window.jdr.tarot.liste())
+  /* Vider un texte et l'enregistrer le retire (côté base). */
+  const enregistrer = async (): Promise<void> => {
+    if (!edite) return
+    await window.jdr.tarot.modifier(edite.id, edite.texte)
+    setEdite(null)
+    await relire()
+  }
   useEffect(() => {
     void relire()
   }, [])
@@ -549,12 +558,42 @@ function Tarot(): JSX.Element {
       {a ? (
         <div className="ap-textes">
           <ul>
-            {siens.map((t) => (
+            {siens.map((t) =>
+              edite?.id === t.id ? (
+                <li key={t.id} className="ap-edition">
+                  <textarea
+                    rows={3}
+                    autoFocus
+                    value={edite.texte}
+                    onChange={(e) => setEdite({ id: t.id, texte: e.target.value })}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') setEdite(null)
+                      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void enregistrer()
+                    }}
+                  />
+                  <div className="ap-edition-actions">
+                    <button className="btn btn-sm btn-brass" onClick={() => void enregistrer()}>
+                      Enregistrer
+                    </button>
+                    <button className="btn btn-sm btn-ghost" onClick={() => setEdite(null)}>
+                      Annuler
+                    </button>
+                  </div>
+                </li>
+              ) : (
               <li key={t.id}>
                 <button className="btn btn-sm btn-brass" onClick={() => void window.jdr.parole.tarot(a.fichier, t.texte)}>
                   Afficher
                 </button>
                 <span className="ap-texte">{t.texte}</span>
+                <button
+                  className="ap-ote"
+                  aria-label="Modifier ce texte"
+                  title="Modifier"
+                  onClick={() => setEdite({ id: t.id, texte: t.texte })}
+                >
+                  ✎
+                </button>
                 <button
                   className="ap-ote"
                   aria-label="Retirer ce texte"
@@ -566,13 +605,23 @@ function Tarot(): JSX.Element {
                   ×
                 </button>
               </li>
-            ))}
-            {/* Le texte de l'Écran pour cette carte : un point de départ. */}
+              )
+            )}
+            {/* Le texte de l'Écran pour cette carte : un point de départ.
+                Le modifier en fait un texte de la séance, à retoucher. */}
             <li className="ap-integre">
               <button className="btn btn-sm" onClick={() => void window.jdr.parole.tarot(a.fichier, a.texte)}>
                 Afficher
               </button>
               <span className="ap-texte">{a.texte}</span>
+              <button
+                className="ap-ote"
+                aria-label="Partir de ce texte pour en écrire un pour la séance"
+                title="Modifier (en fait un texte de la séance)"
+                onClick={() => setSaisie(a.texte)}
+              >
+                ✎
+              </button>
             </li>
           </ul>
           <div className="ap-ajout">

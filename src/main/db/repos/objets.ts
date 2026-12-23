@@ -621,6 +621,8 @@ export function objetsDe(characterId: number): {
   allumee: boolean
   /** Les places qu'il ajoute au sac une fois porté — un sac à dos ; 0, aucune. */
   bonusSac: number
+  /** Les places qu'il prend dans un sac. */
+  places: number
   /** L'image de l'objet (un item de la bibliothèque) et son cadrage carré. */
   imageItemId: number | null
   imageCadre: CadreCarre | null
@@ -631,7 +633,7 @@ export function objetsDe(characterId: number): {
     getDb()
       .prepare(
         `SELECT p.id AS placementId, o.id AS objetId, o.nom, p.emplacement, o.emplacements,
-                p.qte, f.teinte, o.effets, p.eteinte, o.bonus_sac AS bonusSac,
+                p.qte, f.teinte, o.effets, p.eteinte, o.bonus_sac AS bonusSac, o.places,
                 o.image_item_id AS imageItemId, o.image_cadre AS imageCadre, o.outil
            FROM objet_placement p
            JOIN objet o ON o.id = p.objet_id
@@ -651,6 +653,7 @@ export function objetsDe(characterId: number): {
     lampe: eclaire({ effets: lireEffets(r.effets) }),
     allumee: !r.eteinte,
     bonusSac: Math.max(0, r.bonusSac ?? 0),
+    places: Math.max(0, r.places ?? 0),
     imageItemId: r.imageItemId ?? null,
     imageCadre: lisCadreCarre(r.imageCadre),
     outil: estOutilObjet(r.outil) ? r.outil : null
@@ -1064,6 +1067,7 @@ function toInventaire(r: any): Inventaire {
     nom: r.nom,
     ouvert: !!r.ouvert,
     enPochette: !!r.enPochette,
+    meubleId: r.meubleId ?? null,
     journal: journaux.get(r.id) ?? []
   }
 }
@@ -1072,7 +1076,7 @@ export function listInventaires(): Inventaire[] {
   return (
     getDb()
       .prepare(
-        `SELECT id, nom, ouvert, en_pochette AS enPochette FROM inventaire
+        `SELECT id, nom, ouvert, en_pochette AS enPochette, meuble_id AS meubleId FROM inventaire
           WHERE session_id = ? ORDER BY ord, id`
       )
       .all(activeSessionId()) as any[]
@@ -1081,7 +1085,7 @@ export function listInventaires(): Inventaire[] {
 
 function unInventaire(id: number): Inventaire | null {
   const r = getDb()
-    .prepare(`SELECT id, nom, ouvert, en_pochette AS enPochette FROM inventaire WHERE id = ?`)
+    .prepare(`SELECT id, nom, ouvert, en_pochette AS enPochette, meuble_id AS meubleId FROM inventaire WHERE id = ?`)
     .get(id)
   return r ? toInventaire(r) : null
 }
@@ -1101,7 +1105,7 @@ export function addInventaire(nom: string): Inventaire {
 
 export function updateInventaire(
   id: number,
-  patch: { nom?: string; ouvert?: boolean; enPochette?: boolean }
+  patch: { nom?: string; ouvert?: boolean; enPochette?: boolean; meubleId?: string | null }
 ): Inventaire | null {
   const cur = unInventaire(id)
   if (!cur) return null
@@ -1112,8 +1116,14 @@ export function updateInventaire(
   if (patch.ouvert) enPochette = false
   if (patch.enPochette) ouvert = false
   getDb()
-    .prepare(`UPDATE inventaire SET nom = ?, ouvert = ?, en_pochette = ? WHERE id = ?`)
-    .run(nom, ouvert ? 1 : 0, enPochette ? 1 : 0, id)
+    .prepare(`UPDATE inventaire SET nom = ?, ouvert = ?, en_pochette = ?, meuble_id = ? WHERE id = ?`)
+    .run(
+      nom,
+      ouvert ? 1 : 0,
+      enPochette ? 1 : 0,
+      patch.meubleId !== undefined ? patch.meubleId || null : cur.meubleId,
+      id
+    )
   if (ouvert !== cur.ouvert) noter(id, ouvert ? 'Ouvert aux joueurs' : 'Fermé aux joueurs')
   if (enPochette !== cur.enPochette)
     noter(id, enPochette ? 'Passé à la Pochette' : 'Retiré de la Pochette')
@@ -1211,6 +1221,52 @@ export function contenuInventaire(inventaireId: number): {
     imageItemId: r.imageItemId ?? null,
     imageCadre: lisCadreCarre(r.imageCadre),
     outil: estOutilObjet(r.outil) ? r.outil : null
+  }))
+}
+
+/**
+ * Les objets **découverts** et laissés quelque part, dans toute la séance — de
+ * quoi les rappeler aux joueurs. Un objet caché n'y entre pas. L'endroit est la
+ * pièce si le MJ en montre le nom, sinon l'étage qui la porte : le nom d'une
+ * pièce secrète ne sort pas par là.
+ */
+export function objetsLaisses(): {
+  placementId: number
+  nom: string
+  qte: number
+  teinte: string | null
+  imageItemId: number | null
+  imageCadre: CadreCarre | null
+  outil: OutilObjet | null
+  ou: string
+}[] {
+  return (
+    getDb()
+      .prepare(
+        `SELECT p.id AS placementId, o.nom, p.qte, f.teinte, o.image_item_id AS imageItemId,
+                o.image_cadre AS imageCadre, o.outil,
+                CASE WHEN l.tier = 'lieu' AND l.nom_montre = 0 AND parent.id IS NOT NULL
+                     THEN parent.name ELSE l.name END AS ou
+           FROM objet_placement p
+           JOIN objet o ON o.id = p.objet_id
+           JOIN place l ON l.id = p.place_id
+           LEFT JOIN place parent ON parent.id = l.parent_id
+           LEFT JOIN objet_famille f ON f.id = o.famille_id
+          WHERE p.port = 'lieu' AND p.etat = 'trouve'
+            AND (p.session_id = @session OR p.session_id IS NULL)
+            AND (o.session_id = @session OR o.session_id IS NULL)
+          ORDER BY ou, o.nom, p.id`
+      )
+      .all({ session: activeSessionId() }) as any[]
+  ).map((r) => ({
+    placementId: r.placementId,
+    nom: r.nom,
+    qte: r.qte ?? 1,
+    teinte: r.teinte ?? null,
+    imageItemId: r.imageItemId ?? null,
+    imageCadre: lisCadreCarre(r.imageCadre),
+    outil: estOutilObjet(r.outil) ? r.outil : null,
+    ou: r.ou
   }))
 }
 
@@ -1534,6 +1590,23 @@ function gardeSac<T>(geste: () => T): T {
 export const poser = (...a: Parameters<typeof poserLibre>) => gardeSac(() => poserLibre(...a))
 export const equiper = (...a: Parameters<typeof equiperLibre>) => gardeSac(() => equiperLibre(...a))
 export const donner = (...a: Parameters<typeof donnerLibre>) => gardeSac(() => donnerLibre(...a))
+/**
+ * Donner cet objet à ce personnage passerait-il ? Le geste est fait puis
+ * défait : c'est la garde des sacs elle-même qui répond. `null` : oui ; sinon
+ * l'erreur qu'il lèverait.
+ */
+export function empecheDeDonner(placementId: number, characterId: number): unknown {
+  const annule = Symbol('annule')
+  try {
+    getDb().transaction(() => {
+      donner(placementId, { port: 'pj', characterId }, 1)
+      throw annule
+    })()
+  } catch (e) {
+    return e === annule ? null : e
+  }
+  return null
+}
 export const desequiper = (...a: Parameters<typeof desequiperLibre>) =>
   gardeSac(() => desequiperLibre(...a))
 export const porter = (...a: Parameters<typeof porterLibre>) => gardeSac(() => porterLibre(...a))

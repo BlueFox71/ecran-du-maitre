@@ -36,6 +36,7 @@ import {
   glypheObjet
 } from '../components/Icons'
 import { ChoixDansArbre } from '../components/ChoixDansArbre'
+import { OuEstLInventaire } from '../components/OuEstLInventaire'
 import { Pop } from '../components/Pop'
 import { Valeur } from '../components/Valeur'
 import { CLAIR_DE_TORCHE } from '../../shared/Lueur'
@@ -626,7 +627,12 @@ function VueInventaire({ inv, onSupprime }: { inv: Inventaire; onSupprime: () =>
 
   /* Ce que la Pochette ne montrera pas : un objet sans image n'a rien à y faire voir. */
   const sansImage = contenu.filter(({ o }) => o.imageItemId == null).length
-  const maj = async (patch: { nom?: string; ouvert?: boolean; enPochette?: boolean }): Promise<void> => {
+  const maj = async (patch: {
+    nom?: string
+    ouvert?: boolean
+    enPochette?: boolean
+    meubleId?: string | null
+  }): Promise<void> => {
     await window.jdr.objets.inventaireUpdate(inv.id, patch)
     await s.refreshObjets()
   }
@@ -694,7 +700,7 @@ function VueInventaire({ inv, onSupprime }: { inv: Inventaire; onSupprime: () =>
       <div className="pane-body inv-corps">
         <p className="inv-aide">
           {inv.ouvert
-            ? 'Visible sur tous les portables, dans la page Sac. Chacun pioche : l’objet tombe dans son sac. Il peut aussi y remettre ce qu’il a.'
+            ? `${inv.meubleId ? 'Visible seulement par les joueurs dont le pion est à moins de 3 m, sans mur entre les deux' : 'Visible sur tous les portables'}, dans la page Sac. Chacun pioche : l’objet tombe dans son sac. Il peut aussi y remettre ce qu’il a.`
             : inv.enPochette
               ? `Dans la Pochette de toute la table, onglet « ${inv.nom} » : on y voit l’image de chaque objet, sans rien prendre. Ce que tu y ranges la rejoint.${
                   sansImage
@@ -703,6 +709,7 @@ function VueInventaire({ inv, onSupprime }: { inv: Inventaire; onSupprime: () =>
                 }`
               : 'Personne ne le voit sur son portable. Remplis-le tranquillement avant de l’ouvrir.'}
         </p>
+        {inv.ouvert ? <OuEstLInventaire inv={inv} onChoisir={(meubleId) => void maj({ meubleId })} /> : null}
         <div className="inv-outils">
           <button
             className="btn btn-sm"

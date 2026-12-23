@@ -609,7 +609,8 @@ function SheetBody({
           {ch.kind === 'pnj' ? <NotesPnj ch={ch} /> : <Biographie ch={ch} />}
           {ch.kind === 'pnj' ? <ButinPnj ch={ch} /> : null}
 
-          <Sortie ch={ch} />
+          {/* Par fiche : une confirmation ouverte ne suit pas sur la fiche suivante. */}
+          <Sortie key={ch.id} ch={ch} />
         </div>
 
         {onglet === 'equipement' ? <Equipement ch={ch} /> : null}

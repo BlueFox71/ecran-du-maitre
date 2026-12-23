@@ -41,7 +41,7 @@ import type { Terrain, PortePx } from '@shared/fleches'
 import { barrieres, cheminContraint, distanceAuSegment, RAYON_PION, type Pt } from '@shared/murs'
 import { bordsOuverture, DEVANT_LA_PORTE } from '@shared/ouvertures'
 import { classerAdresses } from '@shared/adresses'
-import { porteConnue, porteFranchissable, type DemandePorte, type Ouverture, type PointMur } from '@shared/types'
+import { porteConnue, porteFranchissable, type DemandePorte, type Inventaire, type Ouverture, type PointMur } from '@shared/types'
 import * as ouvertures from './db/repos/ouvertures'
 import * as poche from './db/repos/pochette'
 import * as motsRepo from './db/repos/mots'
@@ -52,10 +52,11 @@ import type { CarnetVu } from '@shared/carnetChasse'
 import { lireCampagne, lirePoste, type ReglagesPoste } from '@shared/reglages'
 import { monnaiesActives } from '@shared/monnaies'
 import { refusSac } from '@shared/sac'
-import { modificateur, naturel } from '@shared/jet'
+import { DE_SEUL, FACES_DES, modificateur, naturel, nomDuJet } from '@shared/jet'
 import * as reglagesCampagne from './db/repos/reglages'
 import * as display from './display'
 import * as bruitages from './bruitages'
+import * as dons from './dons'
 import * as wowFiches from './wowFiches'
 import { portActuel as portDuJeuWow } from './wowServeur'
 import { slugJoueurWow } from '@shared/wow'
@@ -821,7 +822,7 @@ function etatJoueur(
       return id ? { joueur: id, port } : null
     })(),
     joueur: joueur
-      ? { id: joueur.id, nom: joueur.name, couleur: joueur.color }
+      ? { id: joueur.id, nom: joueur.name, couleur: joueur.color, decorDe: joueur.decorDe }
       : null,
     /* Les couleurs déjà prises par un autre de la séance, et par qui : le
        téléphone les barre plutôt que de laisser essayer et refuser ensuite. */
@@ -902,6 +903,10 @@ function etatJoueur(
         titre: nomsObjets.get(x.item.id) ?? x.item.title,
         genre: x.item.kind,
         url: httpMedia(x.item.relPath),
+        /* À l'écran de la table en ce moment : par lui, ou par un autre. */
+        aLEcran: ((f) => (!f ? null : f.par?.playerId === playerId ? 'moi' : 'autre'))(
+          d.fenetres.find((f) => f.itemId === x.item.id)
+        ),
         /*
          * L'image gravée quand il y en a une — pour un PDF, c'est sa première
          * page (voir `examen.ts`) ; pour une vidéo, un arrêt sur image.
@@ -961,16 +966,17 @@ function etatJoueur(
     paroles: parole.paroleDe(perso?.id ?? null),
     /* Ce que tient son sac, pour qu'il sache avant de piocher s'il a la place. */
     sac: perso ? sacDe(perso.id) : null,
+    /* Ceux qui sont à côté de lui, et ce qui passe de main en main. */
+    ...donsPour(perso?.id ?? null),
     /* Le jet de Volonté que le MJ attend de lui ; le spectateur, lui, ne l’affiche pas. */
     jetAttendu: perso ? (jetsAttendus.get(perso.id) ?? null) : null,
     /* Les inventaires que le MJ a ouverts à la table, et ce qu'ils contiennent :
        chacun y pioche. Fermés, ils n'existent pas pour le téléphone. */
     inventaires: perso
-      ? objets
-          .listInventaires()
-          .filter((i) => i.ouvert)
-          .map((i) => ({ id: i.id, nom: i.nom, contenu: objets.contenuInventaire(i.id).map(avecImage) }))
+      ? inventairesDe(perso.id)
+          .map((i) => ({ id: i.id, nom: i.nom, pres: i.meubleId != null, contenu: objets.contenuInventaire(i.id).map(avecImage) }))
       : [],
+    connus: perso ? objetsConnus(perso.id) : [],
     emplacements: EMPLACEMENTS_OBJET.map((e) => ({ cle: e.cle, nom: e.nom })),
 
     /* Le lieu et les pions ne sortent que si l'écran n'est pas gelé. */
@@ -1242,12 +1248,18 @@ function router(req: IncomingMessage, res: ServerResponse): void {
     if (chemin === '/api/passage') return void lireJson(req, res, (b) => repondrePassage(res, url, b))
     if (chemin === '/api/ping') return void lireJson(req, res, (b) => ping(res, url, b))
     if (chemin === '/api/couleur') return void lireJson(req, res, (b) => couleur(res, url, b))
+    if (chemin === '/api/decor') return void lireJson(req, res, (b) => decorerDes(res, url, b))
+    if (chemin === '/api/pochette/montrer') return void lireJson(req, res, (b) => montrerDocument(res, url, b))
+    if (chemin === '/api/pochette/retirer') return void lireJson(req, res, () => retirerDocument(res, url))
     if (chemin === '/api/pochette/lu') return void lireJson(req, res, (b) => pocheLu(res, url, b))
     if (chemin === '/api/mot/lu') return void lireJson(req, res, (b) => motLu(res, url, b))
     if (chemin === '/api/carnet') return void lireJson(req, res, (b) => marquerCarnet(res, url, b))
     if (chemin === '/api/equiper') return void lireJson(req, res, (b) => equiper(res, url, b))
     if (chemin === '/api/poser') return void lireJson(req, res, (b) => poserRamasser(res, url, b, chasse.poserObjet, 'posé', true))
     if (chemin === '/api/ramasser') return void lireJson(req, res, (b) => poserRamasser(res, url, b, chasse.ramasserObjet, 'ramassé'))
+    if (chemin === '/api/donner') return void lireJson(req, res, (b) => proposerDon(res, url, b))
+    if (chemin === '/api/donner/repondre') return void lireJson(req, res, (b) => repondreDon(res, url, b))
+    if (chemin === '/api/donner/annuler') return void lireJson(req, res, (b) => annulerDon(res, url, b))
     if (chemin === '/api/allumer') return void lireJson(req, res, (b) => allumer(res, url, b))
     if (chemin === '/api/prendre') return void lireJson(req, res, (b) => prendre(res, url, b))
     if (chemin === '/api/remettre') return void lireJson(req, res, (b) => remettre(res, url, b))
@@ -1770,10 +1782,146 @@ function poserRamasser(
   json(res, 200, { ok: true })
 }
 
-/** Un inventaire ouvert, ou rien : un téléphone ne touche pas à ce que le MJ a fermé. */
-function inventaireOuvert(id: number | null): { id: number; nom: string } | null {
+/* ---------------- donner à un autre joueur ---------------- */
+
+/** Les voisins d'un personnage, les objets qu'on lui tend et ceux qu'il tend. */
+function donsPour(moi: number | null): {
+  voisins: { id: number; nom: string; couleur: string | null; libre: number | null; joignable: boolean }[]
+  donsRecus: unknown[]
+  donsFaits: { id: number; placementId: number; nom: string; a: string }[]
+  donIssue: { id: number; oui: boolean; nom: string; a: string } | null
+} {
+  if (moi == null) return { voisins: [], donsRecus: [], donsFaits: [], donIssue: null }
+  const nomDe = (id: number): string => chars.getCharacter(id)?.name ?? '?'
+  const joueurs = players.listPlayers()
+  const couleurDe = (id: number): string | null => joueurs.find((p) => p.characterId === id)?.color ?? null
+  /* Écran figé, le monde attend : on ne donne rien non plus. */
+  const pres = display.getState().frozen ? [] : chasse.voisinsDe(moi)
+  /* Sans téléphone ouvert, personne ne répondrait : on le dit d'avance. */
+  const ouverts = pres.length
+    ? new Set(listDevices().filter((d) => d.online && !d.spectateur).map((d) => d.playerId))
+    : new Set<number>()
+  const offres = dons.enCours()
+  const issue = dons.issueDe(moi)
+  return {
+    voisins: pres.map((id) => {
+      const s = sacDe(id)
+      const p = joueurs.find((x) => x.characterId === id)
+      return {
+        id,
+        nom: nomDe(id),
+        couleur: couleurDe(id),
+        libre: s.capacite === null ? null : Math.max(0, s.capacite - s.charge),
+        joignable: !!p && ouverts.has(p.id)
+      }
+    }),
+    donsRecus: offres
+      .filter((d) => d.a === moi)
+      .flatMap((d) => {
+        const o = objets.objetsDe(d.de).find((x) => x.placementId === d.placementId)
+        return o ? [{ id: d.id, de: nomDe(d.de), couleur: couleurDe(d.de), objet: { ...avecImage(o), qte: 1 } }] : []
+      }),
+    donsFaits: offres
+      .filter((d) => d.de === moi)
+      .map((d) => ({
+        id: d.id,
+        placementId: d.placementId,
+        nom: objets.exemplaire(d.placementId)?.nom ?? '',
+        a: nomDe(d.a)
+      })),
+    donIssue: issue ? { id: issue.id, oui: issue.oui, nom: issue.nom, a: nomDe(issue.a) } : null
+  }
+}
+
+/** Le personnage de celui qui appelle, prêt à donner ou recevoir ; sinon la réponse est partie. */
+function persoQuiDonne(res: ServerResponse, url: URL): { id: number; name: string } | null {
+  const ap = exige(res, url)
+  if (!ap) return null
+  const joueur = players.getPlayer(ap.playerId)
+  const perso = joueur?.characterId != null ? chars.getCharacter(joueur.characterId) : null
+  if (!perso) {
+    json(res, 409, { erreur: 'Aucun personnage ne t’est attribué.' })
+    return null
+  }
+  return perso
+}
+
+/** Tendre un objet au joueur d'à côté : rien ne bouge tant qu'il n'a pas dit oui. */
+function proposerDon(res: ServerResponse, url: URL, corps: any): void {
+  const perso = persoQuiDonne(res, url)
+  if (!perso) return
+  if (display.getState().frozen) return json(res, 409, { erreur: 'L’écran est figé : rien ne part.' })
+  const placementId = Number(corps.placementId)
+  const a = Number(corps.a)
+  if (!Number.isInteger(placementId) || !Number.isInteger(a)) return json(res, 400, { erreur: 'Objet inconnu.' })
+  const refus = dons.proposer(perso.id, a, placementId)
+  if (refus) return json(res, 409, { erreur: refus })
+  broadcast()
+  json(res, 200, { ok: true })
+}
+
+function annulerDon(res: ServerResponse, url: URL, corps: any): void {
+  const perso = persoQuiDonne(res, url)
+  if (!perso) return
+  dons.annuler(Number(corps.id), perso.id)
+  broadcast()
+  json(res, 200, { ok: true })
+}
+
+function repondreDon(res: ServerResponse, url: URL, corps: any): void {
+  const perso = persoQuiDonne(res, url)
+  if (!perso) return
+  const oui = corps.oui === true
+  if (oui && display.getState().frozen) return json(res, 409, { erreur: 'L’écran est figé : attends un instant.' })
+  const r = dons.repondre(Number(corps.id), perso.id, oui)
+  if ('erreur' in r) {
+    /* L'offre a pu tomber : les deux téléphones le voient. */
+    broadcast()
+    return json(res, 409, { erreur: r.erreur })
+  }
+  if (oui) {
+    /* L'objet change de main : la table relit ses calques, le MJ son inventaire. */
+    chasse.recalculer(false)
+    display.calqueABouge()
+    const donneur = chars.getCharacter(r.don.de)?.name ?? '?'
+    versMj('objets:changes', `${donneur} a donné ${r.nom} à ${perso.name}`)
+  }
+  broadcast()
+  json(res, 200, { ok: true })
+}
+
+/**
+ * Les inventaires où ce personnage peut piocher : ouverts par le MJ, et — pour
+ * ceux qui sont quelque part sur le plan, comme le camion — son pion à côté.
+ */
+function inventairesDe(characterId: number): Inventaire[] {
+  const ouverts = objets.listInventaires().filter((i) => i.ouvert)
+  if (!ouverts.some((i) => i.meubleId)) return ouverts
+  const ctx = chasse.contexte()
+  return ouverts.filter((i) => !i.meubleId || chasse.presDuMeuble(characterId, i.meubleId, ctx))
+}
+
+/**
+ * Ce que la table connaît et n'a pas sous la main, endroit par endroit : ce qui
+ * est resté dans un lieu, et le contenu des inventaires ouverts trop loin de son
+ * pion. À lire seulement — pour qu'aucun objet découvert ne s'oublie.
+ */
+function objetsConnus(characterId: number): { ou: string; objets: unknown[] }[] {
+  const par = new Map<string, unknown[]>()
+  for (const { ou, ...o } of objets.objetsLaisses()) par.set(ou, [...(par.get(ou) ?? []), avecImage(o)])
+  const pres = new Set(inventairesDe(characterId).map((i) => i.id))
+  const loin = objets
+    .listInventaires()
+    .filter((i) => i.ouvert && !pres.has(i.id))
+    .map((i) => ({ ou: i.nom, objets: objets.contenuInventaire(i.id).map(avecImage) }))
+    .filter((g) => g.objets.length > 0)
+  return [...[...par].map(([ou, liste]) => ({ ou, objets: liste })), ...loin]
+}
+
+/** Un inventaire à sa portée, ou rien : un téléphone ne touche pas à ce que le MJ a fermé. */
+function inventaireOuvert(id: number | null, characterId: number): { id: number; nom: string } | null {
   if (id == null) return null
-  return objets.listInventaires().find((i) => i.id === id && i.ouvert) ?? null
+  return inventairesDe(characterId).find((i) => i.id === id) ?? null
 }
 
 /**
@@ -1789,8 +1937,8 @@ function prendre(res: ServerResponse, url: URL, corps: any): void {
 
   const placementId = Number(corps.placementId)
   if (!Number.isInteger(placementId)) return json(res, 400, { erreur: 'Objet inconnu.' })
-  const inv = inventaireOuvert(objets.inventaireDe(placementId))
-  if (!inv) return json(res, 409, { erreur: 'Cet objet n’est plus disponible.' })
+  const inv = inventaireOuvert(objets.inventaireDe(placementId), perso.id)
+  if (!inv) return json(res, 409, { erreur: 'Cet objet n’est plus disponible, ou trop loin de toi.' })
 
   let nom: string | null
   try {
@@ -1819,8 +1967,8 @@ function remettre(res: ServerResponse, url: URL, corps: any): void {
   if (!Number.isInteger(placementId)) return json(res, 400, { erreur: 'Objet inconnu.' })
   if (objets.porteurDe(placementId) !== perso.id)
     return json(res, 403, { erreur: 'Cet objet n’est pas à toi.' })
-  const inv = inventaireOuvert(Number(corps.inventaireId))
-  if (!inv) return json(res, 409, { erreur: 'Cet inventaire est fermé.' })
+  const inv = inventaireOuvert(Number(corps.inventaireId), perso.id)
+  if (!inv) return json(res, 409, { erreur: 'Cet inventaire est fermé, ou trop loin de toi.' })
 
   let nom: string | null
   try {
@@ -1884,20 +2032,29 @@ function roll(res: ServerResponse, url: URL, corps: any): void {
     if (restantes(comp, perso.id) === 0)
       return json(res, 409, { erreur: 'Plus d’utilisation de cette compétence pour cette séance.' })
   }
-  const carac = fiche.spec.stats.find((st) => st.key === String(comp ? comp.caracKey : corps.caracKey))
+  /* `null`, écrit en toutes lettres : un dé seul, sans carac. Une clé absente
+     ou inconnue reste une erreur. */
+  const deSeul = !comp && corps.caracKey === null
+  const carac = deSeul
+    ? null
+    : (fiche.spec.stats.find((st) => st.key === String(comp ? comp.caracKey : corps.caracKey)) ?? null)
   /* « Lancer le dé » : le poste tire le d20 lui-même — le téléphone ne fait
      qu'animer le chiffre qu'on lui rend, et personne ne choisit son résultat. */
   const lance = corps.lancer === true
-  const de = lance ? randomInt(1, 21) : Number(corps.de)
-  if (!carac) return json(res, 400, { erreur: 'Caractéristique inconnue.' })
-  if (!Number.isInteger(de) || de < 1 || de > 20) return json(res, 400, { erreur: 'Valeur de dé impossible.' })
+  /* Le dé choisi ; sans précision, et pour toute compétence, le d20. */
+  const faces = comp || corps.faces == null ? 20 : Number(corps.faces)
+  if (!FACES_DES.includes(faces)) return json(res, 400, { erreur: 'Dé inconnu.' })
+  const de = lance ? randomInt(1, faces + 1) : Number(corps.de)
+  if (!carac && !deSeul) return json(res, 400, { erreur: 'Caractéristique inconnue.' })
+  if (!Number.isInteger(de) || de < 1 || de > faces) return json(res, 400, { erreur: 'Valeur de dé impossible.' })
 
   const nomComp = comp ? nomCompetence(comp, fiche.spec.stats) : null
   const fait = noterJet(
     perso,
-    carac.key,
+    carac?.key ?? null,
     de,
-    comp && nomComp ? { nom: nomComp, seuil: comp.seuil!, key: comp.key } : undefined
+    comp && nomComp ? { nom: nomComp, seuil: comp.seuil!, key: comp.key } : undefined,
+    faces
   )
   if (!fait) return json(res, 400, { erreur: 'Caractéristique inconnue.' })
   /* Réussi : la compétence pose son bonus, à son nom — après le jet, qui ne
@@ -1924,11 +2081,13 @@ function roll(res: ServerResponse, url: URL, corps: any): void {
       joueur: joueur!.name,
       perso: perso.name,
       couleur: joueur!.color,
-      carac: carac.label,
-      code: carac.code ?? null,
+      carac: carac?.label ?? DE_SEUL,
+      code: carac?.code ?? null,
       de,
       bonus: fait.bonus,
       total: fait.total,
+      ...(faces !== 20 ? { faces } : {}),
+      ...(joueur!.decorDe ? { decor: joueur!.decorDe } : {}),
       ...(comp && nomComp ? { competence: { nom: nomComp, seuil: comp.seuil!, reussi: !!fait.reussi } } : {})
     })
   }
@@ -1937,7 +2096,7 @@ function roll(res: ServerResponse, url: URL, corps: any): void {
     playerName: joueur!.name,
     characterName: perso.name,
     color: joueur!.color,
-    label: nomComp ?? carac.label,
+    label: nomComp ?? nomDuJet(carac?.label ?? DE_SEUL, faces),
     die: de,
     total: fait.total,
     ...(fait.reussi != null ? { reussi: fait.reussi } : {})
@@ -1954,7 +2113,8 @@ function roll(res: ServerResponse, url: URL, corps: any): void {
     mod: fait.mod,
     lignes: fait.lignes,
     total: fait.total,
-    naturel: naturel(de),
+    naturel: naturel(de, faces),
+    faces,
     lance,
     /* Un jet de compétence : le verdict, et ce que la réussite apporte. */
     ...(comp
@@ -2004,6 +2164,38 @@ function ficheCompetence(sk: SkillSpec, stats: StatSpec[], valeur: number, chara
     /* Les utilisations par séance : null, sans limite. */
     usages: sk.usagesParSeance && sk.usagesParSeance > 0 ? { max: sk.usagesParSeance, restantes: restantes(sk, characterId)! } : null
   }
+}
+
+/**
+ * Le joueur montre une image de sa pochette sur l'écran de la table. Le
+ * téléphone n'envoie qu'un numéro : on revérifie que ce document est bien
+ * pour lui, sans quoi il montrerait la lettre du voisin.
+ */
+function montrerDocument(res: ServerResponse, url: URL, corps: any): void {
+  const ap = exige(res, url)
+  if (!ap) return
+  const joueur = players.getPlayer(ap.playerId)
+  const doc = poche.pochetteDe(ap.playerId).find((x) => x.id === Number(corps.id))
+  if (!joueur || !doc) return json(res, 404, { erreur: 'Ce document n’est plus dans ta pochette.' })
+  if (doc.item.kind !== 'image')
+    return json(res, 400, { erreur: 'Seule une image se montre à l’écran.' })
+  if (display.getState().frozen)
+    return json(res, 409, { erreur: 'Le maître du jeu a figé l’écran : réessaie dans un moment.' })
+  const ok = display.montrerDocument(doc.item.id, {
+    playerId: joueur.id,
+    nom: joueur.name,
+    couleur: joueur.color
+  })
+  if (!ok) return json(res, 409, { erreur: 'Cette image ne peut pas être montrée, ou l’est déjà.' })
+  json(res, 200, { ok: true })
+}
+
+/** Le joueur retire l'image qu'il montrait. */
+function retirerDocument(res: ServerResponse, url: URL): void {
+  const ap = exige(res, url)
+  if (!ap) return
+  display.retirerDocument(ap.playerId)
+  json(res, 200, { ok: true })
 }
 
 /** Le joueur montre une de ses compétences sur l'écran de la table. */
@@ -2348,6 +2540,15 @@ function diffuserPing(onde: MobilePing): void {
   for (const liste of flux.values()) {
     for (const { abonne } of liste) abonne.evenement(`event: ping\ndata: ${charge}\n\n`)
   }
+}
+
+/** Le décor de ses dés : il ne regarde que lui, deux joueurs peuvent avoir le même. */
+function decorerDes(res: ServerResponse, url: URL, corps: any): void {
+  const ap = exige(res, url)
+  if (!ap) return
+  players.decorerDes(ap.playerId, typeof corps.decor === 'string' ? corps.decor : null)
+  broadcast()
+  json(res, 200, { ok: true })
 }
 
 /** Sa couleur — celle de son pion et de son nom dans le journal. */

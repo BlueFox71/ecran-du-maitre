@@ -1,4 +1,5 @@
 /** Types partagés entre le processus principal, le préchargement et les interfaces. */
+import type { SourceAsset } from './constructionAssets'
 import type { DureeModif, Modif } from './modifs'
 import type { OutilChasse, OutilObjet } from './chasse'
 import type { FenetreChasse, ParoleObjet } from './parole'
@@ -607,6 +608,8 @@ export interface CampaignPlayer {
   name: string
   color: string | null
   characterId: number | null
+  /** Le décor de ses dés, « nuit/celeste/or » ; `null`, ils sont unis. */
+  decorDe?: string | null
 }
 
 /* ---------- Fiches de personnage : moteur de gabarits ---------- */
@@ -1351,8 +1354,24 @@ export interface Inventaire {
   ouvert: boolean
   /** Dans la Pochette : ils voient les images de ce qu'il tient, sans rien prendre. */
   enPochette: boolean
+  /** Le meuble du plan où il se trouve : on n'y pioche que le pion à côté. `null` : partout. */
+  meubleId: string | null
   /** Ce qui est passé par là depuis le lancement de l'app, le plus récent en dernier. */
   journal: { heure: string; texte: string }[]
+}
+
+/** Un meuble d'un plan de la séance, auquel relier un inventaire. */
+export interface MeubleDuPlan {
+  id: string
+  nom: string
+  /** Le nom du lieu dont le plan le porte, et l'image de ce plan. */
+  lieu: string
+  mapItemId: number | null
+  /** Son centre, en fractions du plan. */
+  x: number
+  y: number
+  /** Son image dans le catalogue ; `null` : elle n'y est plus. */
+  asset: { source: SourceAsset; fichier: string } | null
 }
 
 /* ---------- Jets de dés ---------- */
@@ -1414,6 +1433,8 @@ export interface ChoixReinit {
   mots: boolean
   /** Les lieux de la séance redeviennent « pas encore découverts », et le brouillard oublie ce qu'il a vu. */
   lieux: boolean
+  /** Les noms des pièces de la séance, écrits sur le plan des joueurs, de nouveau masqués. */
+  nomsPieces: boolean
   /** Portes, fenêtres et murs à abattre de la séance refermés ; les verrous préparés restent. */
   portes: boolean
   /** Les empreintes UV de la séance de nouveau cachées. */
@@ -1442,6 +1463,8 @@ export interface RollRequest {
   /** 'd100-under' compare au seuil ; 'd20-plus' ajoute le modificateur. */
   system: 'd100-under' | 'd20-plus'
   target: number
+  /** Un autre dé que le d20, en 'd20-plus' : 6 pour un d6. */
+  faces?: number
 }
 
 /**
@@ -1455,9 +1478,9 @@ export interface RollRecord extends RollRequest {
   /**
    * La carac du jet. Fournie avec `characterId`, le serveur refait le compte
    * lui-même — modificateur, bonus et malus — et use ceux qui se comptent en
-   * jets ; `target` est alors ignoré.
+   * jets ; `target` est alors ignoré. `null` : un dé seul, sans rien d'ajouté.
    */
-  caracKey?: string
+  caracKey?: string | null
   /** Le détail lu au journal, quand le compte en dit plus que « d20=14 +3 ». */
   detail?: string
   /** Un jet de compétence : la clé de la compétence, qui compte ses utilisations. */
@@ -2316,6 +2339,8 @@ export interface FenetreImage {
   largeur: number
   /** Largeur sur hauteur, pour que la fenêtre garde la forme de l'image. */
   ratio: number
+  /** Le joueur qui la montre depuis son téléphone ; absent, c'est le MJ. */
+  par?: { playerId: number; nom: string; couleur: string | null }
 }
 
 /** Ce que le MJ montre du doigt, en fraction de l'écran. */
@@ -2722,8 +2747,10 @@ export interface DeSurTable {
   /** Tout ce qui s'ajoute au dé : modificateur et bonus. */
   bonus: number
   total: number
-  /** Le nombre de faces, quand ce n'est pas un d20 (un jet de l'Aventure). */
+  /** Le nombre de faces, quand ce n'est pas un d20. */
   faces?: number
+  /** Le décor du dé, tel que le joueur l'a choisi ; absent, il est uni. */
+  decor?: string
   /** Un jet de l'Aventure WoW : il se montre à la manière du jeu, avec son verdict. */
   wow?: { dd: number | null; issue: 'crit' | 'ok' | 'ko' | null }
   /** Un jet de compétence : son nom, le seuil à atteindre, et le verdict. */

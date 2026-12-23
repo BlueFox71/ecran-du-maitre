@@ -1,25 +1,25 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { templateOf, useStore } from '../store'
 import { useEchap } from '../echap'
-import { D20 } from '../../shared/D20'
-import { IconDie } from './Icons'
-import { modificateur, signe } from '@shared/jet'
+import { IconDie, IconRouage } from './Icons'
+import { TapisDe } from './TapisDe'
+import { ouvrirParametres } from './parametres/registre'
+import { DE_SEUL, FACES_DES, modificateur, SANS_CARAC, signe } from '@shared/jet'
 import { bonusDuJet, sommeBonus } from '@shared/modifs'
 import { heureLocale } from '@shared/heure'
-import type { Character } from '@shared/types'
+import type { Character, Roll } from '@shared/types'
 
 /**
  * Le jet de dés du MJ, au Paravent.
  *
  * Le MJ choisit le dé, et s'il veut un PNJ de la séance et une de ses caracs ;
- * « Lancer » fait tirer l'application. Le résultat tombe dans le mini-écran
+ * « Lancer », ou le dé jeté à la souris, fait tirer l'application. Le résultat tombe dans le mini-écran
  * sous le formulaire — le même d20 qu'au téléphone et à la table — et **nulle
  * part ailleurs** : ni l'écran des joueurs ni les téléphones ne le voient.
  * Le jet va au journal, marqué MJ, et les statistiques ne le comptent jamais.
  */
 
-const FACES_MJ = [4, 6, 8, 10, 12, 20, 100]
 const CLE = 'paravent.jetMj'
 
 interface Choix {
@@ -32,7 +32,7 @@ const lireChoix = (): Choix => {
   try {
     const c = JSON.parse(localStorage.getItem(CLE) ?? '{}') as Partial<Choix>
     return {
-      faces: FACES_MJ.includes(Number(c.faces)) ? Number(c.faces) : 20,
+      faces: FACES_DES.includes(Number(c.faces)) ? Number(c.faces) : 20,
       pnjId: typeof c.pnjId === 'number' ? c.pnjId : null,
       caracKey: typeof c.caracKey === 'string' ? c.caracKey : null
     }
@@ -42,12 +42,12 @@ const lireChoix = (): Choix => {
 }
 
 interface Resultat {
+  /** Sa ligne au journal. */
+  id: number
   de: number
   bonus: number
   total: number
   faces: number
-  couleur: string | null
-  coup: number
 }
 
 /** Le bouton de la barre d'outils du Paravent. */
@@ -74,8 +74,9 @@ function FenetreJetMj({ onClose }: { onClose: () => void }): JSX.Element {
   const s = useStore()
   const [choix, setChoix] = useState<Choix>(lireChoix)
   const [res, setRes] = useState<Resultat | null>(null)
-  const [pose, setPose] = useState(false)
-  const [enVol, setEnVol] = useState(false)
+  /* Le dé roule : son résultat est connu, mais pas encore à dire. */
+  const [route, setRoute] = useState(false)
+  const jeterSeul = useRef<(() => void) | null>(null)
 
   useEchap(onClose)
   useEffect(() => localStorage.setItem(CLE, JSON.stringify(choix)), [choix])
@@ -84,7 +85,8 @@ function FenetreJetMj({ onClose }: { onClose: () => void }): JSX.Element {
   const pnjs = useMemo(() => s.characters.filter((c) => c.kind === 'pnj' && !c.horsJeu), [s.characters])
   const pnj: Character | null = pnjs.find((c) => c.id === choix.pnjId) ?? null
   const caracs = useMemo(() => templateOf(s, pnj)?.spec.stats ?? [], [s, pnj])
-  const carac = pnj ? caracs.find((c) => c.key === choix.caracKey) ?? caracs[0] ?? null : null
+  const deSeul = choix.caracKey === SANS_CARAC
+  const carac = pnj && !deSeul ? caracs.find((c) => c.key === choix.caracKey) ?? caracs[0] ?? null : null
 
   const bonusDe = (key: string): number => {
     if (!pnj) return 0
@@ -93,28 +95,38 @@ function FenetreJetMj({ onClose }: { onClose: () => void }): JSX.Element {
   }
   const bonus = carac ? bonusDe(carac.key) : 0
 
-  const lancer = async (): Promise<void> => {
-    if (enVol) return
-    setEnVol(true)
+  const tirer = async (): Promise<number> => {
+    setRoute(true)
+    setRes(null)
     try {
       const r = await window.jdr.rolls.mj(choix.faces, pnj?.id ?? null, carac?.key ?? null)
-      setPose(false)
-      setRes((avant) => ({
-        de: r.de,
-        bonus: r.bonus,
-        total: r.total,
-        faces: r.faces,
-        couleur: pnj?.color ?? null,
-        coup: (avant?.coup ?? 0) + 1
-      }))
-      await s.refreshRolls()
-      if (pnj?.data.modifs?.length) await s.refreshCharacters()
-    } finally {
-      setEnVol(false)
+      setRes({ id: r.roll.id, de: r.de, bonus: r.bonus, total: r.total, faces: r.faces })
+      void s.refreshRolls()
+      if (pnj?.data.modifs?.length) void s.refreshCharacters()
+      return r.de
+    } catch (e) {
+      setRoute(false)
+      s.toast((e as Error).message, true)
+      throw e
     }
   }
 
-  const derniers = s.rolls.filter((r) => r.mj).slice(0, 3)
+  /* À la corbeille du journal, d'où il se rappelle ; et s'il est encore sous les
+     yeux, le mini-écran l'oublie aussi. */
+  const retirer = async (id: number): Promise<void> => {
+    try {
+      await window.jdr.rolls.trash(id)
+      setRes((r) => (r?.id === id ? null : r))
+      await s.refreshRolls()
+    } catch (e) {
+      s.toast((e as Error).message, true)
+    }
+  }
+
+  /* La liste attend que le dé soit posé : elle dirait le résultat avant lui. */
+  const vus = useRef<Roll[]>([])
+  if (!route) vus.current = s.rolls.filter((r) => r.mj).slice(0, 3)
+  const derniers = vus.current
 
   return (
     <div className="scrim" onClick={onClose}>
@@ -128,18 +140,30 @@ function FenetreJetMj({ onClose }: { onClose: () => void }): JSX.Element {
         <header>
           <h3 id="jet-mj-titre">Jet de dés MJ</h3>
           <p className="jm-sous">Pour toi seul : jamais à l’écran des joueurs, hors statistiques.</p>
+          <button
+            className="pm-fermer jm-reglages"
+            title="Couleur et décor du dé — ouvre les Paramètres"
+            aria-label="Régler la couleur et le décor du dé"
+            onClick={() => ouvrirParametres('mj', 'mj.de')}
+          >
+            <IconRouage />
+          </button>
         </header>
         <div className="body">
           <div className="jr-bloc">
             <span className="eyebrow">Dé</span>
             <div className="jr-opts" role="radiogroup" aria-label="Dé">
-              {FACES_MJ.map((f) => (
+              {FACES_DES.map((f) => (
                 <label key={f} className="jr-opt">
                   <input
                     type="radio"
                     name="jm-de"
                     checked={choix.faces === f}
-                    onChange={() => setChoix((c) => ({ ...c, faces: f }))}
+                    disabled={route}
+                    onChange={() => {
+                      setChoix((c) => ({ ...c, faces: f }))
+                      setRes(null)
+                    }}
                   />
                   <span className="t">d{f}</span>
                 </label>
@@ -186,6 +210,15 @@ function FenetreJetMj({ onClose }: { onClose: () => void }): JSX.Element {
                       <b className="v">{signe(bonusDe(x.key))}</b>
                     </label>
                   ))}
+                  <label className="jr-opt" title="Le dé nu : ni modificateur, ni bonus, ni malus">
+                    <input
+                      type="radio"
+                      name="jm-carac"
+                      checked={deSeul}
+                      onChange={() => setChoix((c) => ({ ...c, caracKey: SANS_CARAC }))}
+                    />
+                    <span className="t">{DE_SEUL}</span>
+                  </label>
                 </div>
               )}
             </div>
@@ -195,54 +228,69 @@ function FenetreJetMj({ onClose }: { onClose: () => void }): JSX.Element {
             <span className="jm-formule">
               1d{choix.faces}
               {bonus ? ` ${signe(bonus)}` : ''}
-              {pnj && carac ? ` · ${pnj.name}, ${carac.code?.trim() || carac.label}` : ''}
+              {pnj ? ` · ${pnj.name}${carac ? `, ${carac.code?.trim() || carac.label}` : ''}` : ''}
             </span>
-            <button className="btn btn-c" onClick={() => void lancer()} disabled={enVol} autoFocus>
+            <button className="btn btn-c" onClick={() => jeterSeul.current?.()} aria-disabled={route} autoFocus>
               <IconDie />
               Lancer
             </button>
           </div>
 
-          {/* Le mini-écran : le dé tombe ici, et nulle part ailleurs. */}
-          <div className="jm-ecran" aria-live="polite">
+          {/* Le mini-écran : le dé attend là, y roule, s'y pose — et nulle part ailleurs. */}
+          <TapisDe
+            faces={choix.faces}
+            tire={res?.de ?? null}
+            couleur={pnj?.color}
+            seul={jeterSeul}
+            tirer={tirer}
+            onPose={() => setRoute(false)}
+          >
             {res ? (
-              <>
-                <div className={`jm-de c-${res.couleur ?? 'neutral'}${res.couleur ? '' : ' jm-or'}`}>
-                  <D20 key={res.coup} valeur={res.de} faces={res.faces} onPose={() => setPose(true)} />
-                </div>
-                <div className={`jm-total${pose ? ' on' : ''}`}>
-                  {res.bonus ? (
-                    <>
-                      <span className="num">
-                        {res.de} {signe(res.bonus)} =
-                      </span>{' '}
-                      <b className="num">{res.total}</b>
-                    </>
-                  ) : (
+              <div className={`jm-total${route ? '' : ' on'}`} aria-live="polite">
+                {res.bonus ? (
+                  <>
+                    <span className="num">
+                      {res.de} {signe(res.bonus)} =
+                    </span>{' '}
                     <b className="num">{res.total}</b>
-                  )}
-                  <small>d{res.faces}</small>
-                </div>
-              </>
-            ) : (
-              <p className="jm-attente">Choisis le dé, puis lance : il tombera ici.</p>
+                  </>
+                ) : (
+                  <b className="num">{res.total}</b>
+                )}
+                <small>d{res.faces}</small>
+              </div>
+            ) : route ? null : (
+              <p className="jm-attente">Attrape le dé avec la souris et lance-le, ou clique sur « Lancer ».</p>
             )}
-          </div>
+          </TapisDe>
 
-          {derniers.length ? (
-            <div className="jr-derniers">
-              <span className="eyebrow">Derniers jets MJ</span>
-              {derniers.map((r) => (
-                <div className={`jr-ligne c-${r.characterColor ?? 'neutral'}`} key={r.id}>
-                  <span className="h">{heureLocale(r.at)}</span>
-                  <span className="t" title={r.detail ?? ''}>
-                    {(r.characterName ? `${r.characterName} · ${r.label}` : r.label) + ' · ' + r.formula}
-                  </span>
-                  <b className="n">{r.result}</b>
-                </div>
-              ))}
-            </div>
-          ) : null}
+          {/* Toujours trois lignes : une de plus à l'arrivée du dé recentrait la fenêtre sous lui. */}
+          <div className="jr-derniers">
+            <span className="eyebrow">Derniers jets MJ</span>
+            {derniers.map((r) => (
+              <div className={`jr-ligne c-${r.characterColor ?? 'neutral'}`} key={r.id}>
+                <span className="h">{heureLocale(r.at)}</span>
+                <span className="t" title={r.detail ?? ''}>
+                  {(r.characterName ? `${r.characterName} · ${r.label}` : r.label) + ' · ' + r.formula}
+                </span>
+                <b className="n">{r.result}</b>
+                <button
+                  className="btn btn-sm"
+                  onClick={() => void retirer(r.id)}
+                  disabled={route}
+                  title="Supprimer ce jet — il reste dans la corbeille des Jets de dés"
+                  aria-label={`Supprimer ce jet : ${r.formula}, ${r.result}`}
+                >
+                  ✕
+                </button>
+              </div>
+            ))}
+            {Array.from({ length: 3 - derniers.length }, (_, i) => (
+              <div className="jr-ligne jm-vide" key={`vide${i}`} aria-hidden="true">
+                <span className="t">{i === 0 && !derniers.length ? 'Aucun jet pour l’instant.' : '\u00a0'}</span>
+              </div>
+            ))}
+          </div>
         </div>
         <footer>
           <button className="btn" onClick={onClose}>

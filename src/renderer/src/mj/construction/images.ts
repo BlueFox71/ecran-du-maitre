@@ -10,7 +10,7 @@ import type { AssetConstruction } from '@shared/constructionAssets'
 /** `'absent'` : l'image n'a pas pu se charger (fichier supprimé, illisible). */
 export type ImagesConstruction = Map<string, HTMLImageElement | 'absent'>
 
-export const urlAsset = (a: AssetConstruction): string =>
+export const urlAsset = (a: Pick<AssetConstruction, 'source' | 'fichier'>): string =>
   `jdr://construction/${a.source}/${a.fichier.split('/').map(encodeURIComponent).join('/')}`
 
 const enCours = new Map<string, Promise<void>>()

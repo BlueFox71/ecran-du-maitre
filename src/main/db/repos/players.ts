@@ -14,17 +14,25 @@
  */
 import { randomUUID } from 'node:crypto'
 import { activeCampaignId, getDb } from '../index'
+import { decorSur } from '@shared/decorDes'
 import type { CampaignPlayer } from '@shared/types'
 
 function toPlayer(r: any): CampaignPlayer {
-  return { id: r.id, uid: r.uid, name: r.name, color: r.color, characterId: r.character_id }
+  return {
+    id: r.id,
+    uid: r.uid,
+    name: r.name,
+    color: r.color,
+    characterId: r.character_id,
+    decorDe: decorSur(r.de_decor)
+  }
 }
 
 export function listPlayers(): CampaignPlayer[] {
   return (
     getDb()
       .prepare(
-        `SELECT id, uid, name, color, character_id FROM player
+        `SELECT id, uid, name, color, character_id, de_decor FROM player
           WHERE campaign_id = ? ORDER BY ord, id`
       )
       .all(activeCampaignId()) as any[]
@@ -32,7 +40,7 @@ export function listPlayers(): CampaignPlayer[] {
 }
 
 export function getPlayer(id: number): CampaignPlayer | null {
-  const r = getDb().prepare(`SELECT id, uid, name, color, character_id FROM player WHERE id = ?`).get(id)
+  const r = getDb().prepare(`SELECT id, uid, name, color, character_id, de_decor FROM player WHERE id = ?`).get(id)
   return r ? toPlayer(r) : null
 }
 
@@ -91,6 +99,11 @@ export function updatePlayer(
   getDb().prepare(`UPDATE player SET name = ?, color = ? WHERE id = ?`).run(nom, couleur, id)
   refleter(cur.characterId, nom, couleur)
   return getPlayer(id)
+}
+
+/** Le décor de ses dés ; ce qu'on ne reconnaît pas retombe sur l'uni. */
+export function decorerDes(id: number, decor: string | null): void {
+  getDb().prepare(`UPDATE player SET de_decor = ? WHERE id = ?`).run(decorSur(decor), id)
 }
 
 /**

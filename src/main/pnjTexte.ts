@@ -258,6 +258,8 @@ function chemins(lignes: Ligne[]): Map<number, string> {
 }
 
 let enCours = false
+/** Les fichiers des PNJ supprimés, le temps que la corbeille les prenne : ils ne font naître personne. */
+const enPartance = new Set<string>()
 
 /**
  * Accorde les PNJ et leurs fichiers, et fait naître ceux qu'un fichier neuf
@@ -330,8 +332,24 @@ export function synchroniserPnj(): number {
       }
     }
 
+    /* Un PNJ supprimé emporte son fichier, à la corbeille (on l'y retrouve).
+       Avant les naissances : sinon son fichier, resté là, passait pour un
+       fichier neuf et le PNJ renaissait aussitôt. */
+    const ids = new Set(lignes.map((l) => l.id))
+    for (const [id, prev] of Object.entries(avant)) {
+      if (ids.has(Number(id))) continue
+      const abs = absOf(prev.rel)
+      if (!existsSync(abs) || !insideRoot(abs)) continue
+      const cle = prev.rel.toLowerCase()
+      enPartance.add(cle)
+      void shell
+        .trashItem(abs)
+        .catch((e) => console.error('[pnj] fichier du PNJ supprimé laissé en place :', e))
+        .finally(() => enPartance.delete(cle))
+    }
+
     // Un fichier neuf dans un dossier « PNJ » : un PNJ naît dans sa séance.
-    const pris = new Set([...voulus.values()].map((r) => r.toLowerCase()))
+    const pris = new Set([...voulus.values(), ...enPartance].map((r) => r.toLowerCase()))
     const seances = db
       .prepare(`SELECT id, folder_rel AS base FROM game_session WHERE campaign_id = ? ORDER BY ord, id`)
       .all(cid) as { id: number; base: string | null }[]
@@ -367,15 +385,6 @@ export function synchroniserPnj(): number {
       }
     }
     if (nes) synchroniserPnjBientot()
-
-    // Un PNJ supprimé emporte son fichier, s'il n'a pas été retouché depuis.
-    const ids = new Set(lignes.map((l) => l.id))
-    for (const [id, prev] of Object.entries(avant)) {
-      if (ids.has(Number(id))) continue
-      const abs = absOf(prev.rel)
-      if (!existsSync(abs) || !insideRoot(abs)) continue
-      if (ecrire(lire(readFileSync(abs, 'utf8'), spec), spec) === prev.t) void shell.trashItem(abs).catch(() => {})
-    }
 
     const json = JSON.stringify(apres)
     if (json !== (reglages.tous()[CLE] ?? '')) reglages.poser(CLE, json)

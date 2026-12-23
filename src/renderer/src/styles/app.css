@@ -2962,6 +2962,17 @@ input[type='range']::-webkit-slider-thumb {
 .de:active:not(:disabled) {
   transform: translateY(1px);
 }
+.de-cent {
+  width: 110px;
+  height: 34px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--ground);
+  color: var(--text);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 14.5px;
+}
 .de-on {
   background: var(--brass-wash);
   border-color: var(--brass);
@@ -18149,37 +18160,108 @@ ul[data-type='taskList'] li[data-checked='true'] > div {
   height: 13px;
 }
 
-/* La fenêtre « Réinitialiser la séance » : une case par chose à remettre. */
-.reinit-seance {
-  width: min(460px, 100%);
+/* La fenêtre « Réinitialiser la séance » : quatre familles côte à côte, plutôt
+   qu'une longue liste de cases à dérouler. */
+.modal.reinit-seance {
+  width: min(840px, 100%);
+}
+.rs-raccourcis {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
 }
 .rs-intro {
-  margin: 0 0 8px;
-  font-size: 12.5px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.rs-groupes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.rs-groupe {
+  display: grid;
+  align-content: start;
+  padding-bottom: 5px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.rs-tete {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  margin-bottom: 5px;
+  background: var(--raised);
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  color: var(--text);
+  cursor: pointer;
+}
+.rs-compte {
+  margin-left: auto;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
   color: var(--text-dim);
 }
 .rs-case {
   display: flex;
   align-items: flex-start;
-  gap: 9px;
-  padding: 6px 4px;
-  border-radius: 4px;
+  gap: 10px;
+  padding: 6px 12px;
   cursor: pointer;
 }
 .rs-case:hover {
-  background: var(--surface);
+  background: var(--raised);
 }
+.rs-tete input,
 .rs-case input {
-  margin-top: 2px;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 1px 0 0;
 }
 .rs-case > span {
   display: grid;
   gap: 1px;
-  font-size: 12.5px;
+  min-width: 0;
+}
+.rs-case b {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.rs-case.on b {
+  color: var(--text);
+}
+.rs-portee {
+  padding: 0 6px;
+  border: 1px solid var(--brass-line);
+  border-radius: 99px;
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 500;
+  color: var(--brass-ink);
 }
 .rs-aide {
-  font-size: 11.5px;
-  color: var(--text-faint);
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.rs-bilan {
+  margin-right: auto;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+@media (max-width: 720px) {
+  .rs-groupes {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .hs-en-cours .hs-etat {
   color: var(--brass);
@@ -18699,6 +18781,227 @@ input.valeur-saisie:disabled {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+/* Où il se trouve : partout, ou dans un meuble du plan. */
+.inv-ou {
+  display: grid;
+  gap: 4px;
+}
+.inv-ou-ligne {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+/* Choisir l'objet du plan : la liste à gauche, le plan et son point à droite. */
+.modal.choix-plan {
+  width: min(1180px, 100%);
+  height: min(760px, 100%);
+}
+.choix-plan header .btn {
+  margin-left: auto;
+}
+.cp-corps {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(230px, 310px) minmax(0, 1fr);
+}
+.cp-gauche {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 0 0 12px;
+  border-right: 1px solid var(--line);
+}
+.cp-cherche {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 12px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--sunk);
+}
+.cp-cherche:focus-within {
+  border-color: var(--brass-line);
+}
+.cp-cherche svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.6;
+  color: var(--text-dim);
+}
+.cp-cherche input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+.cp-tri {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  margin-right: 12px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.cp-tri button {
+  height: 26px;
+  border-radius: 4px;
+  font-size: 12.5px;
+  color: var(--text-dim);
+}
+.cp-tri button:hover {
+  color: var(--text);
+}
+.cp-tri button[aria-checked='true'] {
+  background: var(--brass-wash);
+  color: var(--brass-ink);
+  font-weight: 600;
+}
+.cp-liste {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 12px 12px 0;
+}
+.cp-liste h4 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 7px 6px 5px;
+  background: var(--surface);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.cp-ligne {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 6px;
+  border-radius: 5px;
+  font-size: 13px;
+  text-align: left;
+  color: var(--text);
+}
+.cp-ligne.vu {
+  background: var(--raised);
+}
+.cp-ligne[aria-current] {
+  color: var(--brass-ink);
+}
+.cp-vig {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+}
+.cp-vig img {
+  max-width: 30px;
+  max-height: 30px;
+}
+.cp-nom {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cp-note {
+  flex: none;
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+.cp-droite {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+}
+.cp-lieu {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.cp-cadre {
+  flex: 1;
+  min-height: 0;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+/* Le plan entier, à ses proportions exactes : le point se place en fractions de lui. */
+.cp-plan {
+  position: relative;
+  width: min(100cqw, 100cqh * var(--ratio));
+  aspect-ratio: var(--ratio);
+}
+.cp-plan img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+}
+.cp-point {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: #e5261f;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+/* Une onde à chaque nouvel objet : l'œil trouve le point sans le chercher. */
+.cp-point::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  border: 3px solid #e5261f;
+  opacity: 0;
+  animation: cp-onde 0.7s ease-out;
+}
+@keyframes cp-onde {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(4.5);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cp-point::after {
+    animation: none;
+  }
+}
+.inv-ou-perdu {
+  margin: 0;
+  font-size: 12px;
+  color: var(--blood);
 }
 .inv-vue .obj-carte {
   position: relative;
@@ -19599,6 +19902,11 @@ input.valeur-saisie:disabled {
 }
 .pe-calques {
   left: 10px;
+}
+/* Les pastilles du plan : la même barre, dans le coin du haut. */
+.pe-calques.pe-pastilles {
+  top: 10px;
+  bottom: auto;
 }
 .pe-vue {
   right: 10px;
@@ -22303,6 +22611,29 @@ button.fdc-vig:hover {
   font-weight: 600;
   font-size: 18px;
 }
+/* La couleur du dé : le dé à gauche, les teintes à droite. */
+.pmj-de {
+  flex: 1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+  padding: 8px 4px 14px;
+}
+.pmj-de > .cd {
+  grid-column: 1 / -1;
+}
+.pmj-de-vue {
+  --d20-taille: 132px;
+  flex: none;
+}
+.pmj-de .couleurs {
+  gap: 9px;
+}
+.pmj-de .couleurs .pastille {
+  width: 24px;
+  height: 24px;
+}
 /* La ligne range ses commandes en flex : sans largeur, la grille s'y
    tasserait sur une seule colonne. */
 .pmj-avatars {
@@ -24967,6 +25298,17 @@ button.fdc-vig:hover {
 }
 .spx-menu button:hover {
   background: var(--sunk);
+}
+/* La barre de lecture, sous la ligne d'un son qui joue : son onde en bâtons. */
+.spx-lecture {
+  grid-column: 2 / -1;
+  margin-top: -2px;
+}
+.spx-lecture .batons {
+  height: 20px;
+}
+.spx-lecture .temps {
+  font-size: 10.5px;
 }
 .spx-pistes {
   display: grid;
@@ -29053,6 +29395,18 @@ button.at-titre:hover {
   cursor: pointer;
   font-size: 15px;
 }
+.ap-textes li.ap-edition {
+  display: grid;
+  gap: 6px;
+}
+.ap-edition textarea {
+  width: 100%;
+  resize: vertical;
+}
+.ap-edition-actions {
+  display: flex;
+  gap: 6px;
+}
 .ap-ajout {
   display: grid;
   gap: 6px;
@@ -30395,6 +30749,9 @@ button.at-titre:hover {
 .modal.jet-mj {
   width: min(540px, 94vw);
 }
+.jet-mj .jm-reglages {
+  margin-left: auto;
+}
 .jet-mj .jm-sous {
   margin: 2px 0 0;
   font-size: 12px;
@@ -30443,9 +30800,9 @@ button.at-titre:hover {
   position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  align-items: end;
-  height: 200px;
-  padding: 0 18px 14px;
+  align-items: center;
+  height: 230px;
+  padding: 0 18px;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -30455,11 +30812,9 @@ button.at-titre:hover {
   --d20-taille: 112px;
 }
 .jm-de {
+  position: relative;
+  z-index: 1;
   justify-self: end;
-}
-/* Sans PNJ, le dé reste en or : la classe c-neutral le grisait. */
-.jm-de.jm-or {
-  --pion-ring: #d8a94a;
 }
 .jm-total {
   align-self: center;
@@ -30492,16 +30847,39 @@ button.at-titre:hover {
   text-transform: uppercase;
   color: #9a8e76;
 }
-.jm-attente {
+/* Pleine ou vide, une ligne garde sa hauteur : la fenêtre ne bouge pas. */
+.jet-mj .jr-ligne {
+  min-height: 29px;
+}
+.jm-vide {
+  background: none;
+  box-shadow: none;
+}
+.jm-vide .t {
   grid-column: 1 / -1;
+  color: var(--text-faint);
+}
+.td-tirage-ligne {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.jm-attente {
   align-self: center;
   margin: 0;
-  text-align: center;
+  padding-left: 18px;
   font-size: 13px;
   color: #9a8e76;
 }
 /* Au journal : un jet du MJ se dit hors statistiques. */
 .jr-mj {
   font-size: 11px;
+  color: var(--text-faint);
+}
+
+/* Le rappel des gestes de sélection, au pied de la fenêtre de choix. */
+.cda-astuce {
+  margin-right: auto;
+  font-size: 12px;
   color: var(--text-faint);
 }

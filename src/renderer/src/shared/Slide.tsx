@@ -2756,6 +2756,10 @@ function FenetreSurEcran({
         }}
       >
         <img src={fenetre.url} alt={fenetre.title} draggable={false} />
+        {/* Montrée par un joueur : on dit qui, à sa couleur. */}
+        {fenetre.par ? (
+          <span className={`fen-par c-${fenetre.par.couleur ?? 'neutral'}`}>{fenetre.par.nom}</span>
+        ) : null}
 
         {mj && onFermer ? (
           <button

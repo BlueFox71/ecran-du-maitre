@@ -237,6 +237,11 @@ export function removeDoc(id: number): void {
   getDb().prepare(`DELETE FROM pochette WHERE id = ? AND session_id = ?`).run(id, activeSessionId())
 }
 
+/** Retirer cette image de la pochette de la séance, chez tout le monde. Le fichier reste. */
+export function retirerImage(itemId: number): void {
+  getDb().prepare(`DELETE FROM pochette WHERE item_id = ? AND session_id = ?`).run(itemId, activeSessionId())
+}
+
 /** Le donner à quelqu'un d'autre, ou le rendre à toute la table (`null`). */
 export function setDocPlayer(id: number, playerId: number | null): void {
   const db = getDb()

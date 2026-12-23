@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../../../store'
 import { AVATARS_MJ, urlPortraitMj } from '../../../../shared/avatarsMj'
-import { nomDuMj } from '@shared/reglages'
+import { DE_MJ_OR, nomDuMj } from '@shared/reglages'
+import { PION_COULEURS } from '@shared/types'
+import { D20 } from '../../../../shared/D20'
+import { ChoixDecor } from '../../../../shared/ChoixDecor'
 import { IconFolder } from '../../Icons'
 import type { Reglage } from '../registre'
 
@@ -125,8 +128,61 @@ export const reglages: Reglage[] = [
         </div>
       )
     }
+  },
+  {
+    id: 'mj.de',
+    rubrique: 'mj',
+    nom: 'Couleur et décor du dé',
+    aide: 'Celle de ton dé au « Jet de dés MJ ». Quand tu lances pour un PNJ qui a sa couleur, le dé prend la sienne et garde ton décor.',
+    mots: ['dé', 'dés', 'd20', 'teinte', 'jet', 'lancer', 'mj', 'matière', 'gravure', 'encre', 'pierre'],
+    pleine: true,
+    Cmd: CouleurDuDe
   }
 ]
+
+/** Les teintes des pions, ou n'importe quelle autre — et le dé qui la porte. */
+function CouleurDuDe(): JSX.Element {
+  const enregistree = useStore((s) => s.poste.mjDe)
+  const poserPoste = useStore((s) => s.poserPoste)
+  const decor = useStore((s) => s.poste.mjDeDecor)
+  /* Le nuancier envoie une couleur à chaque mouvement : on suit la main sans
+     attendre que chacune revienne de l'enregistrement. */
+  const [vue, setVue] = useState(enregistree)
+  useEffect(() => setVue(enregistree), [enregistree])
+  const poser = (hex: string): void => {
+    setVue(hex)
+    void poserPoste('mj.de', hex === DE_MJ_OR ? null : hex)
+  }
+  return (
+    <div className="pmj-de" style={{ ['--d20-couleur' as string]: vue }}>
+      <div className="pmj-de-vue">
+        <D20 valeur={14} decor={decor} vitrine />
+      </div>
+      <div className="couleurs" role="group" aria-label="Couleur du dé">
+        {PION_COULEURS.map((c) => (
+          <button
+            key={c.key}
+            type="button"
+            className="pastille"
+            style={{ ['--p' as string]: c.hex }}
+            aria-pressed={vue === c.hex}
+            aria-label={c.name}
+            title={c.hex === DE_MJ_OR ? `${c.name} — d’origine` : c.name}
+            onClick={() => poser(c.hex)}
+          />
+        ))}
+        <input
+          type="color"
+          value={vue}
+          aria-label="Une autre couleur"
+          title="Une autre couleur…"
+          onChange={(e) => poser(e.target.value.toLowerCase())}
+        />
+      </div>
+      <ChoixDecor decor={decor} onChoisir={(d) => void poserPoste('mj.de.decor', d)} />
+    </div>
+  )
+}
 
 /** Un champ de texte qui n'écrit qu'en sortant, ou sur Entrée. */
 function ChampTexte({

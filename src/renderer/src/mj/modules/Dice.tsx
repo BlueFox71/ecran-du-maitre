@@ -20,9 +20,10 @@ import {
   IconTrophee
 } from '../components/Icons'
 import { initials } from './Sheets'
-import { FACES, joueursDuJet, useSaisieJet, VALEURS } from './jet'
+import { FACES, joueursDuJet, useSaisieJet } from './jet'
+import { ValeurDe } from '../components/ValeurDe'
 import type { Character, Roll, StatsEcran, VisageStats } from '@shared/types'
-import { signe } from '@shared/jet'
+import { DE_SEUL, SANS_CARAC, signe } from '@shared/jet'
 import { heureLocale } from '@shared/heure'
 
 /**
@@ -45,10 +46,13 @@ export function Dice(): JSX.Element {
     caracs,
     caracKey,
     setCaracKey,
-    carac,
+    deSeul,
+    surQuoi,
     bonusDe,
     bonus,
     lignes,
+    faces,
+    setFaces,
     valeur,
     setValeur,
     pret,
@@ -129,51 +133,51 @@ export function Dice(): JSX.Element {
 
           <div className="bloc bloc-carac">
             <span className="eyebrow">Caractéristique</span>
-            {caracs.length === 0 ? (
-              <p className="rien">Ce gabarit n'a aucune caractéristique à quoi rapporter un jet.</p>
-            ) : (
-              <div className="choix-lig choix-carac" role="radiogroup" aria-label="Caractéristique">
-                {caracs.map((x) => (
-                  <label key={x.key} className="opt" title={x.label}>
-                    <input
-                      type="radio"
-                      name="jet-carac"
-                      checked={x.key === caracKey}
-                      onChange={() => setCaracKey(x.key)}
-                    />
-                    <span className="t">{x.code?.trim() || x.label}</span>
-                    <b className="v">{signe(bonusDe(x.key))}</b>
-                  </label>
-                ))}
-              </div>
-            )}
+            <div className="choix-lig choix-carac" role="radiogroup" aria-label="Caractéristique">
+              {caracs.map((x) => (
+                <label key={x.key} className="opt" title={x.label}>
+                  <input
+                    type="radio"
+                    name="jet-carac"
+                    checked={x.key === caracKey}
+                    onChange={() => setCaracKey(x.key)}
+                  />
+                  <span className="t">{x.code?.trim() || x.label}</span>
+                  <b className="v">{signe(bonusDe(x.key))}</b>
+                </label>
+              ))}
+              <label className="opt" title="Le dé nu : ni modificateur, ni bonus, ni malus">
+                <input
+                  type="radio"
+                  name="jet-carac"
+                  checked={deSeul}
+                  onChange={() => setCaracKey(SANS_CARAC)}
+                />
+                <span className="t">{DE_SEUL}</span>
+              </label>
+            </div>
           </div>
 
           <div className="bloc bloc-de">
-            <span className="eyebrow">Valeur du dé</span>
-            <div className="des" role="radiogroup" aria-label="Valeur du dé">
-              {VALEURS.map((v) => (
-                <button
-                  key={v}
-                  className={`de${v === valeur ? ' de-on' : ''}`}
-                  role="radio"
-                  aria-checked={v === valeur}
-                  onClick={() => setValeur(v === valeur ? null : v)}
-                >
-                  {v}
-                </button>
-              ))}
-            </div>
+            <ValeurDe
+              nom="jet-de"
+              faces={faces}
+              setFaces={setFaces}
+              valeur={valeur}
+              setValeur={setValeur}
+              classes={{ choix: 'choix-lig', option: 'opt', grille: 'des', case: 'de' }}
+            />
           </div>
 
           <div className="bloc bloc-fin">
             <p className="apercu">
               {pret ? (
                 <>
-                  <b>{perso!.player?.trim() || perso!.name}</b> · {carac!.code?.trim() || carac!.label}
+                  <b>{perso!.player?.trim() || perso!.name}</b> · {surQuoi}
                   <br />
                   <span className="som">
-                    {valeur} {signe(bonus)} = <b>{valeur! + bonus}</b>
+                    {deSeul ? null : `${valeur} ${signe(bonus)} = `}
+                    <b>{valeur! + bonus}</b>
                   </span>
                   {lignes.length ? (
                     <span className="dont">
@@ -816,7 +820,7 @@ function seanceDe(jets: JetLu[], m: Mesure): Seance | null {
     if (!meilleur || j.total > meilleur.total) meilleur = { total: j.total, qui: j.qui }
     if (!pire || j.total < pire.total) pire = { total: j.total, qui: j.qui }
     parQui.set(j.qui, [...(parQui.get(j.qui) ?? []), j.de])
-    parCarac.set(j.carac, (parCarac.get(j.carac) ?? 0) + 1)
+    if (j.carac !== DE_SEUL) parCarac.set(j.carac, (parCarac.get(j.carac) ?? 0) + 1)
     const t = Date.parse(j.at.replace(' ', 'T'))
     if (Number.isFinite(t)) instants.push(t)
   }
@@ -1371,8 +1375,9 @@ function RollRow({
   fresh: boolean
   onTrash: () => void
 }): JSX.Element {
-  /* Le dé nu se relit du total : c'est lui que le joueur a annoncé. */
-  const de = r.formula === '1d20' || r.mj ? r.result - (r.target ?? 0) : r.result
+  /* Le dé nu se relit du total : c'est lui que le joueur a annoncé. Un d100
+     « sous le seuil » n'ajoute rien, et lui n'est jamais « neutre ». */
+  const de = r.formula === '1d20' || r.mj || r.level === 'neutre' ? r.result - (r.target ?? 0) : r.result
   /* Un jet MJ dit son PNJ, jamais un joueur : il n'en a pas. */
   const qui = r.mj ? (r.characterName ? `MJ · ${r.characterName}` : null) : r.playerName?.trim() || r.characterName
   return (

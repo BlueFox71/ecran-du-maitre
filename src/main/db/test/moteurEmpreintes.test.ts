@@ -181,6 +181,38 @@ it('transposée à la pochette : un document pour toute la table, dans « Emprei
   expect(docs).toEqual([{ p: null, v: 1, o: onglets[0].id }])
 })
 
+const montrees = (item: number): number =>
+  (
+    getDb().prepare(`SELECT COUNT(*) AS n FROM pochette WHERE item_id = ? AND visible = 1`).get(item) as { n: number }
+  ).n
+
+it('révélée de nouveau, sa photo revient dans la pochette : recachée ou retirée entre-temps', () => {
+  const e = aDroite()
+  const photo = image('photo-1')
+  const transposee = (): boolean => moteur.deLaSeance().find((x) => x.id === e)!.transposee
+  moteur.transposerItem(e, photo)
+  expect(transposee()).toBe(true)
+
+  getDb().prepare(`UPDATE pochette SET visible = 0 WHERE item_id = ?`).run(photo)
+  expect(transposee()).toBe(false)
+  moteur.transposerItem(e, photo)
+  expect(montrees(photo)).toBe(1)
+
+  getDb().prepare(`DELETE FROM pochette WHERE item_id = ?`).run(photo)
+  expect(transposee()).toBe(false)
+  moteur.transposerItem(e, photo)
+  expect(montrees(photo)).toBe(1)
+})
+
+it('vue nette après floue, la nouvelle photo prend la place de l’ancienne', () => {
+  const e = aDroite()
+  const floue = image('photo-floue')
+  const nette = image('photo-nette')
+  moteur.transposerItem(e, floue)
+  moteur.transposerItem(e, nette)
+  expect([montrees(floue), montrees(nette)]).toEqual([0, 1])
+})
+
 it('le numéro et la pièce de la photo', () => {
   const e = aDroite()
   expect(moteur.numero(e)).toEqual({ photo: 1, piece: 'Salle' })

@@ -174,7 +174,7 @@ export function duLieu(placeId: number | null): EmpreinteMj[] {
     url: repo.imageDe(e.imageItemId),
     piece: pieceDuPoint(plan, e.x, e.y),
     enAttente: attente.has(e.id),
-    transposee: repo.imageTransposee(e.id) != null,
+    transposee: repo.photoMontree(e.id),
     taille: TAILLE_EMPREINTE_M / repo.metresDe(plan)
   }))
 }
@@ -190,7 +190,7 @@ export function deLaSeance(): EmpreinteDeSeance[] {
       url: repo.imageDe(e.imageItemId),
       piece: pieceDuPoint(p.id, e.x, e.y),
       enAttente: attente.has(e.id),
-      transposee: repo.imageTransposee(e.id) != null,
+      transposee: repo.photoMontree(e.id),
       taille: TAILLE_EMPREINTE_M / repo.metresDe(p.id),
       plan: p.name
     }))
@@ -218,10 +218,13 @@ export function numero(id: number): { photo: number; piece: string } | null {
 /**
  * La photo d'une empreinte, déjà écrite dans la bibliothèque, part dans la
  * pochette : à toute la table, dans l'onglet « Empreintes UV ». Une empreinte
- * n'y va qu'une fois ; rend `false` si elle y était déjà.
+ * n'y a qu'une photo : la même se remontre, une nouvelle (vue nette après
+ * floue) prend la place de l'ancienne.
  */
 export function transposerItem(id: number, itemId: number): boolean {
-  if (!repo.getEmpreinte(id) || repo.imageTransposee(id) != null) return false
+  if (!repo.getEmpreinte(id)) return false
+  const avant = repo.imageTransposee(id)
+  if (avant != null && avant !== itemId) pochette.retirerImage(avant)
   pochette.donnerATable(itemId, pochette.ongletEmpreintes())
   repo.marquerTransposee(id, itemId)
   return true

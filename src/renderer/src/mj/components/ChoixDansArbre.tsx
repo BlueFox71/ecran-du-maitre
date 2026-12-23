@@ -59,8 +59,10 @@ export function ChoixDansArbre({
   /** Si vrai, un bouton de détachement en pied de fenêtre. */
   detacher?: boolean
   /**
-   * Choisir plusieurs fichiers d'un coup : chaque clic coche ou décoche, et
-   * « Ajouter » les rend tous, dans l'ordre où on les a cochés.
+   * Choisir plusieurs fichiers d'un coup, comme dans l'Explorateur : un clic
+   * n'en garde qu'un, Ctrl+clic (ou la case) en ajoute ou en retire un,
+   * Maj+clic prend tout l'intervalle depuis le dernier cliqué. « Ajouter »
+   * les rend tous, dans l'ordre où on les a cochés.
    */
   plusieurs?: (ids: number[]) => void
   /** Ceux qui sont déjà là : marqués comme tels, on ne les coche pas. */
@@ -78,6 +80,24 @@ export function ChoixDansArbre({
   const [coches, setCoches] = useState<number[]>([])
   const cocher = (id: number): void =>
     setCoches((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]))
+  /** Le dernier cliqué sans Maj : le départ d'un Maj+clic. */
+  const [ancre, setAncre] = useState<number | null>(null)
+  /* Les fichiers dans l'ordre où ils s'affichent, pour l'intervalle d'un Maj+clic. */
+  const ordre: number[] = []
+  const choisirAuClic = (id: number, e: React.MouseEvent): void => {
+    const surLaCase = (e.target as HTMLElement).classList.contains('cda-case')
+    if (e.shiftKey && ancre !== null && ordre.includes(ancre)) {
+      const [a, b] = [ordre.indexOf(ancre), ordre.indexOf(id)].sort((x, y) => x - y)
+      const plage = ordre.slice(a, b + 1).filter((x) => !deja.includes(x))
+      /* Avec Ctrl, l'intervalle s'ajoute à ce qui était déjà coché. */
+      setCoches((c) => (e.ctrlKey || e.metaKey ? [...c, ...plage.filter((x) => !c.includes(x))] : plage))
+      return
+    }
+    setAncre(id)
+    if (deja.includes(id)) return
+    if (e.ctrlKey || e.metaKey || surLaCase) cocher(id)
+    else setCoches([id])
+  }
   /* Deux dossiers ouverts d'emblée : celui du fichier déjà attaché — on voit
      son choix actuel —, et celui de la séance, où l'on range ce qu'on prépare
      pour elle. */
@@ -126,16 +146,17 @@ export function ChoixDansArbre({
 
   const ligne = (i: UiItem): JSX.Element => {
     const la = deja.includes(i.id)
+    ordre.push(i.id)
     return (
       <button
         key={i.id}
         className={`doc-row${(apercu ? vu : courant) === i.id ? ' on' : ''}${
           plusieurs && coches.includes(i.id) ? ' coche' : ''
         }`}
-        onClick={() => {
+        onClick={(e) => {
           if (plusieurs) {
             setVu(i.id)
-            if (!la) cocher(i.id)
+            choisirAuClic(i.id, e)
           } else if (apercu) setVu(i.id)
           else onPick?.(i.id)
         }}
@@ -322,6 +343,7 @@ export function ChoixDansArbre({
         </div>
 
         <footer>
+          {plusieurs ? <span className="cda-astuce">Ctrl+clic : en prendre plusieurs · Maj+clic : toute une suite</span> : null}
           {detacher && courant !== null ? (
             <button className="btn btn-ghost" onClick={() => onPick?.(null)}>
               Détacher

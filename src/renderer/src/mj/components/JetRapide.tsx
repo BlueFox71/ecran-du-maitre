@@ -1,7 +1,8 @@
 import { useStore } from '../store'
-import { joueursDuJet, useSaisieJet, VALEURS } from '../modules/jet'
+import { joueursDuJet, useSaisieJet } from '../modules/jet'
 import { IconTrash } from './Icons'
-import { signe } from '@shared/jet'
+import { ValeurDe } from './ValeurDe'
+import { DE_SEUL, SANS_CARAC, signe } from '@shared/jet'
 import { heureLocale } from '@shared/heure'
 
 /**
@@ -21,10 +22,13 @@ export function JetRapide(): JSX.Element {
     caracs,
     caracKey,
     setCaracKey,
-    carac,
+    deSeul,
+    surQuoi,
     bonusDe,
     bonus,
     lignes,
+    faces,
+    setFaces,
     valeur,
     setValeur,
     pret,
@@ -68,48 +72,48 @@ export function JetRapide(): JSX.Element {
 
       <div className="jr-bloc">
         <span className="eyebrow">Caractéristique</span>
-        {caracs.length === 0 ? (
-          <p className="rien">Ce gabarit n'a aucune caractéristique.</p>
-        ) : (
-          <div className="jr-opts jr-caracs" role="radiogroup" aria-label="Caractéristique">
-            {caracs.map((x) => (
-              <label key={x.key} className="jr-opt" title={x.label}>
-                <input
-                  type="radio"
-                  name="jr-carac"
-                  checked={x.key === caracKey}
-                  onChange={() => setCaracKey(x.key)}
-                />
-                <span className="t">{x.code?.trim() || x.label}</span>
-                <b className="v">{signe(bonusDe(x.key))}</b>
-              </label>
-            ))}
-          </div>
-        )}
+        <div className="jr-opts jr-caracs" role="radiogroup" aria-label="Caractéristique">
+          {caracs.map((x) => (
+            <label key={x.key} className="jr-opt" title={x.label}>
+              <input
+                type="radio"
+                name="jr-carac"
+                checked={x.key === caracKey}
+                onChange={() => setCaracKey(x.key)}
+              />
+              <span className="t">{x.code?.trim() || x.label}</span>
+              <b className="v">{signe(bonusDe(x.key))}</b>
+            </label>
+          ))}
+          <label className="jr-opt" title="Le dé nu : ni modificateur, ni bonus, ni malus">
+            <input
+              type="radio"
+              name="jr-carac"
+              checked={deSeul}
+              onChange={() => setCaracKey(SANS_CARAC)}
+            />
+            <span className="t">{DE_SEUL}</span>
+          </label>
+        </div>
       </div>
 
       <div className="jr-bloc">
-        <span className="eyebrow">Valeur du dé</span>
-        <div className="jr-des" role="radiogroup" aria-label="Valeur du dé">
-          {VALEURS.map((v) => (
-            <button
-              key={v}
-              className={`jr-de${v === valeur ? ' de-on' : ''}`}
-              role="radio"
-              aria-checked={v === valeur}
-              onClick={() => setValeur(v === valeur ? null : v)}
-            >
-              {v}
-            </button>
-          ))}
-        </div>
+        <ValeurDe
+          nom="jr-de"
+          faces={faces}
+          setFaces={setFaces}
+          valeur={valeur}
+          setValeur={setValeur}
+          classes={{ choix: 'jr-opts', option: 'jr-opt', grille: 'jr-des', case: 'jr-de' }}
+        />
       </div>
 
       <div className="jr-fin">
         <p className="jr-som">
           {pret ? (
             <>
-              {valeur} {signe(bonus)} = <b>{total}</b>
+              {deSeul ? null : `${valeur} ${signe(bonus)} = `}
+              <b>{total}</b>
               {lignes.length ? (
                 <span className="dont" title={lignes.map((l) => `${signe(l.valeur)} ${l.raison}`).join(' · ')}>
                   {' '}
@@ -128,7 +132,7 @@ export function JetRapide(): JSX.Element {
             /* On ne voit pas le journal d'ici : le message est la seule preuve
                que la ligne est bien partie. */
             const qui = perso?.player?.trim() || perso?.name
-            const dit = `${qui} · ${carac?.code?.trim() || carac?.label} · ${total}`
+            const dit = `${qui} · ${surQuoi} · ${total}`
             if (await enregistrer()) s.toast(`Jet noté — ${dit}`)
           }}
         >

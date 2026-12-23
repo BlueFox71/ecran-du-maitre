@@ -11,7 +11,9 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { naturel, signe } from '@shared/jet'
+import { lireDecor } from '@shared/decorDes'
 import { D20 } from '../shared/D20'
+import { preparerMatiere } from '../shared/matieres'
 import { ErreurCopiable } from '../shared/BoutonCopier'
 import {
   API,
@@ -29,6 +31,7 @@ export function Competences({
   caracs,
   jeton,
   couleur,
+  decor,
   montree,
   spectateur
 }: {
@@ -36,6 +39,8 @@ export function Competences({
   caracs: Carac[]
   jeton: string
   couleur: string | null
+  /** Le décor de ses dés. */
+  decor?: string | null
   /** La compétence qu'il montre à la table, par sa clé. */
   montree: string | null
   spectateur: boolean
@@ -98,30 +103,34 @@ export function Competences({
           const cx = x.caracKey ? caracs.find((k) => k.key === x.caracKey) : undefined
           return (
             <article className="m-cpt-carte" key={x.key}>
-              {x.image ? (
-                <img className="m-cpt-img" src={API + x.image} alt="" draggable={false} />
-              ) : (
-                <div className="m-cpt-img m-cpt-sans" aria-hidden="true">
-                  {x.label.slice(0, 1)}
-                </div>
-              )}
-              <div className="m-cpt-corps">
-                <h3>{x.label}</h3>
-                {cx && x.seuil != null ? (
-                  <div className="m-cpt-pastilles">
-                    <span className="m-cpt-pastille">
-                      {cx.code ?? cx.label} {signe(bonusDe(cx))}
-                    </span>
-                    <span className="m-cpt-pastille or">Réussi sur {x.seuil}+</span>
-                    {x.usages ? (
-                      <span className={`m-cpt-pastille${x.usages.restantes <= 0 ? ' epuisee' : ''}`}>
-                        {x.usages.restantes <= 0
-                          ? 'Plus d’utilisation cette séance'
-                          : `${x.usages.restantes} utilisation${x.usages.restantes > 1 ? 's' : ''} restante${x.usages.restantes > 1 ? 's' : ''} sur ${x.usages.max}`}
-                      </span>
-                    ) : null}
+              <div className="m-cpt-tete">
+                {x.image ? (
+                  <img className="m-cpt-img" src={API + x.image} alt="" draggable={false} />
+                ) : (
+                  <div className="m-cpt-img m-cpt-sans" aria-hidden="true">
+                    {x.label.slice(0, 1)}
                   </div>
-                ) : null}
+                )}
+                <div className="m-cpt-titre">
+                  <h3>{x.label}</h3>
+                  {cx && x.seuil != null ? (
+                    <div className="m-cpt-pastilles">
+                      <span className="m-cpt-pastille">
+                        {cx.code ?? cx.label} {signe(bonusDe(cx))}
+                      </span>
+                      <span className="m-cpt-pastille or">Réussi sur {x.seuil}+</span>
+                      {x.usages ? (
+                        <span className={`m-cpt-pastille${x.usages.restantes <= 0 ? ' epuisee' : ''}`}>
+                          {x.usages.restantes <= 0
+                            ? 'Plus d’utilisation cette séance'
+                            : `${x.usages.restantes} utilisation${x.usages.restantes > 1 ? 's' : ''} restante${x.usages.restantes > 1 ? 's' : ''} sur ${x.usages.max}`}
+                        </span>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+              <div className="m-cpt-corps">
                 {x.description ? <p>{x.description}</p> : null}
                 {x.effet ? (
                   <div className="m-cpt-effet">
@@ -161,11 +170,11 @@ export function Competences({
         <div className="m-cpt-gestes">
           {seLance ? (
             <button className="m-btn m-btn-brass" onClick={() => setEnJet(c)} disabled={epuisee}>
-              {epuisee ? 'Plus d’utilisation cette séance' : 'Utiliser cette compétence'}
+              {epuisee ? 'Épuisée' : 'Utiliser'}
             </button>
           ) : null}
           <button className="m-btn" disabled={envoi} onClick={() => void montrer()}>
-            {estMontree ? 'La retirer de l’écran' : 'L’afficher à l’écran'}
+            {estMontree ? 'Retirer de l’écran' : 'Afficher à l’écran'}
           </button>
         </div>
       ) : null}
@@ -177,6 +186,7 @@ export function Competences({
           carac={caracs.find((x) => x.key === enJet.caracKey) ?? null}
           jeton={jeton}
           couleur={couleur}
+          decor={decor}
           onClose={() => setEnJet(null)}
         />
       ) : null}
@@ -203,12 +213,15 @@ function JetCompetence({
   carac,
   jeton,
   couleur,
+  decor,
   onClose
 }: {
   comp: Comp
   carac: Carac | null
   jeton: string
   couleur: string | null
+  /** Le décor de ses dés. */
+  decor?: string | null
   onClose: () => void
 }): JSX.Element {
   const [de, setDe] = useState<number | null>(null)
@@ -218,6 +231,8 @@ function JetCompetence({
   const [issue, setIssue] = useState<Issue | null>(null)
   /* Le dé lancé tombe d'abord ; le verdict attend qu'il soit posé. */
   const [pose, setPose] = useState(false)
+  /* La pierre du dé se peint d'avance : au lancer, elle est prête. */
+  useEffect(() => preparerMatiere(20, lireDecor(decor)), [decor])
 
   const bonus = carac ? bonusDe(carac) : 0
   const seuil = comp.seuil ?? 0
@@ -284,7 +299,7 @@ function JetCompetence({
 
       {issue ? (
         <div className="m-cpt-issue">
-          {issue.lance ? <D20 valeur={issue.fait.de} onPose={() => setPose(true)} /> : null}
+          {issue.lance ? <D20 valeur={issue.fait.de} decor={decor} onPose={() => setPose(true)} /> : null}
           <div className={`m-cpt-calcul${pose ? ' vu' : ''}`}>
             <span>
               dé {issue.fait.de} {signe(issue.fait.bonus)} {carac?.code ?? ''}

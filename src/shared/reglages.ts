@@ -17,6 +17,7 @@
  * si bien qu'un défaut n'est jamais écrit deux fois — et qu'un réglage jamais
  * posé se comporte exactement comme avant qu'il existe.
  */
+import { decorSur } from '@shared/decorDes'
 import { OUVERTURE_REGARD } from '@shared/types'
 import { LARGEUR_DEFAUT } from '@shared/ouvertures'
 import type { Transition } from '@shared/types'
@@ -152,6 +153,10 @@ export interface ReglagesPoste {
    * `null`, un dé.
    */
   mjImage: string | null
+  /** La couleur de son dé, au jet de dés MJ : « #d8a94a », l'or, par défaut. */
+  mjDe: string
+  /** Son décor, « nuit/celeste/or » — voir `@shared/decorDes` ; `null`, il est uni. */
+  mjDeDecor: string | null
   /** Les entrées de « Matière » masquées dans le rail (menu Affichage). */
   railMasques: MatiereRail[]
   /** Le dossier « Application » du jeu World of Warcraft ; null, on le cherche. */
@@ -166,7 +171,12 @@ export const MATIERES_RAIL = [
 ] as const
 export type MatiereRail = (typeof MATIERES_RAIL)[number]['id']
 
+/** Le dé du MJ, tant qu'il n'a pas choisi : l'or. */
+export const DE_MJ_OR = '#d8a94a'
+
 export const POSTE_DEFAUT: ReglagesPoste = {
+  mjDe: DE_MJ_OR,
+  mjDeDecor: null,
   theme: 'sombre',
   rouvrir: true,
   vignette: 154,
@@ -197,6 +207,8 @@ export function lirePoste(b: Brut): ReglagesPoste {
     mjPrenom: b['mj.prenom']?.trim() ?? '',
     mjNom: b['mj.nom']?.trim() ?? '',
     mjImage: /^(avatar:[a-z-]+|jdr:\/\/profil\/.+)$/.test(b['mj.image'] ?? '') ? b['mj.image'] : null,
+    mjDe: /^#[0-9a-f]{6}$/i.test(b['mj.de'] ?? '') ? b['mj.de']!.toLowerCase() : DE_MJ_OR,
+    mjDeDecor: decorSur(b['mj.de.decor']),
     railMasques: (b['rail.masques'] ?? '')
       .split(',')
       .filter((x): x is MatiereRail => MATIERES_RAIL.some((m) => m.id === x)),
