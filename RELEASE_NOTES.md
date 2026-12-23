@@ -1,15 +1,27 @@
-<!-- version: 1.18.1 -->
+<!-- version: 1.19.0 -->
 ### Nouveautés
-- **La lampe UV et ses empreintes.** En mode plan, dans le volet Objets et PNJ, le bloc « Lampe UV » te laisse cacher des empreintes dans le plan (mains, pieds nus, griffures, traînées…), à choisir dans une galerie de 30 images. Quand le faisceau allumé de la lampe UV d’un joueur passe dessus, tu es prévenu ; selon son jet, tu choisis **Ne pas montrer**, **Flou** ou **Net**. Révélée, l’empreinte s’affiche sur l’écran de la table et sur le plan du téléphone, dans le faisceau violet de la lampe.
-- **La lampe UV est un outil de chasse** : choisis « Lampe UV » dans la fiche d’un objet, ou crée-la depuis la page Outils de chasse. Le joueur la trouve dans « Mes objets » sur son téléphone et l’allume comme les autres appareils.
-- **Chaque empreinte révélée est photographiée** : au Flou ou au Net, la photo part d’elle-même dans la pochette de toute la table, dans un onglet « Empreintes UV », avec son numéro et la pièce où elle a été trouvée. Au Paravent, la case « Empreintes UV » d’Affichage te montre aussi celles encore cachées.
-- **Un point de départ et des passages entre plans.** En mode plan, pose le départ d’un plan et des passages vers un autre (l’escalier du sous-sol). Au Paravent, « Au départ » ou « Tout le groupe au départ » y place les joueurs ; un joueur qui amène son pion sur un passage choisit d’y aller depuis son téléphone, et tu en es prévenu.
-- **Les joueurs posent et ramassent n’importe quel objet** depuis leur téléphone, plus seulement les outils de chasse : tout objet découvert et posé sur le plan se ramasse à portée de main (jamais à travers un mur), et chaque affaire se pose par terre. Tu es prévenu de chaque geste.
-- **Rejoindre la table depuis un PC.** Sans QR code à scanner, la page des joueurs demande le code d’invitation, que tu trouves dans l’onglet Portables ; un bouton y copie aussi le lien d’accès complet, à coller dans le navigateur.
+- **Les dés en 3D, à lancer soi-même.** Du d4 au d100, avec ou sans caractéristique : on lance le dé au doigt sur le téléphone, à la souris sur le PC. Chaque joueur décore les siens (matière, gravure, encre) avec le pinceau de l’onglet Jet ; les tiens se règlent dans Paramètres › Le maître du jeu.
+- **Tes propres jets.** Au Paravent, lance un dé pour toi ou pour un PNJ de la séance, avec sa caractéristique. Les joueurs ne le voient jamais.
+- **Les tables de dés.** Prépare tes tables de tirage dans les Paramètres, séance par séance, et tire dessus depuis l’onglet Tables du Paravent.
+- **Les fiches de compétence.** Une compétence a maintenant une image, une description, un effet, un jet à réussir et un nombre d’utilisations par séance. Le joueur l’utilise depuis son téléphone, ou la montre à l’écran ; une réussite peut lui donner un bonus.
+- **Donner un objet à un autre joueur.** Quand deux pions sont côte à côte, la page Sac propose « Donner à … ». L’autre accepte ou refuse sur son appareil, et l’objet passe dans ses poches s’il a la place.
+- **Un inventaire à un endroit du plan.** Relie-le à un objet de la construction (le camion, un coffre…) : les joueurs n’y ont accès que lorsque leur pion est à côté.
+- **« À ne pas oublier ».** En bas de la page Sac, les joueurs retrouvent les objets découverts et laissés ailleurs, avec leur endroit. Les objets encore cachés n’y figurent pas.
+- **Montrer une image à la table.** Depuis sa pochette, un joueur peut afficher une image sur l’écran des joueurs.
+- **Le pion se mène aux flèches**, sur le téléphone, au Paravent et dans la construction du plan.
+- **Les bruitages de la table** : le dé qui tombe, les portes, les pas des pions. La démarche (talons, bottes, griffes…) se choisit au clic droit sur le pion.
+- **Le mur à abattre.** Pose-le dans la construction : les joueurs ne voient qu’un mur, jusqu’à ce que tu l’ouvres.
+- **Déplacer les meubles en pleine séance**, avec le bouton « Meubles » du Paravent.
+- **L’horloge et le décompte du Nouvel An.** L’heure peut s’afficher sur l’écran des joueurs. Le 31 décembre, le décompte de minuit se lance tout seul, avec les photos et musiques du dossier « Décompte » de ta campagne. « Essayer » le joue en avance.
 
 ### Améliorations
-- **Le pion se déplace sans à-coups sur les PC et tablettes modestes** : l’ombre du plan se calcule bien plus vite, et sa partie la plus lourde passe par la carte graphique. L’écran de la table et le Paravent en profitent aussi.
-- « L’atelier » s’appelle désormais la **construction** du plan, partout dans l’application.
+- **La fiche de campagne suit les séances** : la modifier vaut pour la séance ouverte et les suivantes, les précédentes gardent la leur.
+- **Réinitialiser la séance** propose plus de choix : tirages des tables, jets du MJ, noms des pièces.
+- **Sur tablette**, la page Pion et les inventaires profitent de toute la largeur.
+- **Le panneau des sons** montre où en est chaque son, et règle le volume de ceux joués une seule fois.
+- **Un bouton pour copier une erreur**, prête à être envoyée.
 
 ### Corrections
-- **Chaque séance a ses propres documents annexes** : une nouvelle séance n’hérite plus de ceux de la précédente. Tes séances existantes gardent les leurs, et une séance dupliquée emporte les siens.
+- Changer de plan puis revenir n’efface plus les zones déjà découvertes.
+- La photo d’une empreinte révélée arrive bien dans la pochette, même après un changement de Flou à Net.
+- Un PNJ supprimé ne réapparaît plus.
