@@ -2881,7 +2881,10 @@ export interface MobileInfo {
   url: string | null
   /** L'adresse avec son code d'invitation, celle que porte le QR : à copier pour un PC. */
   lien: string | null
+  /** Le port ouvert — celui des paramètres, ou un port de secours. */
   port: number
+  /** Celui des paramètres. Différent de `port` : il était pris, ou réservé par Windows. */
+  portVoulu: number
   /** L'accès est-il ouvert — il le reste tant que le projet l'est. */
   inviteOpen: boolean
   /** L'image du code, fabriquée une fois et gardée. */

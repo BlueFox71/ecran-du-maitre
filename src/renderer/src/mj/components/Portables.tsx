@@ -90,6 +90,12 @@ export function Portables(): JSX.Element {
       )}
 
       {info.url ? <div className="pt-url">{info.url.replace('http://', '')}</div> : null}
+      {info.port !== info.portVoulu ? (
+        <p className="pt-alerte">
+          Le port {info.portVoulu} est pris ou réservé par Windows : l’accès passe par le <b>{info.port}</b>.
+          Un téléphone qui ne se connecte plus doit rescanner le code. S’il est refusé, vide les appareils.
+        </p>
+      ) : null}
       {/* Le code que demande un appareil arrivé sans QR : à dicter. */}
       {info.lien ? (
         <div className="pt-url">

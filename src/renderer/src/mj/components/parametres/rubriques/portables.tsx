@@ -63,7 +63,7 @@ export const reglages: Reglage[] = [
     id: 'portable.port',
     rubrique: 'portables',
     nom: 'Port du serveur',
-    aide: 'Un port déjà pris par un autre logiciel se change ici. Les téléphones devront viser la nouvelle adresse.',
+    aide: 'S’il est pris par un autre logiciel ou réservé par Windows, l’application en ouvre un autre toute seule. En le changeant ici, les téléphones devront viser la nouvelle adresse.',
     mots: ['réseau', 'serveur', 'numéro', 'pare-feu'],
     Cmd: function Port() {
       const s = useStore()

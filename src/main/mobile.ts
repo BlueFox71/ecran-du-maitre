@@ -27,6 +27,7 @@ import { activeCampaignId, activeSessionId, getDb, isDbOpen } from './db'
 import { absOf, insideRoot } from './library'
 import { copieReduite, mediaUrl, vignettesDir } from './vault'
 import { plageDemandee } from './plage'
+import { PORTS_SECOURS, ecouterPremier } from './ports'
 import * as chars from './db/repos/characters'
 import * as players from './db/repos/players'
 import { addPion, listPionsVus, movePion, tournerPion } from './db/repos/pions'
@@ -78,7 +79,10 @@ import type { SkillSpec, StatSpec, EchellePlan, CadreCarre, MobileInfo, MobileDe
  * au lieu de condamner les portables pour la soirée.
  */
 const reglages = (): ReglagesPoste => lirePoste(carnet.reglagesPoste())
-const PORT = (): number => reglages().port
+const PORT_VOULU = (): number => reglages().port
+/** Celui qui s'est vraiment ouvert : un port de secours, si le voulu se refuse. */
+let portOuvert: number | null = null
+const PORT = (): number => portOuvert ?? PORT_VOULU()
 /** Deux appareils par joueur par défaut : le portable et la tablette, pas la maisonnée. */
 const MAX_APPAREILS = (): number => reglages().appareils
 /** On dit « il déplace son pion » encore cinq secondes après son dernier geste. */
@@ -314,6 +318,7 @@ export function info(): MobileInfo {
     url: base,
     lien: base && invite ? `${base}/?i=${invite}` : null,
     port: PORT(),
+    portVoulu: PORT_VOULU(),
     inviteOpen: invite !== null,
     qr: qrImage,
     devices: listDevices(),
@@ -360,20 +365,24 @@ export async function restore(): Promise<void> {
 /** Démarre le serveur s'il dort, et ouvre l'accès des téléphones. */
 export async function open(): Promise<{ info: MobileInfo; qr: string | null }> {
   if (!serveur) {
-    serveur = createServer(router)
-    await new Promise<void>((ok, ko) => {
-      serveur!.once('error', ko)
-      serveur!.listen(PORT(), '0.0.0.0', ok)
-    }).catch((e) => {
-      serveur = null
-      /* Le cas courant : un autre logiciel tient déjà le port (SteelSeries
-         Moments prend 7777). Dire quoi faire, pas recopier l'erreur système. */
-      if ((e as NodeJS.ErrnoException)?.code === 'EADDRINUSE')
-        throw new Error(
-          `Le port ${PORT()} est déjà pris par un autre logiciel. Choisis-en un autre dans Paramètres › Portables (7778, par exemple), puis rouvre l’accès.`
-        )
-      throw new Error(`Impossible d'ouvrir le port ${PORT()} : ${String(e)}`)
-    })
+    /* Le voulu d'abord, toujours : dès qu'il se libère, on y revient. Pris par
+       un autre logiciel ou réservé par Windows, on passe à un port de secours. */
+    const voulu = PORT_VOULU()
+    const s = createServer(router)
+    serveur = s
+    try {
+      const p = await ecouterPremier(s, [voulu, ...PORTS_SECOURS], '0.0.0.0')
+      /* Refermé entre-temps : on ne laisse pas un serveur orphelin. */
+      if (serveur !== s) {
+        s.close()
+        return { info: info(), qr: qrImage }
+      }
+      portOuvert = p
+    } catch (e) {
+      if (serveur === s) serveur = null
+      throw new Error(`Impossible d'ouvrir le port ${voulu}, ni aucun port de secours : ${String(e)}`)
+    }
+    if (portOuvert !== voulu) console.warn(`[portable] port ${voulu} indisponible, secours sur ${portOuvert}`)
     console.log(`[portable] serveur ouvert sur ${baseUrl() ?? `le port ${PORT()}`}`)
   }
 
@@ -436,6 +445,7 @@ export async function reconfigurer(): Promise<MobileInfo> {
   const code = invite
   serveur.close()
   serveur = null
+  portOuvert = null
   if (ouvert) {
     invite = code
     await open()
@@ -453,6 +463,7 @@ export function stop(): void {
   remuent.clear()
   serveur?.close()
   serveur = null
+  portOuvert = null
 }
 
 /* ============================================================
