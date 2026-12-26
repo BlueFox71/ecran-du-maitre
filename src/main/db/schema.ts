@@ -2440,5 +2440,19 @@ export const MIGRATIONS: Migration[] = [
      */
     id: 119,
     sql: `ALTER TABLE inventaire ADD COLUMN meuble_id TEXT;`
+  },
+  {
+    /*
+     * Les favoris de la pochette : chaque joueur met une étoile aux documents
+     * qu'il veut retrouver. Une ligne par joueur, comme pour la lecture.
+     */
+    id: 120,
+    sql: `
+    CREATE TABLE pochette_favori (
+      pochette_id INTEGER NOT NULL REFERENCES pochette(id) ON DELETE CASCADE,
+      player_id   INTEGER NOT NULL REFERENCES player(id) ON DELETE CASCADE,
+      PRIMARY KEY (pochette_id, player_id)
+    );
+    `
   }
 ]

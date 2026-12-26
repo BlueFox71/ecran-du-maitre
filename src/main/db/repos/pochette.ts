@@ -270,6 +270,9 @@ export function setDocPlayer(id: number, playerId: number | null): void {
     /* Il change de mains : ce que les précédents en avaient lu ne dit plus
        rien de celui qui le reçoit. */
     db.prepare(`DELETE FROM pochette_lu WHERE pochette_id = ?`).run(id)
+    /* Les étoiles de ceux qui ne l'ont plus partent ; celle du destinataire reste. */
+    if (playerId != null)
+      db.prepare(`DELETE FROM pochette_favori WHERE pochette_id = ? AND player_id <> ?`).run(id, playerId)
   })()
 }
 
@@ -320,19 +323,49 @@ export function pochetteDe(playerId: number): PochetteDoc[] {
  * regard, pas le dernier : « il l'a lu » ne se défait pas.
  */
 export function marquerLu(pochetteId: number, playerId: number): void {
-  const db = getDb()
-  /* On ne prend note que d'un document que cette personne a bien le droit de
-     voir : le téléphone envoie un identifiant, et rien n'oblige à le croire. */
-  const ok = db
+  if (!peutVoir(pochetteId, playerId)) return
+  getDb()
+    .prepare(`INSERT OR IGNORE INTO pochette_lu (pochette_id, player_id) VALUES (?, ?)`)
+    .run(pochetteId, playerId)
+}
+
+/**
+ * On ne prend note que d'un document que cette personne a bien le droit de
+ * voir : le téléphone envoie un identifiant, et rien n'oblige à le croire.
+ */
+function peutVoir(pochetteId: number, playerId: number): boolean {
+  return !!getDb()
     .prepare(
       `SELECT 1 FROM pochette
         WHERE id = ? AND session_id = ? AND visible = 1
           AND (player_id IS NULL OR player_id = ?)`
     )
     .get(pochetteId, activeSessionId(), playerId)
-  if (!ok) return
-  db.prepare(`INSERT OR IGNORE INTO pochette_lu (pochette_id, player_id) VALUES (?, ?)`)
+}
+
+/** Les documents auxquels ce joueur a mis une étoile, dans la séance. */
+export function favorisDe(playerId: number): Set<number> {
+  const rows = getDb()
+    .prepare(
+      `SELECT f.pochette_id AS id
+         FROM pochette_favori f JOIN pochette d ON d.id = f.pochette_id
+        WHERE d.session_id = ? AND f.player_id = ?`
+    )
+    .all(activeSessionId(), playerId) as { id: number }[]
+  return new Set(rows.map((r) => r.id))
+}
+
+/** Poser ou retirer son étoile. Faux si ce document n'est pas dans sa pochette. */
+export function setFavori(pochetteId: number, playerId: number, favori: boolean): boolean {
+  if (!peutVoir(pochetteId, playerId)) return false
+  getDb()
+    .prepare(
+      favori
+        ? `INSERT OR IGNORE INTO pochette_favori (pochette_id, player_id) VALUES (?, ?)`
+        : `DELETE FROM pochette_favori WHERE pochette_id = ? AND player_id = ?`
+    )
     .run(pochetteId, playerId)
+  return true
 }
 
 /* ============================================================

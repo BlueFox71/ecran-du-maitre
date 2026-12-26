@@ -143,11 +143,16 @@ export function copierDoc(
     inventaire_id: inv,
     ...(mode === 'depart' ? { visible: 0 } : {})
   })
-  if (mode === 'actuel')
+  if (mode === 'actuel') {
     db.prepare(
       `INSERT INTO pochette_lu (pochette_id, player_id, read_at)
        SELECT ?, player_id, read_at FROM pochette_lu WHERE pochette_id = ?`
     ).run(id, pochetteId)
+    db.prepare(
+      `INSERT INTO pochette_favori (pochette_id, player_id)
+       SELECT ?, player_id FROM pochette_favori WHERE pochette_id = ?`
+    ).run(id, pochetteId)
+  }
   return id
 }
 

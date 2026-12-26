@@ -1692,6 +1692,33 @@ img {
 .m-poche > .m-note {
   grid-column: 1 / -1;
 }
+.m-doc-case {
+  position: relative;
+  min-width: 0;
+}
+/* L'étoile des favoris : posée au coin de la carte, large sous le pouce. */
+.m-etoile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 99px;
+  background: rgba(4, 8, 10, 0.72);
+  color: #fff;
+  font-size: 21px;
+  line-height: 1;
+}
+.m-etoile.on {
+  color: #f0c256;
+}
+.m-doc-case > .m-etoile {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}
 /* La carte est un bouton, sauf pour un PDF : là, c'est un lien, qui ouvre le
    lecteur du navigateur. D'où la couleur et le soulignement remis à zéro. */
 .m-doc {

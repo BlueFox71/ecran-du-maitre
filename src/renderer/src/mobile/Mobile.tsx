@@ -160,6 +160,8 @@ interface DocPoche {
   sien: boolean
   donneA: string
   lu: boolean
+  /** Il y a mis son étoile, pour le retrouver. Elle n'est qu'à lui. */
+  favori: boolean
   /** À l'écran de la table : par lui, ou par un autre. Absent d'un serveur plus ancien. */
   aLEcran?: 'moi' | 'autre' | null
 }
@@ -2354,22 +2356,32 @@ function Poche({
   jeton: string
   onMot: (m: MotTel) => void
 }): JSX.Element {
-  const { onglets, docs } = etat.pochette
+  const { onglets } = etat.pochette
+  /* L'étoile répond sous le doigt : on montre ce qu'il a voulu tant que le
+     poste ne l'a pas confirmé. */
+  const [voulus, setVoulus] = useState<Record<number, boolean>>({})
+  const [erreurFavori, setErreurFavori] = useState<string | null>(null)
+  const docs = etat.pochette.docs.map((d) => (d.id in voulus ? { ...d, favori: voulus[d.id] } : d))
   const mots = etat.mots ?? []
-  const [rang, setRang] = useState<number | 'tout'>('tout')
+  const [rang, setRang] = useState<number | 'tout' | 'favoris'>('tout')
   const [ouvert, setOuvert] = useState<number | null>(null)
 
   /* Les onglets où il a quelque chose, dans l'ordre du MJ. */
   const siens = onglets.filter((o) => docs.some((d) => d.ongletId === o.id))
-  const bande = siens.length > 1
+  const range = siens.length > 1
+  const aFavoris = docs.some((d) => d.favori)
+  const bande = range || aFavoris
 
   /* Le rangement ouvert peut se vider sous ses yeux — le MJ reprend le dernier
      document qu'il contenait. On retombe alors sur la pile entière. */
   useEffect(() => {
-    if (rang !== 'tout' && !siens.some((o) => o.id === rang)) setRang('tout')
-  }, [siens, rang])
+    if (rang === 'tout') return
+    if (rang === 'favoris' ? !aFavoris : !siens.some((o) => o.id === rang)) setRang('tout')
+  }, [siens, rang, aFavoris])
 
-  const vus = docs.filter((d) => rang === 'tout' || d.ongletId === rang)
+  const dans = (d: DocPoche, r: number | 'tout' | 'favoris'): boolean =>
+    r === 'tout' || (r === 'favoris' ? d.favori : d.ongletId === r)
+  const vus = docs.filter((d) => dans(d, rang))
   const doc = docs.find((d) => d.id === ouvert) ?? null
   useRetourFerme(!!doc, () => setOuvert(null))
   /* Ce qu'on feuillette d'un glissement, dans l'ordre de la liste : les images
@@ -2391,6 +2403,36 @@ function Poche({
       body: JSON.stringify({ id: d.id })
     }).catch(() => undefined)
   }
+
+  /** Mettre ou retirer son étoile. Un refus la remet comme elle était, et le dit. */
+  const basculerFavori = async (d: DocPoche): Promise<void> => {
+    if (d.id in voulus) return
+    const favori = !d.favori
+    setVoulus((v) => ({ ...v, [d.id]: favori }))
+    setErreurFavori(null)
+    try {
+      const r = await fetch(`${API}/api/pochette/favori?t=${encodeURIComponent(jeton)}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ id: d.id, favori })
+      })
+      if (!r.ok) {
+        setErreurFavori(((await r.json().catch(() => ({}))) as { erreur?: string }).erreur ?? 'Refusé.')
+        oublierVoulu(d.id)
+      }
+    } catch {
+      setErreurFavori('Le maître du jeu ne répond pas.')
+      oublierVoulu(d.id)
+    }
+  }
+  const oublierVoulu = (id: number): void => setVoulus(({ [id]: _, ...reste }) => reste)
+  /* Le poste a confirmé, ou le document est parti : son état à lui suffit. */
+  useEffect(() => {
+    const reste = Object.entries(voulus).filter(([id, f]) =>
+      etat.pochette.docs.some((d) => d.id === Number(id) && d.favori !== f)
+    )
+    if (reste.length !== Object.keys(voulus).length) setVoulus(Object.fromEntries(reste))
+  }, [etat.pochette.docs, voulus])
 
   const ouvre = (d: DocPoche): void => {
     setOuvert(d.id)
@@ -2424,14 +2466,17 @@ function Poche({
       {bande ? (
         <div className="m-rangs" role="tablist" aria-label="Rangements">
           {(
-            [{ id: 'tout' as const, nom: 'Tout' }] as {
-              id: number | 'tout'
+            [
+              { id: 'tout', nom: 'Tout' },
+              ...(aFavoris ? [{ id: 'favoris', nom: '★ Favoris' }] : [])
+            ] as {
+              id: number | 'tout' | 'favoris'
               nom: string
               couleur?: string | null
             }[]
           )
             .concat(
-              siens.map((o) => ({ id: o.id as number | 'tout', nom: o.nom, couleur: o.couleur }))
+              (range ? siens : []).map((o) => ({ id: o.id, nom: o.nom, couleur: o.couleur }))
             )
             .map((o) => (
               <button
@@ -2444,12 +2489,18 @@ function Poche({
                 onClick={() => setRang(o.id)}
               >
                 {o.nom}
-                {docs.some((d) => (o.id === 'tout' || d.ongletId === o.id) && !d.lu) ? (
+                {docs.some((d) => dans(d, o.id) && !d.lu) ? (
                   <span className="pt" />
                 ) : null}
               </button>
             ))}
         </div>
+      ) : null}
+
+      {erreurFavori ? (
+        <p className="m-note" role="alert">
+          {erreurFavori}
+        </p>
       ) : null}
 
       <div className="m-poche">
@@ -2481,7 +2532,8 @@ function Poche({
                 }
               : { onClick: () => ouvre(d) }
           return (
-          <Cadre key={d.id} className="m-doc" {...propres}>
+          <div key={d.id} className="m-doc-case">
+          <Cadre className="m-doc" {...propres}>
             <span className="vig">
               {d.vignette ? (
                 <img src={API + d.vignette} alt="" draggable={false} />
@@ -2507,7 +2559,7 @@ function Poche({
                 ) : (
                   <span>toute la table</span>
                 )}
-                {bande && rang === 'tout' ? (
+                {range && (rang === 'tout' || rang === 'favoris') ? (
                   <span className="rang-dit">
                     {onglets.find((o) => o.id === d.ongletId)?.nom ?? ''}
                   </span>
@@ -2516,6 +2568,9 @@ function Poche({
               </span>
             </span>
           </Cadre>
+          {/* À côté de la carte, pas dedans : un bouton ne se met pas dans un lien. */}
+          <Etoile doc={d} lectureSeule={!!etat.spectateur} onBasculer={basculerFavori} />
+          </div>
           )
         })}
       </div>
@@ -2527,10 +2582,39 @@ function Poche({
           doc={doc}
           suite={feuilletables}
           onAller={ouvre}
+          onFavori={basculerFavori}
           onClose={() => setOuvert(null)}
         />
       ) : null}
     </div>
+  )
+}
+
+/** L'étoile d'un document. Un spectateur la voit, sans pouvoir y toucher. */
+function Etoile({
+  doc,
+  lectureSeule,
+  onBasculer
+}: {
+  doc: DocPoche
+  lectureSeule: boolean
+  onBasculer: (d: DocPoche) => Promise<void>
+}): JSX.Element | null {
+  if (lectureSeule)
+    return doc.favori ? (
+      <span className="m-etoile on" role="img" aria-label="Favori">
+        ★
+      </span>
+    ) : null
+  return (
+    <button
+      className={doc.favori ? 'm-etoile on' : 'm-etoile'}
+      aria-pressed={doc.favori}
+      aria-label={`Favori : ${doc.titre}`}
+      onClick={() => void onBasculer(doc)}
+    >
+      <span aria-hidden="true">{doc.favori ? '★' : '☆'}</span>
+    </button>
   )
 }
 
@@ -2687,6 +2771,7 @@ function Lire({
   doc,
   suite,
   onAller,
+  onFavori,
   onClose
 }: {
   jeton: string
@@ -2696,6 +2781,7 @@ function Lire({
   /** Les documents qu'on feuillette d'ici, dans l'ordre de la liste. */
   suite: DocPoche[]
   onAller: (d: DocPoche) => void
+  onFavori: (d: DocPoche) => Promise<void>
   onClose: () => void
 }): JSX.Element {
   const i = suite.findIndex((d) => d.id === doc.id)
@@ -2744,6 +2830,7 @@ function Lire({
             {i + 1} / {suite.length}
           </span>
         ) : null}
+        <Etoile doc={doc} lectureSeule={lectureSeule} onBasculer={onFavori} />
         {/* Un vrai bouton, rouge, avec sa croix : le petit mot gris d'avant ne
             se voyait pas, et on restait coincé dans l'aperçu. */}
         <button className="m-lire-fermer" onClick={onClose} aria-label="Fermer">

@@ -120,7 +120,9 @@ it('réinitialiser remet la partie de la séance ouverte à son départ, et elle
     db().prepare(`INSERT INTO beat (session_id, title, done) VALUES (?, 'Arrivée', 1)`).run(s)
     db().prepare(`INSERT INTO lieu_scenario (place_id, titre, fait) VALUES (?, 'Le cri', 1)`).run(sous)
     const d = doc(s, fichier('Lettre'), { visible: true })
-    lu(d, joueur(`Léa ${s}`))
+    const lea = joueur(`Léa ${s}`)
+    lu(d, lea)
+    db().prepare(`INSERT INTO pochette_favori (pochette_id, player_id) VALUES (?, ?)`).run(d, lea)
     return { lieu: l, sous, porte, trouve, doc: d }
   }
   const a = partie(s1)
@@ -137,6 +139,7 @@ it('réinitialiser remet la partie de la séance ouverte à son départ, et elle
     expect(val(`SELECT ouverte FROM ouverture WHERE id = ?`, x.porte)).toBe(attendu)
     expect(val(`SELECT visible FROM pochette WHERE id = ?`, x.doc)).toBe(attendu)
     expect(val(`SELECT COUNT(*) FROM pochette_lu WHERE pochette_id = ?`, x.doc)).toBe(attendu)
+    expect(val(`SELECT COUNT(*) FROM pochette_favori WHERE pochette_id = ?`, x.doc)).toBe(attendu)
     expect(val(`SELECT etat FROM objet_placement WHERE id = ?`, x.trouve)).toBe(attendu ? 'trouve' : 'cache')
     expect(val(`SELECT fait FROM lieu_scenario WHERE place_id = ?`, x.sous)).toBe(attendu)
   }

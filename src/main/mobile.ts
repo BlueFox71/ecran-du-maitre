@@ -808,6 +808,7 @@ function etatJoueur(
   const pions = placeId != null ? listPionsVus(placeId) : []
 
   const nomsObjets = nomsDesObjets()
+  const favoris = poche.favorisDe(playerId)
   const chasseDuJoueur = appareils(perso?.id ?? null, placeId)
   return {
     campagne: nomCampagne(),
@@ -922,7 +923,8 @@ function etatJoueur(
         ongletId: x.ongletId,
         sien: x.playerId !== null,
         donneA: x.givenAt,
-        lu: x.luPar.includes(playerId)
+        lu: x.luPar.includes(playerId),
+        favori: favoris.has(x.id)
       }))
     },
     /*
@@ -1252,6 +1254,7 @@ function router(req: IncomingMessage, res: ServerResponse): void {
     if (chemin === '/api/pochette/montrer') return void lireJson(req, res, (b) => montrerDocument(res, url, b))
     if (chemin === '/api/pochette/retirer') return void lireJson(req, res, () => retirerDocument(res, url))
     if (chemin === '/api/pochette/lu') return void lireJson(req, res, (b) => pocheLu(res, url, b))
+    if (chemin === '/api/pochette/favori') return void lireJson(req, res, (b) => pocheFavori(res, url, b))
     if (chemin === '/api/mot/lu') return void lireJson(req, res, (b) => motLu(res, url, b))
     if (chemin === '/api/carnet') return void lireJson(req, res, (b) => marquerCarnet(res, url, b))
     if (chemin === '/api/equiper') return void lireJson(req, res, (b) => equiper(res, url, b))
@@ -1568,6 +1571,23 @@ function pocheLu(res: ServerResponse, url: URL, corps: any): void {
   /* Le MJ regarde la pochette pendant que ça se lit : sa page doit bouger. */
   versMj('pochette:changee', null)
   json(res, 200, { lu: true })
+}
+
+/**
+ * Son étoile sur un document. Le téléphone envoie l'état voulu, jamais « l'inverse » :
+ * un envoi répété ne la fait pas clignoter. Elle n'est qu'à lui.
+ */
+function pocheFavori(res: ServerResponse, url: URL, corps: any): void {
+  const ap = exige(res, url)
+  if (!ap) return
+  const id = Number(corps.id)
+  if (!Number.isFinite(id) || typeof corps.favori !== 'boolean')
+    return json(res, 400, { erreur: 'Document illisible.' })
+  if (!poche.setFavori(id, ap.playerId, corps.favori))
+    return json(res, 404, { erreur: 'Ce document n’est plus dans ta pochette.' })
+  /* Ses autres appareils la voient aussi. */
+  broadcast()
+  json(res, 200, { ok: true })
 }
 
 /**
