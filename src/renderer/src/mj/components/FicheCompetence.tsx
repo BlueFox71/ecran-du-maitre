@@ -198,8 +198,8 @@ export function FicheCompetence({
               </p>
             ) : sk.usagesParSeance ? (
               <p className="note">
-                Chaque jet en consomme une, réussi ou raté. Retirer le jet du journal la rend ; une
-                nouvelle séance repart à {sk.usagesParSeance}.
+                Chaque jet en consomme une, réussi ou raté. Pour en rendre une, clique sur «&nbsp;+1&nbsp;» sur
+                la carte de la compétence, dans la fiche du joueur ; une nouvelle séance repart à {sk.usagesParSeance}.
               </p>
             ) : null}
           </section>

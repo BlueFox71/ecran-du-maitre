@@ -57,7 +57,7 @@ const SELECT = `
   SELECT r.id, r.character_id AS characterId, c.name AS characterName, c.player AS playerName,
          c.color AS characterColor,
          r.at, r.label, r.formula, r.target, r.result, r.detail, r.level, r.mj,
-         r.skill_key AS skillKey
+         r.skill_key AS skillKey, r.usage_rendu AS usageRendu
     FROM roll r LEFT JOIN character c ON c.id = r.character_id`
 
 /** Les jets encore au journal — la corbeille n'en fait plus partie. */
@@ -176,16 +176,38 @@ export function recordRoll(req: RollRecord): Roll {
 /**
  * Combien de fois ce personnage a utilisé cette compétence dans la séance
  * ouverte : ses jets encore au journal. Un jet mis à la corbeille rend son
- * utilisation.
+ * utilisation, comme celui que le MJ a rendu (`rendreUsage`).
  */
 export function usagesCompetence(characterId: number, skillKey: string): number {
   const r = getDb()
     .prepare(
       `SELECT COUNT(*) AS n FROM roll
-        WHERE session_id = ? AND character_id = ? AND skill_key = ? AND trashed_at IS NULL`
+        WHERE session_id = ? AND character_id = ? AND skill_key = ?
+          AND trashed_at IS NULL AND usage_rendu = 0`
     )
     .get(activeSessionId(), characterId, skillKey) as { n: number }
   return r.n
+}
+
+/**
+ * Le MJ rend une utilisation : le dernier jet de la compétence ne compte plus,
+ * mais reste au journal et dans les statistiques. `max` est la limite de la
+ * fiche ; si elle a baissé sous ce qui est déjà joué, on rend aussi l'excédent,
+ * sans quoi rendre n'ouvrirait rien. Faux : il n'y avait rien à rendre.
+ */
+export function rendreUsage(characterId: number, skillKey: string, max: number): boolean {
+  const n = usagesCompetence(characterId, skillKey)
+  if (!n) return false
+  getDb()
+    .prepare(
+      `UPDATE roll SET usage_rendu = 1 WHERE id IN (
+         SELECT id FROM roll
+          WHERE session_id = ? AND character_id = ? AND skill_key = ?
+            AND trashed_at IS NULL AND usage_rendu = 0
+          ORDER BY id DESC LIMIT ?)`
+    )
+    .run(activeSessionId(), characterId, skillKey, Math.max(0, n - max) + 1)
+  return true
 }
 
 /** Les dés que le MJ peut lancer depuis le Paravent. */

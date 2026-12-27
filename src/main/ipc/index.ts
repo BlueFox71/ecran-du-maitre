@@ -1680,6 +1680,14 @@ export function registerIpc(): void {
     rolls.restoreRoll(id)
     mobile.broadcast()
   })
+  /* Le MJ rend une utilisation sans toucher au jet : le téléphone dégrise le bouton. */
+  on('rolls:rendreUsage', (characterId: number, skillKey: string) => {
+    const max = chars.campaignSheet().spec.skills.find((sk) => sk.key === skillKey)?.usagesParSeance
+    if (!max || max <= 0) return false
+    const rendu = rolls.rendreUsage(Number(characterId), String(skillKey), max)
+    if (rendu) mobile.broadcast()
+    return rendu
+  })
   on('rolls:trashList', () => rolls.listTrash())
   on('rolls:emptyTrash', () => rolls.emptyTrash())
   on('rolls:clear', () => {

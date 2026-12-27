@@ -1403,6 +1403,8 @@ export interface Roll {
   mj: number
   /** Un jet de compétence : sa clé, qui compte les utilisations de la séance. */
   skillKey?: string | null
+  /** 1 : le MJ a rendu cette utilisation — le jet reste, il ne compte plus dans la limite. */
+  usageRendu?: number
 }
 
 /** Ce que « Réinitialiser la séance » remet à son départ : une case chacun. */

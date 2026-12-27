@@ -9154,7 +9154,8 @@ input[type='range']::-webkit-slider-thumb {
   border-radius: 10px;
   background: var(--surface);
 }
-.skill-carte.epuisee .sc-visuel {
+/* Le compteur et son « +1 » restent nets : c’est là qu’on rend une utilisation. */
+.skill-carte.epuisee .sc-visuel > :not(.sc-compte, .rendre) {
   filter: grayscale(0.85) brightness(0.7);
 }
 .skill-carte .sc-visuel {
@@ -9195,11 +9196,35 @@ input[type='range']::-webkit-slider-thumb {
   line-height: 1.2;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
 }
-.skill-carte .sc-usages {
+.skill-carte .sc-compte {
   position: absolute;
   z-index: 1;
   right: 10px;
   bottom: 9px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+/* Le « +1 » élargit le compteur : le nom lui laisse la place. */
+.skill-carte .sc-nom:has(+ .sc-compte .sc-plus) {
+  right: 92px;
+}
+/* Rendre une utilisation : toujours visible, on le cherche en pleine partie. */
+.skill-carte .sc-plus {
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: rgba(8, 10, 12, 0.7);
+  border: 1px solid var(--brass-line);
+  font: 600 11px 'IBM Plex Mono', monospace;
+  color: #f0d193;
+  cursor: pointer;
+}
+.skill-carte .sc-plus:hover,
+.skill-carte .sc-plus:focus-visible {
+  background: var(--brass);
+  color: #14181b;
+}
+.skill-carte .sc-usages {
   padding: 1px 7px;
   border-radius: 99px;
   background: rgba(8, 10, 12, 0.7);

@@ -1404,6 +1404,7 @@ function RollRow({
       <td>
         {r.label}
         {r.mj ? <span className="jr-mj" title="Jet du MJ : au journal, hors statistiques"> {r.formula} · hors stats</span> : null}
+        {r.usageRendu ? <span className="jr-mj" title="Le MJ a rendu cette utilisation : le jet reste compté dans les statistiques"> utilisation rendue</span> : null}
       </td>
       <td className="num" style={{ color: 'var(--text-dim)' }}>
         {de}

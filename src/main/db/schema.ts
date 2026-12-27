@@ -2454,5 +2454,13 @@ export const MIGRATIONS: Migration[] = [
       PRIMARY KEY (pochette_id, player_id)
     );
     `
+  },
+  {
+    /*
+     * L'utilisation d'une compétence que le MJ a rendue : le jet reste au
+     * journal et dans les statistiques, il ne compte plus dans la limite.
+     */
+    id: 121,
+    sql: `ALTER TABLE roll ADD COLUMN usage_rendu INTEGER NOT NULL DEFAULT 0;`
   }
 ]

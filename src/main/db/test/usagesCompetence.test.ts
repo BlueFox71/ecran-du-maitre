@@ -40,3 +40,38 @@ it('le journal dit quelle compétence chaque jet a utilisée', () => {
   jet(a)
   expect(rolls.listRolls().map((r) => r.skillKey)).toEqual([null, 'tarot'])
 })
+
+it('le MJ rend une utilisation : le jet reste au journal, il ne compte plus', () => {
+  const a = pj('Ada')
+  const b = pj('Bob')
+  const r1 = jet(a, 'tarot')
+  const r2 = jet(a, 'tarot')
+  jet(b, 'tarot')
+  const avant = rolls.rollStats()
+
+  expect(rolls.rendreUsage(a, 'tarot', 2)).toBe(true)
+  expect(rolls.usagesCompetence(a, 'tarot')).toBe(1)
+  expect(rolls.usagesCompetence(b, 'tarot')).toBe(1)
+  const journal = rolls.listRolls()
+  expect(journal).toHaveLength(3)
+  expect(journal.find((r) => r.id === r2)?.usageRendu).toBe(1)
+  expect(journal.find((r) => r.id === r1)?.usageRendu).toBe(0)
+  expect(rolls.rollStats()).toEqual(avant)
+
+  /* Supprimé puis restauré, un jet rendu ne reprend pas son utilisation. */
+  rolls.trashRoll(r2)
+  rolls.restoreRoll(r2)
+  expect(rolls.usagesCompetence(a, 'tarot')).toBe(1)
+
+  expect(rolls.rendreUsage(a, 'tarot', 2)).toBe(true)
+  expect(rolls.rendreUsage(a, 'tarot', 2)).toBe(false)
+  jet(a, 'tarot')
+  expect(rolls.usagesCompetence(a, 'tarot')).toBe(1)
+})
+
+it('si la limite a baissé sous ce qui est joué, rendre ouvre quand même une utilisation', () => {
+  const a = pj('Ada')
+  for (let i = 0; i < 4; i++) jet(a, 'tarot')
+  rolls.rendreUsage(a, 'tarot', 2)
+  expect(rolls.usagesCompetence(a, 'tarot')).toBe(1)
+})

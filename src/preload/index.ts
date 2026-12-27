@@ -1463,6 +1463,9 @@ const api = {
     /** Retirer un jet du journal : il passe à la corbeille, il n'est pas effacé. */
     trash: (id: number) => call<void>('rolls:trash', id),
     restore: (id: number) => call<void>('rolls:restore', id),
+    /** Rendre une utilisation d'une compétence limitée ; le jet reste au journal. */
+    rendreUsage: (characterId: number, skillKey: string) =>
+      call<boolean>('rolls:rendreUsage', characterId, skillKey),
     trashList: () => call<Roll[]>('rolls:trashList'),
     emptyTrash: () => call<void>('rolls:emptyTrash'),
     clear: () => call<void>('rolls:clear'),

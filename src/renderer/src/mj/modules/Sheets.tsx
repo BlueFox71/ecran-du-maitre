@@ -769,7 +769,7 @@ function SheetBody({
                   const image = itemById(s.allItems, sk.imageItemId ?? null)
                   const max = aJet && sk.usagesParSeance && sk.usagesParSeance > 0 ? sk.usagesParSeance : null
                   const faits = max
-                    ? s.rolls.filter((r) => r.characterId === ch.id && r.skillKey === sk.key).length
+                    ? s.rolls.filter((r) => r.characterId === ch.id && r.skillKey === sk.key && !r.usageRendu).length
                     : 0
                   const reste = max ? Math.max(0, max - faits) : null
                   const decoupe = separerRate(sk.effet ?? '')
@@ -802,11 +802,27 @@ function SheetBody({
                         )}
                         <span className="sc-nom">{sk.label}</span>
                         {reste !== null ? (
-                          <span
-                            className={`sc-usages${reste === 0 ? ' zero' : ''}`}
-                            title={`${reste} utilisation${reste > 1 ? 's' : ''} restante${reste > 1 ? 's' : ''} cette séance, sur ${max}`}
-                          >
-                            {reste}/{max}
+                          <span className="sc-compte">
+                            {faits > 0 ? (
+                              <button
+                                className="sc-plus"
+                                title="Rendre une utilisation — le jet reste au journal et dans les statistiques"
+                                aria-label={`Rendre une utilisation de ${sk.label} à ${ch.name}`}
+                                onClick={async () => {
+                                  const rendu = await window.jdr.rolls.rendreUsage(ch.id, sk.key)
+                                  await s.refreshRolls()
+                                  if (rendu) s.toast(`Une utilisation de ${sk.label} rendue à ${ch.name}`)
+                                }}
+                              >
+                                +1
+                              </button>
+                            ) : null}
+                            <span
+                              className={`sc-usages${reste === 0 ? ' zero' : ''}`}
+                              title={`${reste} utilisation${reste > 1 ? 's' : ''} restante${reste > 1 ? 's' : ''} cette séance, sur ${max}`}
+                            >
+                              {reste}/{max}
+                            </span>
                           </span>
                         ) : null}
                         <button
