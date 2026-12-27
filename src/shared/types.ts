@@ -6,6 +6,7 @@ import type { FenetreChasse, ParoleObjet } from './parole'
 import type { Ambiance } from './ambiance'
 import type { EmpreinteVue } from './empreintes'
 import type { Demarche } from './bruitages'
+import type { FondVoile } from './reglages'
 
 export type ItemKind = 'doc' | 'image' | 'video' | 'audio' | 'pdf' | 'other'
 
@@ -2624,7 +2625,10 @@ export interface DisplayState {
     pionSize: number
     /** Le pion suivi à l'instant du gel : le moniteur recentre comme eux. */
     focusPionId: number | null
+    fondVoile: FondVoile
   } | null
+  /** Ce que montre le voile noir — un réglage de la campagne. */
+  fondVoile: FondVoile
   /** Le nom du joueur s'écrit-il sous son pion, sur l'écran des joueurs ? */
   pionLabels: boolean
   /** L'heure du PC, en haut à droite de l'écran des joueurs — avec ou sans les secondes. */

@@ -276,9 +276,10 @@ export function registerIpc(): void {
   on('reglages:poserCampagne', (cle: string, valeur: string | null) => {
     const brut = reglages.poser(cle, valeur)
     const lus = lireCampagne(brut)
-    /* Deux réglages ne se contentent pas d'être écrits : ils font bouger
+    /* Quelques réglages ne se contentent pas d'être écrits : ils font bouger
        quelque chose tout de suite, sinon il faudrait rouvrir la campagne. */
     if (cle === 'sortie.ecran') display.setOutput(lus.sortieEcran)
+    if (cle === 'voile.fond') display.setFondVoile(lus.voileFond)
     if (cle === 'murs.angle') display.calqueABouge()
     /* Les téléphones lisent la bourse dans ces monnaies, et le fond de leur sac. */
     if (cle === 'monnaies' || cle === 'sac.capacite') mobile.broadcast()

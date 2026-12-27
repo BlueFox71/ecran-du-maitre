@@ -25,6 +25,15 @@ import { lireSm, SM_DEFAUT, type ReglageSm } from '@shared/santeMentale'
 import { lireMonnaies, monnaiesParDefaut, type ReglageMonnaies } from '@shared/monnaies'
 import type { Regles } from '@shared/wow'
 
+/** Ce que montre le voile noir : le noir et son sceau, ou la brume hantée. */
+export type FondVoile = 'noir' | 'fantomes'
+
+/** Les fonds au choix, tels qu'on les nomme au MJ. */
+export const FONDS_VOILE: { id: FondVoile; nom: string }[] = [
+  { id: 'noir', nom: 'Défaut' },
+  { id: 'fantomes', nom: 'Hanté' }
+]
+
 /** Ce que la base rend : des chaînes, et rien d'autre. */
 export type Brut = Record<string, string>
 
@@ -39,6 +48,8 @@ export interface ReglagesCampagne {
   basculeMs: number
   /** L'écran de sortie choisi, ou `null` pour « le secondaire, au hasard ». */
   sortieEcran: number | null
+  /** Ce que les joueurs voient quand le voile noir est posé. */
+  voileFond: FondVoile
   /** Portée du regard des cartes neuves, en part de largeur ; `null`, sans limite. */
   mursPortee: number | null
   /** De combien de degrés s'ouvre le regard d'un pion. */
@@ -79,6 +90,7 @@ export const CAMPAGNE_DEFAUT: ReglagesCampagne = {
   basculeMode: 'fondu',
   basculeMs: 800,
   sortieEcran: null,
+  voileFond: 'noir',
   /* Sans limite : c'est ce que faisait l'application avant que la portée
      existe, et une campagne déjà commencée ne doit pas changer de regard. */
   mursPortee: null,
@@ -104,6 +116,7 @@ export function lireCampagne(b: Brut): ReglagesCampagne {
       mode === 'volet' || mode === 'noir' || mode === 'fondu' ? mode : CAMPAGNE_DEFAUT.basculeMode,
     basculeMs: nombre(b, 'bascule.ms', CAMPAGNE_DEFAUT.basculeMs, 0, 5000),
     sortieEcran: entierOuRien(b['sortie.ecran']),
+    voileFond: FONDS_VOILE.find((f) => f.id === b['voile.fond'])?.id ?? CAMPAGNE_DEFAUT.voileFond,
     mursPortee: b['murs.portee'] ? borne(Number(b['murs.portee']), 0.02, 1.5) : null,
     mursAngle: nombre(b, 'murs.angle', CAMPAGNE_DEFAUT.mursAngle, 15, 360),
     mursGarde: oui(b, 'murs.garde', CAMPAGNE_DEFAUT.mursGarde),

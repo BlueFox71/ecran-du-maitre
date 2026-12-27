@@ -107,7 +107,9 @@ export function openProject(dir: string): ProjectInfo {
   /* L'écran de sortie appartient à la campagne : on le repose tout de suite,
      sinon la première image partirait sur le moniteur du MJ le temps qu'il
      ouvre les paramètres pour redire ce qu'il avait déjà dit. */
-  display.setOutput(lireCampagne(reglages.tous()).sortieEcran)
+  const lus = lireCampagne(reglages.tous())
+  display.setOutput(lus.sortieEcran)
+  display.setFondVoile(lus.voileFond)
 
   fsLib.scan()
   /* Avant les lieux : sans quoi ils réécriraient leurs textes de l'autre côté

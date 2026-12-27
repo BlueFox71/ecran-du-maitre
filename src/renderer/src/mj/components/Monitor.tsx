@@ -100,6 +100,9 @@ export function Monitor(): JSX.Element {
             pionEnJeuId={vue ? null : (display?.tour?.pionEnJeuId ?? null)}
             pionLabels={display?.pionLabels ?? true}
             pionPv={display?.pionPv ?? false}
+            fondVoile={vue?.fondVoile ?? display?.fondVoile}
+            /* Gelé, on n'a plus le calque qui le dirait : les joueurs, eux, gardent leur fond. */
+            fondAutour={frozen ? surCarte && display?.placeId != null : undefined}
             horloge={display?.horloge}
             nouvelAn={display?.nouvelAn}
             joueurs={display?.joueurs}

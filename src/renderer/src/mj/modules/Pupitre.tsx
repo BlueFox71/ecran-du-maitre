@@ -1607,6 +1607,8 @@ export function Pupitre(): JSX.Element {
                   onDefocus={() => void window.jdr.pions.focus(null)}
                   pionLabels={display?.pionLabels ?? true}
                   pionPv={display?.pionPv ?? false}
+                  fondVoile={display?.fondVoile}
+                  fondAutour={editPlaceId != null}
                   horloge={display?.horloge}
                   nouvelAn={display?.nouvelAn}
                   onFermerVoeux={(cible) => void window.jdr.display.nouvelAn({ ferme: cible })}

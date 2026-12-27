@@ -27,10 +27,12 @@ export function Player(): JSX.Element {
   // rediffuser tout l'état de la régie à chaque frémissement.
   const [pointer, setPointer] = useState<Pointer | null>(null)
   const ondes = usePings()
-  const [under, setUnder] = useState<{ slide: SlidePayload; ms: number; mode: Transition } | null>(
+  const [under, setUnder] = useState<{ slide: SlidePayload; ms: number; mode: Transition; plan: boolean } | null>(
     null
   )
   const lastTransition = useRef(0)
+  /* L'image d'avant était-elle un plan ? Le fond de ses bords reste le temps de l'enchaînement. */
+  const etaitPlan = useRef(false)
   /*
    * Les murs et les lumières du lieu à l'antenne.
    *
@@ -79,13 +81,17 @@ export function Player(): JSX.Element {
       setUnder(null)
       return
     }
-    setUnder({ slide: state.previous, ms: t.ms, mode: t.mode ?? 'fondu' })
+    setUnder({ slide: state.previous, ms: t.ms, mode: t.mode ?? 'fondu', plan: etaitPlan.current })
     const timer = setTimeout(() => setUnder(null), t.ms)
     return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tId])
 
   const surCarte = state ? montreLaCarte(state.slide, state.carteDuLieu) : false
+  /* Après l'effet de la bascule, qui lit encore la valeur d'avant. */
+  useEffect(() => {
+    etaitPlan.current = surCarte && placeId != null
+  })
 
   return (
     <div className="pv-root">
@@ -101,7 +107,7 @@ export function Player(): JSX.Element {
                 className={`pv-under m-${under.mode}`}
                 style={{ animationDuration: `${under.ms}ms` }}
               >
-                <Slide slide={under.slide} animate={false} />
+                <Slide slide={under.slide} animate={false} fondVoile={state.fondVoile} fondAutour={under.plan} />
               </div>
             ) : null}
             <div
@@ -126,6 +132,7 @@ export function Player(): JSX.Element {
                 pionEnJeuId={state.tour?.pionEnJeuId ?? null}
                 pionLabels={state.pionLabels}
                 pionPv={state.pionPv}
+                fondVoile={state.fondVoile}
                 horloge={state.horloge}
                 nouvelAn={state.nouvelAn}
                 joueurs={state.joueurs}

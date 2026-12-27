@@ -2,6 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 
 import type { EmpreinteMj } from '@shared/empreintes'
 import { createPortal } from 'react-dom'
 import { CoinDeTable } from './CoinDeTable'
+import { FondFantomes } from './FondFantomes'
 import { COLLAGE_CELLS, FRAME_NEUTRE, corpsDeCase, etatDeVie } from '@shared/types'
 import { Brouillard, regardsDes, sousUnRegard } from './Brouillard'
 import { Breches } from './Breches'
@@ -295,6 +296,10 @@ export interface SlideExtras {
   pionLabels?: boolean
   /** Et ses points de vie, juste en dessous ? */
   pionPv?: boolean
+  /** Ce que montre le voile noir, et les bords qu'un plan laisse vides. */
+  fondVoile?: DisplayState['fondVoile']
+  /** Est-ce un plan, à entourer de ce fond ? Sans le dire : s'il a son calque. */
+  fondAutour?: boolean
   /** L'heure du PC, en haut à droite, comme chez les joueurs. */
   horloge?: { on: boolean; secondes: boolean }
   /** Le décompte du Nouvel An, le 31 décembre à minuit. */
@@ -403,6 +408,8 @@ export function Slide({
   pionEnJeuId,
   pionLabels = true,
   pionPv = false,
+  fondVoile = 'noir',
+  fondAutour,
   horloge,
   nouvelAn,
   onFermerVoeux,
@@ -451,6 +458,7 @@ export function Slide({
      dessine les positions glissées, sur lesquelles se calent aussi la caméra
      qui suit et l'ombre des murs. Voir pionsLisses.ts. */
   const pions = usePionsLisses(pionsRecus)
+  const hante = fondVoile === 'fantomes' && (fondAutour ?? !!brouillard)
   const cls = `slide sl-${slide.type}${animate ? ' slide-fade' : ''}${
     onPoserSurCarte ? ' pose-point' : ''
   }`
@@ -755,8 +763,14 @@ export function Slide({
   if (slide.type === 'black') {
     return (
       <div className={cls} key="black" {...hostProps}>
-        <div className="sigil" />
-        <div className="w">écran joueurs</div>
+        {fondVoile === 'fantomes' ? (
+          <FondFantomes />
+        ) : (
+          <>
+            <div className="sigil" />
+            <div className="w">écran joueurs</div>
+          </>
+        )}
         {texte}
         {bandeau}
       </div>
@@ -773,6 +787,7 @@ export function Slide({
             frame={slide.frame}
             focus={focus}
             onDefocus={onDefocus}
+            hante={hante}
             brouillard={brouillard}
             chasse={chasse}
             yeux={yeux}
@@ -816,6 +831,7 @@ export function Slide({
             frame={slide.frame}
             focus={focus}
             onDefocus={onDefocus}
+            hante={hante}
             onFrame={onFrame ? (f) => onFrame(null, f) : undefined}
             video
             loop={slide.loop}
@@ -858,6 +874,7 @@ export function Slide({
                      s'ignore : les murs, l'ombre et les pions y ont leur place
                      comme ailleurs. À plusieurs cases, aucune ne peut prétendre
                      porter la scène — on ne pose rien. */
+                  hante={hante && cases.length === 1}
                   brouillard={cases.length === 1 ? brouillard : null}
                   chasse={cases.length === 1 ? chasse : undefined}
                   yeux={cases.length === 1 ? yeux : undefined}
@@ -1444,6 +1461,7 @@ export function Framed({
   onDefocus,
   video,
   loop,
+  hante,
   brouillard,
   chasse,
   yeux,
@@ -1481,6 +1499,8 @@ export function Framed({
   video?: boolean
   loop?: boolean
   /** Le calque d'ombre à poser sur cette image, s'il y en a un. */
+  /** Le fond fantomatique dans les bords que l'image laisse vides. */
+  hante?: boolean
   brouillard?: CalqueBrouillard | null
   chasse?: DisplayState['chasse']
   /** Les pions des joueurs, en fractions de l'écran. */
@@ -1792,6 +1812,26 @@ export function Framed({
     return () => onRepere?.(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [repere?.transform, repere?.cadre.width, repere?.cadre.height, !!onRepere])
+
+  /*
+   * Le fond hanté, derrière le plan : on ne le voit que dans les bords laissés
+   * vides. Un rectangle noir double l'image, sinon un plan à fond transparent
+   * laisserait la brume entrer dans ses pièces. L'écran rempli, rien à peindre.
+   */
+  const fondHante = ((): JSX.Element | null => {
+    if (!hante || !repere) return null
+    const p = repere.versEcran({ x: 0, y: 0 })
+    const q = repere.versEcran({ x: 1, y: 1 })
+    const plein =
+      Math.min(p.x, q.x) < 0.002 && Math.max(p.x, q.x) > 0.998 && Math.min(p.y, q.y) < 0.002 && Math.max(p.y, q.y) > 0.998
+    if (plein) return null
+    return (
+      <>
+        <FondFantomes />
+        <div className="brouillard-cadre" style={{ ...repere.cadre, transform: repere.transform, background: '#05080a' }} />
+      </>
+    )
+  })()
 
   const ombre = ((): JSX.Element | null => {
     if (!brouillard || !nat || !repere) return null
@@ -2636,6 +2676,8 @@ export function Framed({
             : 'Molette : agrandir · glisser : recadrer · double-clic : remettre droit et d’aplomb'
       }
     >
+      {/* Avant l'image : tout ce qui suit se peint par-dessus. */}
+      {fondHante}
       {video ? (
         <video
           key={urlVue}

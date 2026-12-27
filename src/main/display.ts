@@ -45,6 +45,7 @@ const state: DisplayState = {
   previous: null,
   frozen: false,
   frozenView: null,
+  fondVoile: 'noir',
   calqueRev: 0,
   pionLabels: true,
   horloge: { on: false, secondes: false },
@@ -470,7 +471,8 @@ export function setFrozen(on: boolean): DisplayState {
         slide: state.slide,
         pions: state.pions,
         pionSize: state.pionSize,
-        focusPionId: state.focusPionId
+        focusPionId: state.focusPionId,
+        fondVoile: state.fondVoile
       }
     : null
   broadcast()
@@ -487,6 +489,13 @@ export function setVision(v: 'regards' | 'jour'): DisplayState {
 /** Le nom du joueur sous son pion : à la table, tout le monde ne le connaît pas. */
 export function setPionLabels(on: boolean): DisplayState {
   state.pionLabels = on
+  broadcast()
+  return state
+}
+
+/** Le fond du voile noir, tel que la campagne le règle. */
+export function setFondVoile(fond: DisplayState['fondVoile']): DisplayState {
+  state.fondVoile = fond
   broadcast()
   return state
 }

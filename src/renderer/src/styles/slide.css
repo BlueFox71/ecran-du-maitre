@@ -248,6 +248,22 @@
   color: rgba(201, 169, 97, 0.4);
 }
 
+/* Le fond fantomatique : le dégradé tient seul si la carte graphique ne suit pas. */
+.voile-fantomes {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: radial-gradient(90% 70% at 50% 100%, #16232a 0%, #070b0e 65%, #030506 100%);
+}
+.voile-fantomes canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
 /* ---- texte à lire ---- */
 .sl-text {
   background: radial-gradient(100% 100% at 50% 0%, #121a1e 0%, #05080a 72%);

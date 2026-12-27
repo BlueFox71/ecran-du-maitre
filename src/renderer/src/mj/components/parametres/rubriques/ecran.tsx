@@ -1,3 +1,4 @@
+import { FONDS_VOILE } from '@shared/reglages'
 import { useStore } from '../../../store'
 import { Curseur, Seg } from '../briques'
 import type { Reglage } from '../registre'
@@ -26,6 +27,29 @@ export const reglages: Reglage[] = [
           {s.screens.map((sc) => (
             <option key={sc.id} value={sc.id}>
               {sc.label} · {sc.width}×{sc.height}
+            </option>
+          ))}
+        </select>
+      )
+    }
+  },
+  {
+    id: 'voile.fond',
+    rubrique: 'ecran',
+    nom: 'Fond du voile noir',
+    aide: 'Ce que les joueurs voient quand le voile est posé (Ctrl+B), et dans les bords vides autour d’un plan.',
+    mots: ['voile', 'noir', 'fantômes', 'brume', 'hanté', 'fond', 'spectre', 'bordures', 'bords'],
+    Cmd: function VoileFond() {
+      const s = useStore()
+      return (
+        <select
+          aria-label="Fond du voile noir"
+          value={s.reglages.voileFond}
+          onChange={(e) => void s.poserReglage('voile.fond', e.target.value)}
+        >
+          {FONDS_VOILE.map((f) => (
+            <option key={f.id} value={f.id}>
+              {f.nom}
             </option>
           ))}
         </select>
