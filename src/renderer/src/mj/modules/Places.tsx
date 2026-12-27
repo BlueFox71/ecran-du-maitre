@@ -3588,7 +3588,8 @@ function FicheLieu({
         ) : outilRail === 'empreinte' ? (
           <span className="note">
             {uv.image ? 'Clique sur le plan pour poser une empreinte' : 'Choisis une image à droite'} · glisse pour
-            déplacer · <kbd>Suppr</kbd> retire · les joueurs ne la voient qu’au faisceau d’une lampe UV, si tu la révèles
+            déplacer, tire la poignée ronde pour pivoter (<kbd>Maj</kbd> : par 15°) · <kbd>Suppr</kbd> retire · les
+            joueurs ne la voient qu’au faisceau d’une lampe UV, si tu la révèles
           </span>
         ) : outilRail === 'passage' ? (
           <span className="note">

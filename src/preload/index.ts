@@ -529,7 +529,7 @@ const api = {
     of: (placeId: number | null) => call<Empreinte[]>('empreintes:of', placeId),
     add: (input: { placeId: number; x: number; y: number; imageItemId: number | null }) =>
       call<Empreinte>('empreintes:add', input),
-    update: (id: number, patch: { x?: number; y?: number; imageItemId?: number | null }) =>
+    update: (id: number, patch: { x?: number; y?: number; rotation?: number; miroir?: boolean; imageItemId?: number | null }) =>
       call<Empreinte | null>('empreintes:update', id, patch),
     remove: (id: number) => call<void>('empreintes:remove', id),
     /** Ce que le MJ décide qu'on en voit : ne pas montrer (`cache`), flou, net. */

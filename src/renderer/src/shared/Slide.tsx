@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { EmpreinteMj } from '@shared/empreintes'
+import { orientationSvg, type EmpreinteMj } from '@shared/empreintes'
 import { createPortal } from 'react-dom'
 import { CoinDeTable } from './CoinDeTable'
 import { FondFantomes } from './FondFantomes'
@@ -2205,6 +2205,7 @@ export function Framed({
                 y={e.y * h - c / 2}
                 width={c}
                 height={c}
+                transform={orientationSvg(e, e.x * w, e.y * h)}
                 preserveAspectRatio="xMidYMid meet"
               />
             )
@@ -2240,6 +2241,7 @@ export function Framed({
                   y={e.y * h - c / 2}
                   width={c}
                   height={c}
+                  transform={orientationSvg(e, e.x * w, e.y * h)}
                   preserveAspectRatio="xMidYMid meet"
                 />
               </g>

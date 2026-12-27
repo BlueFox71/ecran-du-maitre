@@ -63,6 +63,29 @@ it('pose, déplace et retire une empreinte, toujours dans le plan', () => {
   expect(empreintes.listEmpreintes(rdc)).toEqual([])
 })
 
+it('pivote une empreinte sans la déplacer, et sa copie garde l’orientation', () => {
+  const rdc = lieu('Rez-de-chaussée', s)
+  const e = empreintes.addEmpreinte({ placeId: rdc, x: 0.2, y: 0.7, imageItemId: null })
+  expect(e.rotation).toBe(0)
+  expect(empreintes.updateEmpreinte(e.id, { rotation: -15 })).toMatchObject({ x: 0.2, y: 0.7, rotation: 345 })
+  expect(empreintes.updateEmpreinte(e.id, { rotation: 375 })).toMatchObject({ rotation: 15 })
+  expect(empreintes.updateEmpreinte(e.id, { x: 0.4 })).toMatchObject({ x: 0.4, rotation: 15 })
+  const jumeaux = copierLieu(rdc, seance('S2'))
+  expect(empreintes.listEmpreintes(jumeaux.get(rdc)!)).toEqual([expect.objectContaining({ rotation: 15 })])
+})
+
+it('retourne une empreinte en miroir, sans toucher à son angle, et sa copie le reste', () => {
+  const rdc = lieu('Rez-de-chaussée', s)
+  const e = empreintes.addEmpreinte({ placeId: rdc, x: 0.2, y: 0.7, imageItemId: null })
+  expect(e.miroir).toBe(false)
+  empreintes.updateEmpreinte(e.id, { rotation: 30 })
+  expect(empreintes.updateEmpreinte(e.id, { miroir: true })).toMatchObject({ rotation: 30, miroir: true })
+  expect(empreintes.updateEmpreinte(e.id, { x: 0.4 })).toMatchObject({ miroir: true })
+  const jumeaux = copierLieu(rdc, seance('S2'))
+  expect(empreintes.listEmpreintes(jumeaux.get(rdc)!)).toEqual([expect.objectContaining({ rotation: 30, miroir: true })])
+  expect(empreintes.updateEmpreinte(e.id, { miroir: false })).toMatchObject({ rotation: 30, miroir: false })
+})
+
 it('les photos se numérotent dans la séance, une fois par empreinte', () => {
   const a = empreintes.addEmpreinte({
     placeId: lieu('Cuisine', s),

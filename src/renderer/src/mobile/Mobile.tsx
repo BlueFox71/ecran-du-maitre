@@ -33,7 +33,7 @@ import { CAP, DIRECTIONS, faireUnPas, VECTEUR, voiesOuvertes, type Direction, ty
 import { creerGlisseur, departDuPas } from '../shared/glisser'
 import { RosesFleches } from '../shared/RosesFleches'
 import { bordsOuverture, DEVANT_LA_PORTE } from '@shared/ouvertures'
-import { eclairees, faisceauxUv } from '@shared/empreintes'
+import { eclairees, faisceauxUv, orientationSvg } from '@shared/empreintes'
 import { DE_SEUL, FACES_DES, modificateur, naturel, nomDuJet, SANS_CARAC, signe, type Naturel } from '@shared/jet'
 import {
   depense,
@@ -4652,6 +4652,7 @@ function Plan({
                     y={e.y * nat.h - c / 2}
                     width={c}
                     height={c}
+                    transform={orientationSvg(e, e.x * nat.w, e.y * nat.h)}
                     preserveAspectRatio="xMidYMid meet"
                   />
                 )

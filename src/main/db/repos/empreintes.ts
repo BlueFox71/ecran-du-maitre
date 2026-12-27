@@ -14,6 +14,12 @@ const borne = (v: unknown, defaut: number): number => {
   return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : defaut
 }
 
+/** Un angle ramené entre 0 et 360 degrés. */
+const tour = (v: unknown, defaut: number): number => {
+  const n = Number(v)
+  return Number.isFinite(n) ? ((n % 360) + 360) % 360 : defaut
+}
+
 const ETATS: EtatEmpreinte[] = ['cache', 'flou', 'net']
 
 function versEmpreinte(r: any): Empreinte {
@@ -22,6 +28,8 @@ function versEmpreinte(r: any): Empreinte {
     placeId: r.place_id,
     x: r.x,
     y: r.y,
+    rotation: r.rotation ?? 0,
+    miroir: !!r.miroir,
     imageItemId: r.image_item_id ?? null,
     etat: ETATS.includes(r.etat) ? r.etat : 'cache',
     photo: r.photo ?? null
@@ -51,15 +59,17 @@ export function addEmpreinte(input: { placeId: number; x: number; y: number; ima
 
 export function updateEmpreinte(
   id: number,
-  patch: { x?: number; y?: number; imageItemId?: number | null }
+  patch: { x?: number; y?: number; rotation?: number; miroir?: boolean; imageItemId?: number | null }
 ): Empreinte | null {
   const av = getEmpreinte(id)
   if (!av) return null
   getDb()
-    .prepare(`UPDATE empreinte SET x = ?, y = ?, image_item_id = ? WHERE id = ?`)
+    .prepare(`UPDATE empreinte SET x = ?, y = ?, rotation = ?, miroir = ?, image_item_id = ? WHERE id = ?`)
     .run(
       patch.x === undefined ? av.x : borne(patch.x, av.x),
       patch.y === undefined ? av.y : borne(patch.y, av.y),
+      patch.rotation === undefined ? av.rotation : tour(patch.rotation, av.rotation),
+      (patch.miroir ?? av.miroir) ? 1 : 0,
       patch.imageItemId === undefined ? av.imageItemId : patch.imageItemId,
       id
     )
@@ -159,6 +169,8 @@ export function empreintesVues(placeId: number | null): EmpreinteVue[] {
         id: e.id,
         x: e.x,
         y: e.y,
+        rotation: e.rotation,
+        miroir: e.miroir,
         url,
         flou: e.etat === 'flou',
         taille

@@ -29983,6 +29983,45 @@ button.at-titre:hover {
   white-space: nowrap;
   pointer-events: none;
 }
+/* Le bras de la poignée tourne avec l'empreinte ; la pastille, elle, reste droite. */
+.uv-pivot {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.uv-pivot::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  width: 2px;
+  height: 14px;
+  margin-left: -1px;
+  background: #a08cff;
+}
+.uv-poignee {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 12px);
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border-radius: 50%;
+  border: 2px solid #a08cff;
+  background: #1b1530;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+.uv-poignee:active {
+  cursor: grabbing;
+}
+.uv-orientation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 8px;
+}
 .uv-galerie {
   display: flex;
   flex-wrap: wrap;

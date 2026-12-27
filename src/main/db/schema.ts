@@ -2462,5 +2462,15 @@ export const MIGRATIONS: Migration[] = [
      */
     id: 121,
     sql: `ALTER TABLE roll ADD COLUMN usage_rendu INTEGER NOT NULL DEFAULT 0;`
+  },
+  {
+    /* L'orientation d'une empreinte UV sur le plan, en degrés, sens horaire. */
+    id: 122,
+    sql: `ALTER TABLE empreinte ADD COLUMN rotation REAL NOT NULL DEFAULT 0;`
+  },
+  {
+    /* Une empreinte UV retournée : une main gauche devient une main droite. */
+    id: 123,
+    sql: `ALTER TABLE empreinte ADD COLUMN miroir INTEGER NOT NULL DEFAULT 0;`
   }
 ]

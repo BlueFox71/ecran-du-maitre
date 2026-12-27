@@ -25,6 +25,9 @@ export function useEmpreintes(planId: number): {
   poser: (x: number, y: number) => Promise<void>
   deplacer: (id: number, x: number, y: number) => Promise<void>
   deplacerVite: (id: number, x: number, y: number) => void
+  pivoter: (id: number, rotation: number) => Promise<void>
+  pivoterVite: (id: number, rotation: number) => void
+  retourner: (id: number, miroir: boolean) => Promise<void>
   changerImage: (id: number, i: ImagePosee) => Promise<void>
   oter: (id: number) => Promise<void>
 } {
@@ -71,6 +74,15 @@ export function useEmpreintes(planId: number): {
       await relire()
     },
     deplacerVite: (id, x, y) => setListe((l) => l.map((e) => (e.id === id ? { ...e, x, y } : e))),
+    pivoter: async (id, rotation) => {
+      await window.jdr.empreintes.update(id, { rotation })
+      await relire()
+    },
+    pivoterVite: (id, rotation) => setListe((l) => l.map((e) => (e.id === id ? { ...e, rotation } : e))),
+    retourner: async (id, miroir) => {
+      await window.jdr.empreintes.update(id, { miroir })
+      await relire()
+    },
     changerImage: async (id, i) => {
       const imageItemId = await itemDe(i)
       if (imageItemId == null) return
@@ -151,6 +163,32 @@ export function CalqueEmpreintes({
     window.addEventListener('pointerup', lacher)
   }
 
+  /* La poignée ronde tourne l'empreinte autour de son centre ; Maj : par pas de 15°. */
+  const tourner = (ev: React.PointerEvent, e: EmpreinteMj): void => {
+    if (!arme || ev.button !== 0) return
+    ev.preventDefault()
+    ev.stopPropagation()
+    const b = (ev.currentTarget as HTMLElement).closest('.uv-point')!.getBoundingClientRect()
+    const cx = b.left + b.width / 2
+    const cy = b.top + b.height / 2
+    const angle = (p: { clientX: number; clientY: number }): number =>
+      (Math.atan2(p.clientX - cx, cy - p.clientY) * 180) / Math.PI
+    const ecart = e.rotation - angle(ev)
+    let fin: number | null = null
+    const bouge = (p: PointerEvent): void => {
+      const pas = p.shiftKey ? 15 : 1
+      fin = (Math.round((angle(p) + ecart) / pas) * pas + 720) % 360
+      z.pivoterVite(e.id, fin)
+    }
+    const lacher = (): void => {
+      window.removeEventListener('pointermove', bouge)
+      window.removeEventListener('pointerup', lacher)
+      if (fin != null) void z.pivoter(e.id, fin)
+    }
+    window.addEventListener('pointermove', bouge)
+    window.addEventListener('pointerup', lacher)
+  }
+
   /* Au moins 28 px à l'écran : une empreinte de 60 cm sur un grand terrain serait un point. */
   const cote = `max(28px, ${(60 / Math.max(1, metres * 100)) * 100}%)`
   return (
@@ -173,8 +211,26 @@ export function CalqueEmpreintes({
           title={`Empreinte ${ETAT[e.etat]} — ${e.piece}`}
           onPointerDown={(ev) => saisir(ev, e)}
         >
-          {e.url ? <img src={e.url} alt="" draggable={false} /> : <span className="uv-sans-image" />}
+          {e.url ? (
+            <img
+              src={e.url}
+              alt=""
+              draggable={false}
+              style={{ transform: `rotate(${e.rotation}deg)${e.miroir ? ' scaleX(-1)' : ''}` }}
+            />
+          ) : (
+            <span className="uv-sans-image" />
+          )}
           <span className="uv-pastille">{ETAT[e.etat]}</span>
+          {arme && z.choisie === e.id ? (
+            <span className="uv-pivot" style={{ transform: `rotate(${e.rotation}deg)` }}>
+              <span
+                className="uv-poignee"
+                title="Tire pour pivoter — Maj : par 15°"
+                onPointerDown={(ev) => tourner(ev, e)}
+              />
+            </span>
+          ) : null}
         </div>
       ))}
     </div>
@@ -257,6 +313,26 @@ export function VoletEmpreintes({
           <h3>{e.piece}</h3>
         </header>
         {e.url ? <img className="uv-apercu" src={e.url} alt="" /> : null}
+        <span className="eyebrow">Orientation · {Math.round(e.rotation) % 360}°</span>
+        <div className="uv-orientation">
+          <button className="btn btn-sm" title="Pivoter de 15° vers la gauche" onClick={() => void z.pivoter(e.id, e.rotation - 15)}>
+            −15°
+          </button>
+          <button className="btn btn-sm" title="Pivoter de 15° vers la droite" onClick={() => void z.pivoter(e.id, e.rotation + 15)}>
+            +15°
+          </button>
+          <button
+            className={`btn btn-sm${e.miroir ? ' btn-brass' : ''}`}
+            aria-pressed={e.miroir}
+            title="Retourner l’empreinte : une main gauche devient une main droite"
+            onClick={() => void z.retourner(e.id, !e.miroir)}
+          >
+            Miroir
+          </button>
+          <button className="btn btn-sm btn-ghost" disabled={!e.rotation} onClick={() => void z.pivoter(e.id, 0)}>
+            Remettre droite
+          </button>
+        </div>
         <span className="eyebrow">Changer l’image</span>
         <ChoixImageUv galerie={z.galerie} courante={null} onChoisir={(i) => void z.changerImage(e.id, i)} />
         <div className="snd-pied">
@@ -288,7 +364,7 @@ export function VoletEmpreintes({
       <ChoixImageUv galerie={z.galerie} courante={z.image} onChoisir={z.setImage} />
       <p className="snd-aide">
         {z.image
-          ? 'Clique sur le plan pour poser une empreinte · glisse pour la déplacer · Suppr retire.'
+          ? 'Clique sur le plan pour poser une empreinte · glisse pour la déplacer, tire sa poignée ronde pour la pivoter · Suppr retire.'
           : 'Choisis d’abord une image.'}{' '}
         Les joueurs ne la voient qu’au faisceau d’une lampe UV, et seulement si tu la révèles.
       </p>

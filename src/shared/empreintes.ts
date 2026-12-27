@@ -28,6 +28,10 @@ export interface Empreinte {
   /** En fractions du plan. */
   x: number
   y: number
+  /** Son orientation, en degrés de 0 à 360, dans le sens des aiguilles d'une montre. */
+  rotation: number
+  /** Retournée, gauche et droite échangées : une main gauche devient une main droite. */
+  miroir: boolean
   imageItemId: number | null
   etat: EtatEmpreinte
   /** Son numéro de photo dans la séance, une fois transposée à la pochette. */
@@ -40,10 +44,18 @@ export interface EmpreinteVue {
   /** En fractions du plan. */
   x: number
   y: number
+  /** En degrés, sens horaire. */
+  rotation: number
+  miroir: boolean
   url: string
   flou: boolean
   /** Son côté, en part de la largeur du plan. */
   taille: number
+}
+
+/** L'orientation d'une empreinte dessinée en SVG, autour de son centre : retournée d'abord, pivotée ensuite. */
+export function orientationSvg(e: { rotation: number; miroir: boolean }, cx: number, cy: number): string {
+  return `translate(${cx} ${cy}) rotate(${e.rotation})${e.miroir ? ' scale(-1 1)' : ''} translate(${-cx} ${-cy})`
 }
 
 /** Une lampe UV vient de trouver une empreinte cachée : le MJ décide. */
