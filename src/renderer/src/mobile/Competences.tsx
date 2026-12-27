@@ -4,15 +4,16 @@
  *
  * Sous la fiche, deux gestes :
  *  — « Utiliser cette compétence » ouvre le jet : d20 + la caractéristique
- *    liée, contre le seuil de la fiche. Le poste du MJ tire le dé, comme pour
- *    tout jet ; il dit réussi ou raté, et pose ce que la réussite apporte ;
+ *    liée, contre le seuil de la fiche. Le joueur attrape le dé et le jette,
+ *    ou touche le bouton ; le poste du MJ tire le chiffre, comme pour tout jet ; il dit réussi ou raté, et pose ce que la réussite apporte ;
  *  — « L'afficher à l'écran » la montre en grand à la table, jusqu'à ce qu'il
  *    la retire (ou le MJ).
  */
 import { useEffect, useRef, useState } from 'react'
 import { naturel, signe } from '@shared/jet'
 import { lireDecor } from '@shared/decorDes'
-import { D20 } from '../shared/D20'
+import type { Roulant } from '@shared/lancer'
+import { DeAuDoigt, DeJete } from '../shared/DeAuDoigt'
 import { preparerMatiere } from '../shared/matieres'
 import { ErreurCopiable } from '../shared/BoutonCopier'
 import {
@@ -205,8 +206,8 @@ interface Issue {
 }
 
 /**
- * Le jet d'une compétence, par-dessus la fiche : le calcul rappelé, « Lancer
- * le dé » (ou la valeur d'un vrai dé), puis le verdict.
+ * Le jet d'une compétence, par-dessus la fiche : le calcul rappelé, le dé à
+ * lancer au doigt ou au bouton (ou la valeur d'un vrai dé), puis le verdict.
  */
 function JetCompetence({
   comp,
@@ -231,16 +232,22 @@ function JetCompetence({
   const [issue, setIssue] = useState<Issue | null>(null)
   /* Le dé lancé tombe d'abord ; le verdict attend qu'il soit posé. */
   const [pose, setPose] = useState(false)
+  /* D'où le dé part, et avec quel élan. Il roule avant même la réponse. */
+  const [jete, setJete] = useState<Roulant | null>(null)
+  const jeterSeul = useRef<(() => void) | null>(null)
   /* La pierre du dé se peint d'avance : au lancer, elle est prête. */
   useEffect(() => preparerMatiere(20, lireDecor(decor)), [decor])
 
   const bonus = carac ? bonusDe(carac) : 0
   const seuil = comp.seuil ?? 0
 
-  const envoyer = async (lancer: boolean): Promise<void> => {
+  /** Avec un élan, le poste tire le dé ; sans, c'est la valeur d'un vrai dé qu'on envoie. */
+  const envoyer = async (jet?: Roulant): Promise<void> => {
+    const lancer = !!jet
     if (envoi || (!lancer && de === null)) return
     setEnvoi(true)
     setErreur(null)
+    setJete(jet ?? null)
     try {
       const r = await fetch(`${API}/api/roll?t=${encodeURIComponent(jeton)}`, {
         method: 'POST',
@@ -260,7 +267,10 @@ function JetCompetence({
         texte?: string | null
         gain?: string | null
       }
-      if (!r.ok) return setErreur(rep.erreur ?? 'Refusé.')
+      if (!r.ok) {
+        setJete(null)
+        return setErreur(rep.erreur ?? 'Refusé.')
+      }
       const valeur = rep.de ?? de ?? 0
       const fait = noterMonJet({
         id: rep.id,
@@ -282,6 +292,7 @@ function JetCompetence({
         gain: rep.gain ?? null
       })
     } catch {
+      setJete(null)
       setErreur('Le maître du jeu ne répond pas.')
     } finally {
       setEnvoi(false)
@@ -289,7 +300,7 @@ function JetCompetence({
   }
 
   return (
-    <div className="m-cpt-volet" style={teinte(couleur)}>
+    <div className={`m-cpt-volet${jete && !pose ? ' roule' : ''}`} style={teinte(couleur)}>
       <header className="m-cpt-volet-tete">
         <span className="m-eyebrow">{comp.label}</span>
         <button className="m-cpt-fermer" onClick={onClose}>
@@ -297,22 +308,25 @@ function JetCompetence({
         </button>
       </header>
 
-      {issue ? (
+      {issue || jete ? (
+        /* Le calcul et le verdict tiennent déjà leur place avant la réponse : le dé vise juste. */
         <div className="m-cpt-issue">
-          {issue.lance ? <D20 valeur={issue.fait.de} decor={decor} onPose={() => setPose(true)} /> : null}
+          {jete ? (
+            <DeJete jet={jete} faces={20} valeur={issue?.fait.de ?? null} decor={decor} onPose={() => setPose(true)} />
+          ) : null}
           <div className={`m-cpt-calcul${pose ? ' vu' : ''}`}>
             <span>
-              dé {issue.fait.de} {signe(issue.fait.bonus)} {carac?.code ?? ''}
+              dé {issue?.fait.de ?? '–'} {signe(issue?.fait.bonus ?? bonus)} {carac?.code ?? ''}
             </span>
-            <b>{issue.fait.total}</b>
-            <span>seuil {issue.seuil}</span>
+            <b>{issue?.fait.total ?? '–'}</b>
+            <span>seuil {issue?.seuil ?? seuil}</span>
           </div>
-          <div className={`m-cpt-verdict ${issue.reussi ? 'ok' : 'ko'}${pose ? ' vu' : ''}`} role="status">
-            {issue.reussi ? 'Réussi' : 'Raté'}
+          <div className={`m-cpt-verdict ${issue?.reussi ? 'ok' : 'ko'}${pose ? ' vu' : ''}`} role="status">
+            {!issue ? '\u00a0' : issue.reussi ? 'Réussi' : 'Raté'}
           </div>
-          {pose && issue.reussi && issue.texte ? <p className="m-cpt-texte">{issue.texte}</p> : null}
-          {pose && issue.reussi && issue.gain ? <p className="m-cpt-gain">Posé sur ta fiche : {issue.gain}</p> : null}
-          {issue.lance && pose ? <span className="m-cpt-dit">Aussi sur l’écran de la table</span> : null}
+          {pose && issue?.reussi && issue.texte ? <p className="m-cpt-texte">{issue.texte}</p> : null}
+          {pose && issue?.reussi && issue.gain ? <p className="m-cpt-gain">Posé sur ta fiche : {issue.gain}</p> : null}
+          {issue?.lance && pose ? <span className="m-cpt-dit">Aussi sur l’écran de la table</span> : null}
           <button className="m-btn" onClick={onClose} disabled={!pose}>
             Revenir aux compétences
           </button>
@@ -329,10 +343,20 @@ function JetCompetence({
             </span>
           </div>
           {erreur ? <ErreurCopiable message={erreur} /> : null}
+          <DeAuDoigt
+            className="m-tapis"
+            faces={20}
+            decor={decor}
+            couleur={teinte(couleur)}
+            inactif={envoi}
+            dit="Attrape le dé et lance-le"
+            seul={jeterSeul}
+            onLancer={(jet) => void envoyer(jet)}
+          />
           <button
             className="m-btn m-btn-brass m-lancer-bouton"
             disabled={envoi}
-            onClick={() => void envoyer(true)}
+            onClick={() => jeterSeul.current?.()}
           >
             <svg viewBox="0 0 100 100" aria-hidden="true">
               <polygon points="50,3 93,27 93,73 50,97 7,73 7,27" />
@@ -349,7 +373,7 @@ function JetCompetence({
                   </button>
                 ))}
               </div>
-              <button className="m-btn" disabled={de === null || envoi} onClick={() => void envoyer(false)}>
+              <button className="m-btn" disabled={de === null || envoi} onClick={() => void envoyer()}>
                 {de === null ? 'Choisis la valeur de ton dé' : `Envoyer : ${de} ${signe(bonus)} = ${de + bonus}`}
               </button>
             </>

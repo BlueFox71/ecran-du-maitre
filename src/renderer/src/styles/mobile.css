@@ -5031,8 +5031,13 @@ button.m-regarde-img {
   gap: 14px;
   padding: 16px 18px 24px;
   background: rgba(8, 12, 14, 0.97);
+  overflow-x: hidden;
   overflow-y: auto;
   --d20-taille: min(42vw, 30vh, 220px);
+}
+/* Le dé qui roule rebondit sur les bords de l'écran, pas dans un volet qui défile. */
+.m-cpt-volet.roule {
+  overflow: hidden;
 }
 .m-cpt-volet-tete {
   display: flex;
