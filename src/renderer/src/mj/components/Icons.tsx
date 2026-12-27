@@ -347,6 +347,17 @@ export const IconPipette = (p: P = {}): JSX.Element =>
     p
   )
 
+/** Le thermomètre des zones de chasse : le tube, sa boule, et les graduations. */
+export const IconThermometre = (p: P = {}): JSX.Element =>
+  box(
+    <>
+      <path d="M12 14.5V5a2.5 2.5 0 0 0-5 0v9.5a4 4 0 1 0 5 0Z" />
+      <path d="M9.5 9v8.5" />
+      <path d="M15.5 5h3M15.5 9h2M15.5 13h3" />
+    </>,
+    p
+  )
+
 /** La gomme du calque des murs : le bloc couché sur sa ligne, et son biseau. */
 export const IconGomme = (p: P = {}): JSX.Element =>
   box(

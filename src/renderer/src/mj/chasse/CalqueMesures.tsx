@@ -10,6 +10,7 @@
  * des joueurs ne les montrent.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { nouvelId, type Construction, type PointCase } from '@shared/construction'
 import {
   AMBIANTE_DEFAUT,
@@ -19,7 +20,7 @@ import {
   mesureSous,
   type TraitMesure
 } from '@shared/chasse'
-import { IconGomme, IconPipette } from '../components/Icons'
+import { IconGomme, IconPipette, IconThermometre } from '../components/Icons'
 import { LEDS_EMF } from './emf'
 
 export type Calque = 'emf' | 'temperature'
@@ -160,9 +161,13 @@ type Mesures = Pick<Construction, 'emf' | 'temperature' | 'ambiante'>
 
 /**
  * Ce qu'on fait sur le plan : peindre, effacer, reprendre une valeur, ou —
- * sur la température — réchauffer et refroidir ce qui est déjà là.
+ * sur la température — réchauffer et refroidir ce qui est déjà là, ou
+ * seulement lire les degrés sous la souris, sans rien peindre.
  */
-export type Geste = 'pinceau' | 'gomme' | 'pipette' | 'chauffer' | 'refroidir'
+export type Geste = 'pinceau' | 'gomme' | 'pipette' | 'chauffer' | 'refroidir' | 'mesurer'
+
+/** Les gestes qui n'ont de sens que sur la température. */
+const GESTES_TEMPERATURE: Geste[] = ['chauffer', 'refroidir', 'mesurer']
 
 /** Ce qu'un passage de pinceau relatif ajoute ou retire, en °C. */
 export const PAS_MIN = 1
@@ -281,6 +286,8 @@ export function useMesures(placeId: number, bati: boolean, arme: boolean) {
           : { ...x, degres: v ?? ambiante, geste: 'pinceau' }
       )
     },
+    /** Ce que lirait le thermomètre en ce point : une température peinte, sinon l'ambiante. */
+    temperatureEn: (p: PointCase): number => mesureSous(courant?.m.temperature, p, ambiante) ?? ambiante,
     toutEffacer: (): void => {
       if (!courant) return
       void ecrire({ ...courant.m, [pinceau.calque]: [] })
@@ -301,6 +308,12 @@ export function CalqueMesures({ z, arme }: { z: MesuresDuPlan; arme: boolean }):
   const [taille, setTaille] = useState({ w: 0, h: 0 })
   const trait = useRef<PointCase[] | null>(null)
   const souris = useRef<PointCase | null>(null)
+  /* « Mesurer » : le point lu, et où poser l'étiquette dans la fenêtre. */
+  const mesure = arme && z.pinceau.calque === 'temperature' && z.pinceau.geste === 'mesurer'
+  const [lu, setLu] = useState<{ p: PointCase; x: number; y: number } | null>(null)
+  useEffect(() => {
+    if (!mesure) setLu(null)
+  }, [mesure])
   /* La grille des températures peintes : refaite seulement quand les traits,
      l'ambiante ou le terrain changent ; le trait en cours s'y pose par-dessus. */
   const grille = useRef<{
@@ -350,7 +363,7 @@ export function CalqueMesures({ z, arme }: { z: MesuresDuPlan; arme: boolean }):
       dessinerTemperatures(ctx, g, z.largeur, z.hauteur)
     } else dessinerCalque(ctx, [...z.traits, ...en], z.pinceau.calque)
     const p = souris.current
-    if (arme && p) {
+    if (arme && p && !mesure) {
       ctx.beginPath()
       ctx.arc(p[0], p[1], z.pinceau.rayon, 0, Math.PI * 2)
       ctx.setTransform(1, 0, 0, 1, 0, 0)
@@ -384,6 +397,10 @@ export function CalqueMesures({ z, arme }: { z: MesuresDuPlan; arme: boolean }):
     return [((e.clientX - b.left) / b.width) * z.largeur, ((e.clientY - b.top) / b.height) * z.hauteur]
   }
 
+  const lire = (e: { clientX: number; clientY: number }): void =>
+    setLu({ p: enCase(e), x: e.clientX, y: e.clientY })
+  const degresLus = mesure && lu ? z.temperatureEn(lu.p) : null
+
   return (
     <div
       ref={hote}
@@ -397,6 +414,8 @@ export function CalqueMesures({ z, arme }: { z: MesuresDuPlan; arme: boolean }):
         }
         if (e.button !== 0) return
         if (z.pinceau.geste === 'pipette') return z.prendre(enCase(e))
+        /* Mesurer ne peint jamais ; au doigt, on lit là où l'on touche. */
+        if (mesure) return lire(e)
         e.currentTarget.setPointerCapture(e.pointerId)
         trait.current = [enCase(e)]
         dessiner()
@@ -405,6 +424,7 @@ export function CalqueMesures({ z, arme }: { z: MesuresDuPlan; arme: boolean }):
         if (!arme) return
         const p = enCase(e)
         souris.current = p
+        if (mesure) return lire(e)
         const t = trait.current
         if (t) {
           const der = t[t.length - 1]
@@ -421,11 +441,29 @@ export function CalqueMesures({ z, arme }: { z: MesuresDuPlan; arme: boolean }):
       }}
       onPointerLeave={() => {
         souris.current = null
+        setLu(null)
         dessiner()
       }}
       onContextMenu={(e) => arme && e.preventDefault()}
     >
       <canvas ref={toile} width={Math.max(1, Math.round(w * dpr))} height={Math.max(1, Math.round(h * dpr))} />
+      {/* Hors du plan, pour garder la même taille quel que soit le zoom. */}
+      {lu && degresLus !== null
+        ? createPortal(
+            <div
+              className="mes-lecture"
+              style={{
+                left: lu.x,
+                top: lu.y,
+                transform: `translate(${lu.x > window.innerWidth - 110 ? 'calc(-100% - 14px)' : '14px'}, ${lu.y < 50 ? '14px' : 'calc(-100% - 10px)'})`
+              }}
+            >
+              <span className="mes-pastille" aria-hidden="true" style={{ background: couleurTemperature(degresLus) }} />
+              {String(degresLus).replace('-', '−').replace('.', ',')} °C
+            </div>,
+            document.body
+          )
+        : null}
     </div>
   )
 }
@@ -510,9 +548,8 @@ export function VoletMesures({ z, onFini }: { z: MesuresDuPlan; onFini?: () => v
             role="tab"
             aria-selected={pinceau.calque === k}
             onClick={() =>
-              /* Réchauffer, refroidir : la température seulement. */
               regler(
-                k === 'emf' && (pinceau.geste === 'chauffer' || pinceau.geste === 'refroidir')
+                k === 'emf' && GESTES_TEMPERATURE.includes(pinceau.geste)
                   ? { calque: k, geste: 'pinceau' }
                   : { calque: k }
               )
@@ -594,6 +631,15 @@ export function VoletMesures({ z, onFini }: { z: MesuresDuPlan; onFini?: () => v
             <>
               <button
                 className="btn btn-sm"
+                aria-pressed={pinceau.geste === 'mesurer'}
+                title="Mesurer : passe la souris sur le plan pour lire la température, sans rien peindre"
+                onClick={() => geste('mesurer')}
+              >
+                <IconThermometre />
+                Mesurer
+              </button>
+              <button
+                className="btn btn-sm"
                 aria-pressed={pinceau.geste === 'chauffer'}
                 title="Réchauffer : chaque passage ajoute des degrés à ce qui est déjà là"
                 onClick={() => geste('chauffer')}
@@ -656,6 +702,8 @@ export function VoletMesures({ z, onFini }: { z: MesuresDuPlan; onFini?: () => v
               : 'Glisse pour effacer : la zone revient à la température ambiante.'
             : pinceau.geste === 'pipette'
               ? 'Clique sur le plan : sa valeur devient celle du pinceau.'
+              : pinceau.geste === 'mesurer'
+                ? 'Passe la souris sur le plan : la température s’affiche à côté du curseur. Rien n’est peint.'
               : pinceau.geste === 'chauffer' || pinceau.geste === 'refroidir'
                 ? `Glisse : là où tu passes, la température ${pinceau.geste === 'chauffer' ? 'monte' : 'baisse'} de ${pinceau.pas} °C, qu’elle soit peinte ou ambiante. Repasse pour aller plus loin.`
               : emf
