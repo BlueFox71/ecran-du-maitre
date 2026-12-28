@@ -9,7 +9,7 @@
  *   du lieu à l'écran, ce qu'on en a vu, et de quoi en faire une photo.
  */
 import { useCallback, useEffect, useState } from 'react'
-import type { AlerteEmpreinte, EmpreinteMj, EtatEmpreinte } from '@shared/empreintes'
+import { styleMiroir, type AlerteEmpreinte, type EmpreinteMj, type EtatEmpreinte } from '@shared/empreintes'
 import { useStore } from '../store'
 
 export function DemandesEmpreintes(): JSX.Element | null {
@@ -46,7 +46,7 @@ export function DemandesEmpreintes(): JSX.Element | null {
     <div className="pt-portes" role="region" aria-label="Empreintes trouvées à la lampe UV">
       {alertes.map((a) => (
         <div className="pt-porte uv-alerte" key={a.empreinteId} role="alert">
-          {a.vignette ? <img className="uv-vignette" src={a.vignette} alt="" /> : null}
+          {a.vignette ? <img className="uv-vignette" src={a.vignette} alt="" style={styleMiroir(a.miroir)} /> : null}
           <span className="pt-porte-dit">
             <b>{a.perso}</b> éclaire une empreinte — {a.piece}
           </span>
@@ -75,7 +75,7 @@ export const ETAT: Record<EtatEmpreinte, string> = { cache: 'Cachée', flou: 'Fl
  * bandeau « Photo n°3 — Cuisine ». L'image est lue par `fetch` : dessinée
  * depuis une balise <img> du protocole jdr://, la toile refuserait de s'exporter.
  */
-async function dessinerPhoto(url: string, flou: boolean, legende: string): Promise<Uint8Array> {
+async function dessinerPhoto(url: string, flou: boolean, miroir: boolean, legende: string): Promise<Uint8Array> {
   const image = await createImageBitmap(await (await fetch(url)).blob())
   const L = 1024
   const BANDEAU = 156
@@ -96,6 +96,10 @@ async function dessinerPhoto(url: string, flou: boolean, legende: string): Promi
   const h = image.height * k
   ctx.save()
   ctx.filter = `${flou ? 'blur(18px) ' : ''}drop-shadow(0 0 22px rgba(123, 92, 255, 0.9))`
+  if (miroir) {
+    ctx.translate(L, 0)
+    ctx.scale(-1, 1)
+  }
   ctx.drawImage(image, (L - w) / 2, (L - h) / 2, w, h)
   ctx.restore()
   ctx.fillStyle = '#f0e8d6'
@@ -115,7 +119,7 @@ export async function transposer(e: EmpreinteMj): Promise<void> {
   if (!e.url) return
   const n = await window.jdr.empreintes.numero(e.id)
   if (!n) return
-  const png = await dessinerPhoto(e.url, e.etat === 'flou', `Photo n°${n.photo} — ${n.piece}`)
+  const png = await dessinerPhoto(e.url, e.etat === 'flou', e.miroir, `Photo n°${n.photo} — ${n.piece}`)
   await window.jdr.empreintes.transposer(e.id, png)
 }
 
@@ -163,7 +167,7 @@ export function EmpreintesDuLieu({ placeId }: { placeId: number | null }): JSX.E
         {liste.map((e) => (
           <li key={e.id} className={`uv-ligne uv-${e.enAttente ? 'attente' : e.etat}`}>
             {e.url ? (
-              <img className={`uv-vignette${e.etat === 'flou' ? ' flou' : ''}`} src={e.url} alt="" />
+              <img className={`uv-vignette${e.etat === 'flou' ? ' flou' : ''}`} src={e.url} alt="" style={styleMiroir(e.miroir)} />
             ) : (
               <span className="uv-vignette vide" />
             )}

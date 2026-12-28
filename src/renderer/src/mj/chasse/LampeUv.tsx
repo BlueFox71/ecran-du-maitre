@@ -6,7 +6,7 @@
  * à créer, et la galerie livrée à feuilleter.
  */
 import { useCallback, useEffect, useState } from 'react'
-import type { EmpreinteDeSeance } from '@shared/empreintes'
+import { styleMiroir, type EmpreinteDeSeance } from '@shared/empreintes'
 import { useStore } from '../store'
 import { ETAT, transposer } from '../components/Empreintes'
 
@@ -92,7 +92,7 @@ export function LampeUv({ visible }: { visible: boolean }): JSX.Element {
                 {p.empreintes.map((e) => (
                   <li key={e.id} className={`uv-ligne uv-${e.enAttente ? 'attente' : e.etat}`}>
                     {e.url ? (
-                      <img className={`uv-vignette${e.etat === 'flou' ? ' flou' : ''}`} src={e.url} alt="" />
+                      <img className={`uv-vignette${e.etat === 'flou' ? ' flou' : ''}`} src={e.url} alt="" style={styleMiroir(e.miroir)} />
                     ) : (
                       <span className="uv-vignette vide" />
                     )}

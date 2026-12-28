@@ -4357,7 +4357,7 @@ function Plan({
   const empreintesUv = (sousMaLampe.length ? sousMaLampe : gardees).flatMap((id): EmpreinteEclairee[] => {
     /* Relue dans le calque : recachée ou passée de floue à nette, la carte suit. */
     const e = calque?.empreintes?.find((x) => x.id === id)
-    return e ? [{ id, url: API + e.url, flou: e.flou, passee: !sousMaLampe.length }] : []
+    return e ? [{ id, url: API + e.url, flou: e.flou, miroir: e.miroir, passee: !sousMaLampe.length }] : []
   })
   const clipUv = useId()
 

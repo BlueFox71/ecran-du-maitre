@@ -121,7 +121,8 @@ export function recalculer(): void {
       characterId: arrive,
       perso: nomDe(arrive),
       piece: pieceDuPoint(e.placeId, e.x, e.y),
-      vignette: repo.imageDe(e.imageItemId)
+      vignette: repo.imageDe(e.imageItemId),
+      miroir: e.miroir
     })
   }
   eclaireesAvant = maintenant

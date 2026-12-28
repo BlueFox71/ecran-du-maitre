@@ -7,7 +7,7 @@
  * les joueurs tant que le MJ ne les a pas révélées au faisceau d'une lampe UV.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { EmpreinteMj } from '@shared/empreintes'
+import { styleMiroir, type EmpreinteMj } from '@shared/empreintes'
 import { ChoixDansArbre } from '../components/ChoixDansArbre'
 import { IconImage, IconTrash } from '../components/Icons'
 
@@ -312,7 +312,7 @@ export function VoletEmpreintes({
           <span className="snd-pastille">empreinte UV · {ETAT[e.etat]}</span>
           <h3>{e.piece}</h3>
         </header>
-        {e.url ? <img className="uv-apercu" src={e.url} alt="" /> : null}
+        {e.url ? <img className="uv-apercu" src={e.url} alt="" style={styleMiroir(e.miroir)} /> : null}
         <span className="eyebrow">Orientation · {Math.round(e.rotation) % 360}°</span>
         <div className="uv-orientation">
           <button className="btn btn-sm" title="Pivoter de 15° vers la gauche" onClick={() => void z.pivoter(e.id, e.rotation - 15)}>

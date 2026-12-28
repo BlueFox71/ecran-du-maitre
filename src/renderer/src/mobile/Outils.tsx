@@ -13,6 +13,7 @@
  */
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { styleMiroir } from '@shared/empreintes'
 
 /** Une empreinte révélée, prise dans le faisceau de sa lampe UV. */
 export interface EmpreinteEclairee {
@@ -20,6 +21,8 @@ export interface EmpreinteEclairee {
   url: string
   /** Le MJ ne l'a donnée que floue : elle le reste ici aussi. */
   flou: boolean
+  /** Posée en miroir : son image se montre retournée. */
+  miroir: boolean
   /** Le faisceau vient de la quitter : elle reste un moment. */
   passee: boolean
 }
@@ -283,7 +286,7 @@ export function ObjetsDuPion({
             <button className="m-zoom-pnj m-loupe-uv" onClick={() => setLoupe(null)} aria-label="Fermer l’image">
               <span className="m-loupe-images">
                 {loupe.map((e) => (
-                  <img key={e.id} className={e.flou ? 'flou' : ''} src={e.url} alt="Empreinte" />
+                  <img key={e.id} className={e.flou ? 'flou' : ''} src={e.url} alt="Empreinte" style={styleMiroir(e.miroir)} />
                 ))}
               </span>
               <span className="m-zoom-pnj-nom">
@@ -309,7 +312,13 @@ export function ObjetsDuPion({
                 onClick={() => setLoupe(empreintes)}
               >
                 <span className={`m-op-img m-op-empreinte${empreintes[0].passee ? ' passee' : ''}`}>
-                  <img className={empreintes[0].flou ? 'flou' : ''} src={empreintes[0].url} alt="" draggable={false} />
+                  <img
+                    className={empreintes[0].flou ? 'flou' : ''}
+                    src={empreintes[0].url}
+                    alt=""
+                    draggable={false}
+                    style={styleMiroir(empreintes[0].miroir)}
+                  />
                 </span>
                 <span className="m-op-texte" role="status">
                   <b>{l.nom}</b>

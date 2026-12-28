@@ -58,6 +58,14 @@ export function orientationSvg(e: { rotation: number; miroir: boolean }, cx: num
   return `translate(${cx} ${cy}) rotate(${e.rotation})${e.miroir ? ' scale(-1 1)' : ''} translate(${-cx} ${-cy})`
 }
 
+/**
+ * Le style de l'image montrée hors du plan (vignettes, téléphone) : le miroir
+ * suit — c'est la même main —, pas l'angle, pour qu'elle reste lisible.
+ */
+export function styleMiroir(miroir: boolean): { transform: string } | undefined {
+  return miroir ? { transform: 'scaleX(-1)' } : undefined
+}
+
 /** Une lampe UV vient de trouver une empreinte cachée : le MJ décide. */
 export interface AlerteEmpreinte {
   empreinteId: number
@@ -68,6 +76,8 @@ export interface AlerteEmpreinte {
   piece: string
   /** L'image, pour le MJ (jdr://media/…), ou `null`. */
   vignette: string | null
+  /** L'empreinte est posée en miroir : son image se montre retournée. */
+  miroir: boolean
 }
 
 /** Une empreinte telle que le MJ la voit dans le volet : son image, sa pièce, si elle attend. */
