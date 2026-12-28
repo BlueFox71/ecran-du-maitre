@@ -1,6 +1,4 @@
-<!-- version: 1.21.0 -->
+<!-- version: 1.21.1 -->
 ### Nouveautés
-- **Mesurer la température d’un plan.** Dans les zones de chasse, le bouton « Mesurer » affiche la température sous la souris, sans rien peindre.
-- **Lancer le dé d’une compétence au doigt.** Sur son téléphone, le joueur jette lui-même le dé quand il utilise une compétence. Le bouton et la saisie d’un vrai dé restent là.
-- **Rendre une utilisation.** Sur la fiche d’un joueur, un « +1 » lui rend une utilisation de compétence. Le jet reste dans le journal, avec la mention « utilisation rendue ».
-- **Un fond hanté pour le voile noir.** Dans les paramètres de l’écran, choisis « Hanté » : de la brume et des apparitions remplacent le noir, et habillent les bords vides autour d’un plan.
+- **Pivoter une empreinte UV.** Sur le plan, tire la poignée ronde de l’empreinte choisie pour la tourner (Maj : par 15°), ou utilise les boutons du volet.
+- **La retourner en miroir.** Le bouton « Miroir » échange la gauche et la droite : une main gauche devient une main droite.
