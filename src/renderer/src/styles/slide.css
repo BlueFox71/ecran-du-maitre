@@ -1037,6 +1037,9 @@
 .ejoueur .jauges {
   display: flex;
   flex-direction: column;
+  /* Dit exprès : côté MJ, le `.jauges` des fiches (app.css) les alignait à
+     gauche, et chaque ligne débordait sur le joueur suivant. */
+  align-items: stretch;
   justify-content: center;
   gap: calc(var(--u) * 5);
   min-width: 0;

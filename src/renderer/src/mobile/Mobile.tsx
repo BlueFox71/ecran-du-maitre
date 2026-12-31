@@ -1139,7 +1139,8 @@ function Table({
           <span aria-hidden="true">›</span>
         </button>
       ) : null}
-      <PoserSurAccueil />
+      {/* Pas sur le pion : là, chaque ligne de hauteur revient au plan. */}
+      {onglet !== 'pion' ? <PoserSurAccueil /> : null}
 
       <main className="m-corps">
         {onglet === 'fiche' && <Fiche etat={etat} jeton={jeton} />}

@@ -4133,7 +4133,7 @@ button.m-regarde-img {
 .m-pion-cote {
   display: contents;
 }
-@media (min-width: 900px) and (orientation: landscape) {
+@media (min-width: 700px) and (min-height: 380px) and (orientation: landscape) {
   .m-vue-pion {
     grid-template-columns: minmax(0, 1fr) clamp(320px, 31vw, 390px);
     align-items: start;
@@ -4153,6 +4153,36 @@ button.m-regarde-img {
      quand les objets au-dessus sont plus longs que l'écran. */
   .m-pion-cote {
     align-self: stretch;
+  }
+  /* Tout tient à l'écran, sans défiler : la vue prend la place laissée par
+     l'en-tête et les onglets, et le plan se mesure sur sa colonne — pas sur la
+     fenêtre, qui ne dit rien de ce qu'il y a autour. Seuls les objets défilent,
+     dans leur colonne. (`.m-corps` : la vue « plan seul » n'est pas concernée.) */
+  .m-corps > .m-vue-pion {
+    height: 100%;
+    grid-template-rows: minmax(0, 1fr);
+    padding-block: 11px;
+  }
+  .m-corps .m-pion-plan {
+    container-type: size;
+    height: 100%;
+    /* Le nom du lieu et l'espace qui le suit. */
+    --reste: 62px;
+  }
+  .m-corps .m-pion-plan:has(> .m-erreur) {
+    --reste: 132px;
+  }
+  .m-corps .m-pion-plan .m-plan {
+    flex: none;
+    width: min(100%, calc((100cqh - var(--reste)) * var(--ratio, 1.6)));
+  }
+  .m-corps .m-pion-cote {
+    height: 100%;
+    overflow-y: auto;
+  }
+  /* Peu de hauteur : la croix et le cadran laissent de la place aux objets. */
+  .m-corps .m-pion-cote .m-rf {
+    --rf-u: min(1px, 100cqw / 374, 100svh / 620);
   }
   .m-pion-cote .m-pupitre {
     order: 1;
@@ -4579,7 +4609,7 @@ button.m-regarde-img {
 .m-loupe-images img.flou {
   filter: blur(9px);
 }
-@media (min-width: 900px) and (orientation: landscape) {
+@media (min-width: 700px) and (min-height: 380px) and (orientation: landscape) {
   .m-op-carte:not(.pose) .m-op-img.m-op-empreinte {
     width: 86px;
     height: 86px;
