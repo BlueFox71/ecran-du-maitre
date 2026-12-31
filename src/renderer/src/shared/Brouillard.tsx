@@ -39,12 +39,13 @@ import {
   barrieres,
   bords,
   casesAutour,
-  casesVues,
+  casesDuDecor,
   champDeVision,
   cheminDesInconnues,
   dansPolygone,
   grille,
   lueurDuDehors,
+  marquerCasesVues,
   polygone,
   type Pt
 } from '@shared/murs'
@@ -71,10 +72,10 @@ export interface Oeil {
 const A_PORTEE = 0.018
 
 /** La couleur d'une lueur éclaircit sans repeindre — comme `.lueur-teinte`. */
-const TEINTE_LUEUR = { opacity: 0.22, mixBlendMode: 'soft-light', pointerEvents: 'none' } as const
+export const TEINTE_LUEUR = { opacity: 0.22, mixBlendMode: 'soft-light', pointerEvents: 'none' } as const
 
 /** Une lueur qui a une couleur à dire : le blanc ne teinte rien. */
-const aUneTeinte = (l: Lueur): boolean =>
+export const aUneTeinte = (l: Lueur): boolean =>
   !!l.teinte && !['#fff', '#ffffff'].includes(l.teinte.toLowerCase())
 
 /**
@@ -147,6 +148,28 @@ export function sousUnRegard(regards: ZoneVue[], x: number, y: number): boolean 
  * Hors du composant : il est démonté quand on change de carte, la mémoire non.
  */
 const MEMOIRES = new Map<string, Set<number>>()
+
+/** Les portes à marquer dans le champ de vision, en pixels de l'image. */
+export function portesADessiner(
+  murs: CalqueBrouillard['murs'],
+  ouvertures: CalqueBrouillard['ouvertures'],
+  w: number,
+  h: number
+): { id: number; ouverte: boolean; a: Pt; z: Pt }[] {
+  return ouvertures
+    .filter((o) => o.nature === 'porte' && !o.murPorte)
+    .flatMap((o) => {
+      const mur = murs.find((m) => m.id === o.murId)
+      if (!mur) return []
+      const b = bordsOuverture(mur, o)
+      return {
+        id: o.id,
+        ouverte: o.ouverte && !o.verrouillee,
+        a: { x: b.a[0] * w, y: b.a[1] * h },
+        z: { x: b.b[0] * w, y: b.b[1] * h }
+      }
+    })
+}
 
 export function useOmbre(calque: CalqueBrouillard, yeux: Oeil[], w: number, h: number) {
   const { murs, ouvertures, lumieres, lumGarde } = calque
@@ -272,9 +295,10 @@ export function useOmbre(calque: CalqueBrouillard, yeux: Oeil[], w: number, h: n
     return { ronds, halos: halosDesLampes(lumieres, barrieresVue, w, h) }
   }, [lumieres, barrieresVue, w, h])
 
-  const lueurs = useMemo((): Lueur[] => {
+  /** Celles qu'on porte : elles seules suivent les pions. */
+  const lueursPortees = useMemo((): Lueur[] => {
     if (w <= 0 || h <= 0) return []
-    const ronds: Lueur[] = [...lueursDecor.ronds]
+    const ronds: Lueur[] = []
     /* Chacune de ses lampes : la lampe de poche et la lampe UV éclairent
        toutes les deux, chacune de sa couleur. */
     for (const o of yeux) {
@@ -290,9 +314,13 @@ export function useOmbre(calque: CalqueBrouillard, yeux: Oeil[], w: number, h: n
         })
       }
     }
-    ronds.push(...lueursDecor.halos)
-    return ronds.filter((l) => l.pts.length > 2)
-  }, [lueursDecor, porteurs, yeux, barrieresVue, w, h])
+    return ronds
+  }, [porteurs, yeux, barrieresVue, w, h])
+
+  const lueurs = useMemo(
+    (): Lueur[] => [...lueursDecor.ronds, ...lueursPortees, ...lueursDecor.halos].filter((l) => l.pts.length > 2),
+    [lueursDecor, lueursPortees]
+  )
 
   /**
    * La lumière commande-t-elle ?
@@ -321,6 +349,15 @@ export function useOmbre(calque: CalqueBrouillard, yeux: Oeil[], w: number, h: n
      sert que si le lieu garde ce qu'il éclaire — sinon rien ne se retient. */
 
   const carreaux = useMemo(() => (w > 0 && h > 0 ? grille(w, h) : null), [w, h])
+  /* Ce que le décor éclaire ne change pas quand un pion marche : une fois
+     suffit. Seules les lampes portées se refont à chaque pas, plus bas. */
+  const casesDecor = useMemo(
+    () =>
+      lumGarde && sousLaLampe && carreaux
+        ? casesDuDecor([...lueursDecor.ronds, ...lueursDecor.halos].map((l) => l.pts), dehors, carreaux)
+        : null,
+    [lumGarde, sousLaLampe, carreaux, lueursDecor, dehors]
+  )
   const [connu, setConnu] = useState<Set<number>>(new Set())
   const cle = useRef('')
 
@@ -342,34 +379,28 @@ export function useOmbre(calque: CalqueBrouillard, yeux: Oeil[], w: number, h: n
 
   useEffect(() => {
     if (!lumGarde || !carreaux || !regards.length) return
-    const neuf = new Set<number>()
-    for (const r of loins) for (const c of casesVues(r, carreaux)) neuf.add(c)
-    if (sousLaLampe) {
-      const eclairees = new Set<number>()
-      for (const l of lueurs) for (const c of casesVues(l.pts, carreaux)) eclairees.add(c)
-      if (dehors) {
-        /* Dehors, tout est éclairé ; dedans, ce que l'astre fait entrer. */
-        const dansLesPieces = new Set<number>()
-        for (const p of dehors.pieces) for (const c of casesVues(p, carreaux)) dansLesPieces.add(c)
-        for (let c = 0; c < carreaux.cols * carreaux.rows; c++)
-          if (!dansLesPieces.has(c)) eclairees.add(c)
-        for (const c of casesVues(dehors.dedans, carreaux)) eclairees.add(c)
-      }
-      for (const c of [...neuf]) if (!eclairees.has(c)) neuf.delete(c)
-      for (const r of proches) for (const c of casesVues(r, carreaux)) neuf.add(c)
+    const vues = new Uint8Array(carreaux.cols * carreaux.rows)
+    for (const r of loins) marquerCasesVues(r, carreaux, vues)
+    if (casesDecor) {
+      const portees = new Uint8Array(vues.length)
+      for (const l of lueursPortees) marquerCasesVues(l.pts, carreaux, portees)
+      for (let c = 0; c < vues.length; c++) if (!casesDecor[c] && !portees[c]) vues[c] = 0
+      for (const r of proches) marquerCasesVues(r, carreaux, vues)
     }
     for (const o of yeux)
       for (const c of casesAutour({ x: o.x * w, y: o.y * h }, Math.max(carreaux.taille, w * A_PORTEE), carreaux))
-        neuf.add(c)
+        vues[c] = 1
     setConnu((cur) => {
-      if ([...neuf].every((c) => cur.has(c))) return cur
+      const neuves: number[] = []
+      for (let c = 0; c < vues.length; c++) if (vues[c] && !cur.has(c)) neuves.push(c)
+      if (!neuves.length) return cur
       const s = new Set(cur)
-      for (const c of neuf) s.add(c)
+      for (const c of neuves) s.add(c)
       MEMOIRES.set(cle.current, s)
       return s
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [regards, loins, lueurs, dehors, carreaux, lumGarde, sousLaLampe])
+  }, [regards, loins, lueursPortees, casesDecor, carreaux, lumGarde])
 
   const inconnu = useMemo(
     () => (lumGarde && carreaux && connu.size ? cheminDesInconnues(connu, carreaux) : ''),
@@ -492,20 +523,7 @@ export function Brouillard({
   )
   /* Un mur à abattre ne se marque pas : debout, c'est un mur ; à terre, la
      carte montre la brèche. */
-  const portes = ouvertures
-    .filter((o) => o.nature === 'porte' && !o.murPorte)
-    .map((o) => {
-      const mur = murs.find((m) => m.id === o.murId)
-      if (!mur) return null
-      const b = bordsOuverture(mur, o)
-      return {
-        id: o.id,
-        ouverte: o.ouverte && !o.verrouillee,
-        a: { x: b.a[0] * w, y: b.a[1] * h },
-        z: { x: b.b[0] * w, y: b.b[1] * h }
-      }
-    })
-    .filter((p): p is NonNullable<typeof p> => !!p)
+  const portes = portesADessiner(murs, ouvertures, w, h)
   /* L'ombre déborde un peu de l'image. Arrêtée pile à son bord, qui tombe
      entre deux pixels, elle n'en couvrait qu'une part, et la dernière colonne
      de la carte passait en liseré clair sur le côté. */
@@ -563,6 +581,9 @@ export function Brouillard({
         </mask>
         {inconnu ? (
           <mask id={`${id}-noir`}>
+            {/* Défaut connu : sur le déjà-vu, les gris du regard (les côtés, une
+                vitre) assombrissent une seconde fois. Le corriger ici divisait
+                les images par seconde par deux ; le canvas, lui, est juste. */}
             <path d={inconnu} fill="#fff" />
             {regardsDans(false)}
             {yeux.map((o, i) => (

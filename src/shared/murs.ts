@@ -645,7 +645,23 @@ export function cheminDesInconnues(connues: Set<number>, g: Grille): string {
  */
 export function casesVues(poly: Pt[], g: Grille): Set<number> {
   const vues = new Set<number>()
-  if (poly.length < 3) return vues
+  rangeesVues(poly, g, (debut, fin) => {
+    for (let c = debut; c < fin; c++) vues.add(c)
+  })
+  return vues
+}
+
+/**
+ * Le même balayage, dans un tableau d'une case par octet : ce qui se refait à
+ * chaque pas d'un pion n'a pas le temps de remplir des ensembles.
+ */
+export function marquerCasesVues(poly: Pt[], g: Grille, dans: Uint8Array): void {
+  rangeesVues(poly, g, (debut, fin) => dans.fill(1, debut, fin))
+}
+
+/** Chaque suite de cases couvertes sur une ligne : de `debut` à `fin`, non comprise. */
+function rangeesVues(poly: Pt[], g: Grille, rangee: (debut: number, fin: number) => void): void {
+  if (poly.length < 3) return
   for (let r = 0; r < g.rows; r++) {
     const y = (r + 0.5) * g.taille
     const bords: number[] = []
@@ -659,10 +675,31 @@ export function casesVues(poly: Pt[], g: Grille): Set<number> {
     for (let k = 0; k + 1 < bords.length; k += 2) {
       const c0 = Math.max(0, Math.floor(bords[k] / g.taille))
       const c1 = Math.min(g.cols - 1, Math.ceil(bords[k + 1] / g.taille))
-      for (let c = c0; c <= c1; c++) vues.add(r * g.cols + c)
+      if (c1 >= c0) rangee(r * g.cols + c0, r * g.cols + c1 + 1)
     }
   }
-  return vues
+}
+
+/**
+ * Les cases qu'éclaire ce qui ne bouge pas quand un pion marche : les lampes
+ * du décor, et l'astre — tout le dehors, plus ce qu'il fait entrer dedans.
+ *
+ * À part, pour ne se calculer qu'une fois : refait à chaque pas sur un plan de
+ * vingt-huit lampes, il prenait l'essentiel du temps de la page des joueurs.
+ */
+export function casesDuDecor(
+  lampes: Pt[][],
+  dehors: { pieces: Pt[][]; dedans: Pt[] } | null,
+  g: Grille
+): Uint8Array {
+  const eclairees = new Uint8Array(g.cols * g.rows)
+  if (dehors) {
+    eclairees.fill(1)
+    for (const p of dehors.pieces) rangeesVues(p, g, (debut, fin) => eclairees.fill(0, debut, fin))
+    marquerCasesVues(dehors.dedans, g, eclairees)
+  }
+  for (const l of lampes) marquerCasesVues(l, g, eclairees)
+  return eclairees
 }
 
 /** Les cases à bout de bras : on sait où l'on met les pieds, même de dos. */

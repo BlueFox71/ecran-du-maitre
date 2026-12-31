@@ -2016,11 +2016,11 @@ export function registerIpc(): void {
         fin ? arrive.x : de0.x + (arrive.x - de0.x) * k,
         fin ? arrive.y : de0.y + (arrive.y - de0.y) * k
       )
-      display.refreshPions()
+      mobile.pendantUnPas(() => display.refreshPions())
       if (fin || !pions.getPion(id)) arreterVol(id)
     }
     enVol.set(id, { cible: { x: arrive.x, y: arrive.y }, timer: setInterval(battre, 50) })
-    display.refreshPions()
+    mobile.pendantUnPas(() => display.refreshPions())
     return { x: arrive.x, y: arrive.y, rotation: cap }
   })
   /* Quelles flèches sont libres d'où le pion se tient (ou va se tenir, s'il

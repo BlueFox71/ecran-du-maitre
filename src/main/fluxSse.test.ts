@@ -180,4 +180,35 @@ describe('flux SSE vers un téléphone — seulement ce qui change', () => {
     c.lire()
     expect(c.recu).toEqual([complet({ pions: [1], pochette }), complet({ pions: [2], pochette })])
   })
+
+  it('un état partiel ne change que ses rubriques, le reste demeure', () => {
+    const c = connexion(1e6)
+    const a = new AbonneSse(c.sortie, { patchs: true })
+    a.etat({ pions: [1], pochette: 'lettre' })
+    a.partiel({ pions: [2] })
+    a.partiel({ pions: [2] })
+    c.lire()
+    expect(c.recu).toHaveLength(2)
+    expect(c.recu[1]).toBe('event: patch\ndata: {"set":{"pions":[2]},"del":[]}\n\n')
+  })
+
+  it('un état partiel pendant un retard se pose sur l’état qui attend', () => {
+    const c = connexion(1)
+    const a = new AbonneSse(c.sortie, { patchs: true })
+    a.etat({ pions: [1], pochette: 'vide' })
+    a.etat({ pions: [1], pochette: 'lettre' })
+    a.partiel({ pions: [3] })
+    c.lire()
+    c.lire()
+    expect(c.recu).toHaveLength(2)
+    expect(c.recu[1]).toContain('"pions":[3]')
+    expect(c.recu[1]).toContain('"pochette":"lettre"')
+  })
+
+  it('un état partiel sans état complet avant lui n’envoie rien', () => {
+    const c = connexion()
+    new AbonneSse(c.sortie, { patchs: true }).partiel({ pions: [1] })
+    c.lire()
+    expect(c.recu).toEqual([])
+  })
 })

@@ -36,7 +36,7 @@ import { listPoints } from './db/repos/passages'
 import { getPlace } from './db/repos/places'
 import { passageSous, pointDArrivee, questionDuPassage } from '@shared/passages'
 import { pionSurPlan, planVersPion } from '@shared/chasse'
-import { calqueDe } from './db/repos/murs'
+import { calqueDe, listMurs } from './db/repos/murs'
 import { echelleDe, planDe, type EchelleBrute } from './db/repos/echelle'
 import type { Terrain, PortePx } from '@shared/fleches'
 import { barrieres, cheminContraint, distanceAuSegment, RAYON_PION, type Pt } from '@shared/murs'
@@ -106,7 +106,7 @@ let mj: BrowserWindow | null = null
  * Les flux ouverts vers les téléphones, par jeton d'appareil. On n'y écrit
  * jamais directement : `abonne` tient la contre-pression (voir `fluxSse.ts`).
  */
-const flux = new Map<string, { res: ServerResponse; abonne: AbonneSse }[]>()
+const flux = new Map<string, { res: ServerResponse; abonne: AbonneSse; playerId: number }[]>()
 
 /*
  * Les statistiques de la séance que le MJ laisse emporter aux joueurs : une
@@ -528,7 +528,7 @@ function porteDevant(
   garder: (o: Ouverture) => boolean,
   marge = 1
 ): Ouverture | null {
-  const cal = calqueDe(placeId)
+  const cal = mursEtPortes(placeId)
   if (!cal.ouvertures.length) return null
   const { w, h } = repereDuPlan(placeId)
   const murs = new Map(cal.murs.map((m) => [m.id, m]))
@@ -775,8 +775,53 @@ export function carnetChange(): void {
  */
 let carnetDuMj = ''
 
+/**
+ * Pendant un pas de pion, l'état complet des téléphones attend.
+ *
+ * Le reconstruire relit la fiche, la pochette, les objets et le plan de chaque
+ * joueur : 15 à 20 ms par téléphone, vingt fois par seconde et par marcheur —
+ * le poste n'avait plus une milliseconde à lui, et tous les écrans ramaient.
+ * Un pas n'envoie donc que ce qui bouge avec le pion ; le reste (ce qu'il a à
+ * portée, qui est à côté de lui) suit au plus tard `COMPLET_MS` après.
+ */
+const COMPLET_MS = 500
+let unPas = false
+let completPrevu: ReturnType<typeof setTimeout> | null = null
+
+/** Diffuser un pas : `diffuser` prévient les écrans, les téléphones n'ont que l'essentiel. */
+export function pendantUnPas<T>(diffuser: () => T): T {
+  unPas = true
+  try {
+    return diffuser()
+  } finally {
+    unPas = false
+  }
+}
+
+function diffuserUnPas(): void {
+  completPrevu ??= setTimeout(broadcast, COMPLET_MS)
+  if (flux.size === 0) return
+  const d = display.getState()
+  const placeId = d.frozen ? null : d.placeId
+  const pionsTel = pionsVusAuTelephone(placeId)
+  const appareils = chasse.lecteurTelephones()
+  for (const liste of flux.values()) {
+    for (const { abonne, playerId } of liste) {
+      const persoId = players.getPlayer(playerId)?.characterId ?? null
+      abonne.partiel({
+        pions: pionsPour(persoId, pionsTel),
+        passage: passageOffert(playerId, placeId),
+        ...appareils(persoId, placeId)
+      })
+    }
+  }
+}
+
 /** Pousse l'état à tous les téléphones. Appelé quand le PC change quelque chose. */
 export function broadcast(): void {
+  if (unPas && isDbOpen()) return diffuserUnPas()
+  if (completPrevu) clearTimeout(completPrevu)
+  completPrevu = null
   if (!isDbOpen()) return
   /* Le carnet se lit une fois pour tous — et pour le MJ, même sans téléphone. */
   const carnetVu = carnetChasse.vu()
@@ -795,6 +840,40 @@ export function broadcast(): void {
     for (const { abonne } of liste) abonne.etat(etat)
   }
 }
+
+/** Les pions vus, prêts pour les téléphones : les mêmes pour tous, à `mien` près. */
+function pionsVusAuTelephone(placeId: number | null) {
+  if (placeId == null) return []
+  const vie = chars.campaignSheet().spec.gauges[0]
+  const { w, h } = repereDuPlan(placeId)
+  return listPionsVus(placeId).map((p) => {
+    /* L'état se lit sur la vie du personnage — la première jauge du gabarit,
+       la même règle que sur l'écran des joueurs. Les pions qui ne sont à
+       personne, PNJ et créatures, n'en ont pas à dire. */
+    const sien = p.characterId != null ? chars.getCharacter(p.characterId) : null
+    return {
+      id: p.id,
+      label: p.label,
+      initials: p.initials,
+      color: p.color,
+      /* En fractions de la carte : c'est elle seule que le téléphone montre. */
+      ...pionSurPlan(p, w / h, display.ratioEcran()),
+      /* Le cap : sans lui le téléphone ne saurait pas dessiner les regards,
+         et l'ombre qu'il montrerait ne serait pas celle de la table. */
+      rotation: p.rotation,
+      characterId: p.characterId,
+      pnj: p.pnj,
+      url: httpMedia(relDeUrl(p.url)),
+      cadre: p.cadre,
+      /* Un PNJ ne dit son état que si le MJ l'a voulu (sa case). */
+      etat: p.pnj ? (p.etat ?? null) : etatDeVie(vie && sien ? sien.data.gauges[vie.key] : null),
+      regard: p.regard
+    }
+  })
+}
+
+const pionsPour = (persoId: number | null, pions: ReturnType<typeof pionsVusAuTelephone>) =>
+  pions.map((p) => ({ ...p, mien: persoId != null && p.characterId === persoId }))
 
 /**
  * Tout ce qu'un téléphone affiche, en un seul objet : sa fiche, le lieu à
@@ -816,7 +895,7 @@ function etatJoueur(
      que les joueurs ont sous les yeux, sinon l'application ment. */
   const placeId = d.frozen ? null : d.placeId
   /* Le téléphone est un écran de joueur : il ne reçoit que les pions vus. */
-  const pions = placeId != null ? listPionsVus(placeId) : []
+  const pionsTel = pionsVusAuTelephone(placeId)
 
   const nomsObjets = nomsDesObjets()
   const favoris = poche.favorisDe(playerId)
@@ -997,32 +1076,7 @@ function etatJoueur(
     /* Plein jour : le téléphone montre la carte entière, sans ombre. */
     jour: d.vision === 'jour',
     lieu: placeId != null ? lieuVu(placeId) : null,
-    pions: pions.map((p) => {
-      /* L'état se lit sur la vie du personnage — la première jauge du gabarit,
-         la même règle que sur l'écran des joueurs. Les pions qui ne sont à
-         personne, PNJ et créatures, n'en ont pas à dire. */
-      const sien = p.characterId != null ? chars.getCharacter(p.characterId) : null
-      const vie = fiche.spec.gauges[0]
-      return {
-        id: p.id,
-        label: p.label,
-        initials: p.initials,
-        color: p.color,
-        /* En fractions de la carte : c'est elle seule que le téléphone montre. */
-        ...pionVersPlan(placeId!, p),
-        /* Le cap : sans lui le téléphone ne saurait pas dessiner les regards,
-           et l'ombre qu'il montrerait ne serait pas celle de la table. */
-        rotation: p.rotation,
-        characterId: p.characterId,
-        pnj: p.pnj,
-        url: httpMedia(relDeUrl(p.url)),
-        cadre: p.cadre,
-        mien: perso != null && p.characterId === perso.id,
-        /* Un PNJ ne dit son état que si le MJ l'a voulu (sa case). */
-        etat: p.pnj ? (p.etat ?? null) : etatDeVie(vie && sien ? sien.data.gauges[vie.key] : null),
-        regard: p.regard
-      }
-    }),
+    pions: pionsPour(perso?.id ?? null, pionsTel),
     /*
      * Le numéro du calque d'ombre. On ne pousse pas les murs dans le flux —
      * ils pèsent, et ils ne changent pas dix fois par seconde. Ce compteur
@@ -1165,6 +1219,12 @@ export function repereDuPlan(placeId: number): { w: number; h: number } {
  * plan qui n'a pas les proportions de l'écran, le pion n'est pas au même
  * endroit à la table et dans la main du joueur.
  */
+/** Ce qui arrête un pas, sans les lampes, les objets ni les pièces du calque complet. */
+const mursEtPortes = (placeId: number): Pick<ReturnType<typeof calqueDe>, 'murs' | 'ouvertures'> => ({
+  murs: listMurs(placeId),
+  ouvertures: ouvertures.listOuvertures(placeId)
+})
+
 export function pionVersPlan(placeId: number, p: { x: number; y: number }): { x: number; y: number } {
   const { w, h } = repereDuPlan(placeId)
   return pionSurPlan(p, w / h, display.ratioEcran())
@@ -1669,7 +1729,7 @@ function stream(req: IncomingMessage, res: ServerResponse, url: URL): void {
   const abonne = new AbonneSse(res, { patchs: url.searchParams.get('v') === '2' })
   abonne.etat(etatPour(ap))
 
-  const branche = { res, abonne }
+  const branche = { res, abonne, playerId: ap.playerId }
   const liste = flux.get(token) ?? []
   liste.push(branche)
   flux.set(token, liste)
@@ -2425,7 +2485,7 @@ function pion(res: ServerResponse, url: URL, corps: any): void {
   /* `refreshPions` diffuse déjà, et sa diffusion passe par ici : un second
      `broadcast()` reconstruisait l'état de chaque téléphone pour rien, vingt
      fois par seconde pendant qu'un pouce marche. */
-  display.refreshPions()
+  pendantUnPas(() => display.refreshPions())
   remue(ap.playerId, joueur!.name)
   json(res, 200, { ok: true })
 }
@@ -2446,7 +2506,7 @@ export function retenuParLesMurs(
   vers: { x: number; y: number } | { x: number; y: number }[]
 ): { x: number; y: number } {
   const chemin = Array.isArray(vers) ? vers : [vers]
-  const cal = calqueDe(placeId)
+  const cal = mursEtPortes(placeId)
   if (!cal.murs.length) return chemin[chemin.length - 1] ?? pion
   const { w, h } = repereDuPlan(placeId)
   const enPx = (q: PointMur): Pt => ({ x: q[0] * w, y: q[1] * h })
@@ -2467,7 +2527,7 @@ export function retenuParLesMurs(
  * (plus de murs, mais le cadre et l'aimant des portes restent).
  */
 export function terrainDuLieu(placeId: number, traverse: boolean): Terrain {
-  const cal = calqueDe(placeId)
+  const cal = mursEtPortes(placeId)
   const { w, h } = repereDuPlan(placeId)
   const enPx = (q: PointMur): Pt => ({ x: q[0] * w, y: q[1] * h })
   const murs = new Map(cal.murs.map((m) => [m.id, m]))

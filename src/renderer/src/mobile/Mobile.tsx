@@ -3861,7 +3861,12 @@ function Plan({
       if (!r.ok) {
         const d = await r.json()
         setRefus(d.erreur === 'gele' ? 'L’écran est figé : ton pion ne bouge plus.' : d.erreur)
-      } else setRefus(null)
+      } else {
+        /* Lire la réponse, même sans rien en faire : non lue, le navigateur la
+           garde en mémoire, et à dix pas par seconde la page grossit sans fin. */
+        await r.text()
+        setRefus(null)
+      }
     } catch {
       /* Le réseau a hoqueté : le prochain envoi repartira de la position du moment. */
     } finally {

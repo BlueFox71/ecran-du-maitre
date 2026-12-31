@@ -42,6 +42,8 @@ export class AbonneSse {
   /** Depuis quand le tampon déborde ; `null`, il suit. */
   private bloqueDepuis: number | null = null
   private etatEnAttente: Etat | null = null
+  /** Le dernier état confié, envoyé ou en attente : un état partiel s'y pose. */
+  private dernier: Etat | null = null
   private file: string[] = []
   private coupe = false
   /** Ce que le téléphone a déjà, rubrique par rubrique, en JSON. */
@@ -60,6 +62,7 @@ export class AbonneSse {
   /** Un état complet : seul le dernier compte. */
   etat(e: Etat): void {
     if (this.coupe) return
+    this.dernier = e
     if (this.bloqueDepuis == null) {
       const t = this.texteEtat(e)
       if (t) this.ecrire([t])
@@ -67,6 +70,15 @@ export class AbonneSse {
     }
     this.etatEnAttente = e
     this.surveiller()
+  }
+
+  /**
+   * Quelques rubriques seulement, le reste comme au dernier état : un pas de
+   * pion n'oblige pas à relire toute la fiche du joueur. Sans état complet
+   * avant lui, il n'a rien où se poser : on l'ignore.
+   */
+  partiel(rubriques: Etat): void {
+    if (this.dernier) this.etat({ ...this.dernier, ...rubriques })
   }
 
   /** Un événement ponctuel : il passe dans l'ordre, ou tombe si la file déborde. */

@@ -4,7 +4,8 @@ import { createPortal } from 'react-dom'
 import { CoinDeTable } from './CoinDeTable'
 import { FondFantomes } from './FondFantomes'
 import { COLLAGE_CELLS, FRAME_NEUTRE, corpsDeCase, etatDeVie } from '@shared/types'
-import { Brouillard, regardsDes, sousUnRegard } from './Brouillard'
+import { regardsDes, sousUnRegard } from './Brouillard'
+import { OmbreEcran } from './BrouillardToile'
 import { Breches } from './Breches'
 import { MeteoAnimee } from './Ambiance'
 import { Visage } from './Visage'
@@ -1846,7 +1847,7 @@ export function Framed({
     if (!montrerOmbre) return null
     return (
       <div className="brouillard-cadre" style={{ ...repere.cadre, transform: repere.transform }}>
-        <Brouillard calque={brouillard} yeux={vus} w={nat.w} h={nat.h} />
+        <OmbreEcran calque={brouillard} yeux={vus} w={nat.w} h={nat.h} />
       </div>
     )
   })()
