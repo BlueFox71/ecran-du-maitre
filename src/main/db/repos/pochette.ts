@@ -125,11 +125,12 @@ type Ligne = {
   onglet_id: number | null
   onglet_name: string | null
   visible: number
+  par_defaut: number
   given_at: string
 }
 
 const SELECT = `
-  SELECT d.id, d.item_id, d.player_id, d.onglet_id, d.visible, d.given_at,
+  SELECT d.id, d.item_id, d.player_id, d.onglet_id, d.visible, d.par_defaut, d.given_at,
          p.name  AS player_name, p.color AS player_color,
          ch.name AS character_name,
          o.name  AS onglet_name
@@ -184,6 +185,7 @@ function toDoc(
     ongletId: r.onglet_id,
     ongletName: r.onglet_name,
     visible: r.visible === 1,
+    parDefaut: r.par_defaut === 1,
     givenAt: r.given_at,
     luPar: lus.filter((l) => l.pochette_id === r.id).map((l) => l.player_id)
   }
@@ -290,6 +292,20 @@ export function setDocVisible(id: number, visible: boolean): void {
     db.prepare(`UPDATE pochette SET visible = ? WHERE id = ? AND session_id = ?`)
       .run(visible ? 1 : 0, id, c)
     if (!visible) db.prepare(`DELETE FROM pochette_lu WHERE pochette_id = ?`).run(id)
+  })()
+}
+
+/**
+ * Dire qu'il est montré dès le départ — la réinitialisation le laissera
+ * montré. Le marquer le montre aussitôt ; ne plus le marquer le laisse où il
+ * en est. Il reste à qui il est donné : à la table, ou à une seule personne.
+ */
+export function setDocParDefaut(id: number, on: boolean): void {
+  getDb().transaction(() => {
+    getDb()
+      .prepare(`UPDATE pochette SET par_defaut = ? WHERE id = ? AND session_id = ?`)
+      .run(on ? 1 : 0, id, activeSessionId())
+    if (on) setDocVisible(id, true)
   })()
 }
 

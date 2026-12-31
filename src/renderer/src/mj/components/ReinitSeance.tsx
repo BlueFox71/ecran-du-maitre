@@ -31,7 +31,7 @@ const GROUPES: { nom: string; cases: Case[] }[] = [
       { k: 'nomsPieces', nom: 'Masquer les noms des pièces', aide: 'Ceux affichés sur le plan des joueurs.' },
       { k: 'portes', nom: 'Refermer les portes', aide: 'Fenêtres et murs à abattre aussi. Les verrous restent.' },
       { k: 'empreintes', nom: 'Recacher les empreintes UV', aide: 'Celles déjà révélées, floues ou nettes.' },
-      { k: 'pochette', nom: 'Recacher la Pochette', aide: 'Documents cachés, et lus par personne.' },
+      { k: 'pochette', nom: 'Recacher la Pochette', aide: 'Sauf les documents montrés par défaut. Lus par personne.' },
       { k: 'mots', nom: 'Reprendre les mots secrets', aide: 'Retirés des portables, prêts à repartir.' }
     ]
   },

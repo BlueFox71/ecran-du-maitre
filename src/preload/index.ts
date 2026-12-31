@@ -395,6 +395,8 @@ const api = {
     /** Le montrer aux joueurs, ou le remettre en réserve. */
     setVisible: (id: number, visible: boolean) =>
       call<UiPochette>('pochette:setVisible', id, visible),
+    /** Montré dès le départ : la réinitialisation de la séance le laisse montré. */
+    setParDefaut: (id: number, on: boolean) => call<UiPochette>('pochette:setParDefaut', id, on),
     setOnglet: (id: number, ongletId: number | null) =>
       call<UiPochette>('pochette:setOnglet', id, ongletId),
     createOnglet: (name: string) => call<UiPochette>('pochette:createOnglet', name),

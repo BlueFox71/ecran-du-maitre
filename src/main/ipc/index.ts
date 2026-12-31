@@ -1365,6 +1365,10 @@ export function registerIpc(): void {
     pochette.setDocVisible(id, visible)
     return pocheEtPousse()
   })
+  on('pochette:setParDefaut', (id: number, on: boolean) => {
+    pochette.setDocParDefaut(id, on)
+    return pocheEtPousse()
+  })
   on('pochette:setOnglet', (id: number, ongletId: number | null) => {
     pochette.setDocOnglet(id, ongletId)
     return pocheEtPousse()

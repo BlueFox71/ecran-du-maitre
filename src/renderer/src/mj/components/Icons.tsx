@@ -754,6 +754,10 @@ export const IconBalance = (p: P = {}): JSX.Element =>
     p
   )
 
+/** Une punaise : ce qui reste affiché. */
+export const IconPunaise = (p: P = {}): JSX.Element =>
+  box(<path d="M9 3.5h6M10 3.5V10l-3 4h10l-3-4V3.5M12 14v6.5" strokeLinejoin="round" />, p)
+
 /** Une étoile : le 20 naturel. */
 export const IconEtoile = (p: P = {}): JSX.Element =>
   box(<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z" strokeLinejoin="round" />, p)

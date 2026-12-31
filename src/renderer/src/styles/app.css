@@ -4147,59 +4147,6 @@ input[type='range']::-webkit-slider-thumb {
   font-size: 10.5px;
   color: var(--text-faint);
 }
-.barre {
-  display: grid;
-  grid-template-columns: 116px minmax(0, 1fr) 48px 84px;
-  align-items: center;
-  gap: 10px;
-}
-.barre .qui {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-}
-.barre .qui .t {
-  font-size: 12px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* La piste dit l'échelle sans une grille de plus : le vide, c'est le reste. */
-.barre .piste {
-  height: 10px;
-  border-radius: 4px;
-  background: var(--sunk);
-  overflow: hidden;
-}
-.barre .remplissage {
-  display: block;
-  height: 100%;
-  border-radius: 0 4px 4px 0;
-  background: var(--pion-ring, var(--text-faint));
-}
-.barre .val {
-  font-family: 'IBM Plex Mono', monospace;
-  font-variant-numeric: tabular-nums;
-  font-size: 13px;
-  font-weight: 600;
-  text-align: right;
-}
-.barre .app {
-  font-size: 10.5px;
-  color: var(--text-faint);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-@media (max-width: 860px) {
-  .barre {
-    grid-template-columns: 96px minmax(0, 1fr) 44px;
-  }
-  .barre .app {
-    display: none;
-  }
-}
 
 /* ============================================================
    Fiches
@@ -12147,6 +12094,23 @@ input[type='range']::-webkit-slider-thumb {
   width: 13px;
   height: 13px;
 }
+/* La punaise, à côté de la loupe : elle attend le survol, sauf sur un document
+   montré par défaut, où elle reste allumée. */
+.doc .doc-punaise {
+  right: 34px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.doc:hover .doc-punaise,
+.doc .doc-punaise:focus-visible,
+.doc .doc-punaise.on {
+  opacity: 1;
+}
+.doc .doc-punaise.on {
+  background: var(--brass);
+  border-color: var(--brass);
+  color: var(--ground);
+}
 /* Le titre et son crayon, sur une ligne : le titre se coupe, pas le crayon. */
 .doc .t-ligne {
   display: flex;
@@ -12177,9 +12141,9 @@ input[type='range']::-webkit-slider-thumb {
 }
 .doc .range {
   position: absolute;
-  /* À gauche de la loupe. */
-  inset: 6px 36px auto auto;
-  max-width: 60%;
+  /* À gauche de la loupe et de la punaise. */
+  inset: 6px 64px auto auto;
+  max-width: calc(100% - 100px);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

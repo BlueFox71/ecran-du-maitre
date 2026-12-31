@@ -91,10 +91,13 @@ export function reinitialiser(c: ChoixReinit): {
         .changes
     : 0
 
-  /* La Pochette comme neuve : rien de montré, rien de lu, aucune étoile. */
+  /* La Pochette comme neuve : montré ce qui l'est par défaut et rien d'autre,
+     rien de lu, aucune étoile. */
   let documents = 0
   if (c.pochette) {
-    documents = db.prepare(`UPDATE pochette SET visible = 0 WHERE session_id = ? AND visible = 1`).run(sid).changes
+    documents = db
+      .prepare(`UPDATE pochette SET visible = par_defaut WHERE session_id = ? AND visible <> par_defaut`)
+      .run(sid).changes
     db.prepare(`DELETE FROM pochette_lu WHERE pochette_id IN (SELECT id FROM pochette WHERE session_id = ?)`).run(sid)
     db.prepare(`DELETE FROM pochette_favori WHERE pochette_id IN (SELECT id FROM pochette WHERE session_id = ?)`).run(sid)
   }

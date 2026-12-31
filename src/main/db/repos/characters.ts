@@ -514,15 +514,36 @@ export function preparerSeance(sessionId: number): void {
   })()
 }
 
+/** « Garde », puis « Garde 2 », « Garde 3 »… : le premier que personne ne porte. */
+function nomNumerote(nom: string, pris: string[]): string {
+  const cle = (n: string): string => n.trim().toLocaleLowerCase('fr')
+  const deja = new Set(pris.map(cle))
+  if (!deja.has(cle(nom))) return nom
+  /* Le double de « Garde 2 » est « Garde 3 », pas « Garde 2 2 » — mais celui
+     d'« Agent 47 » reste un « Agent 47 », s'il n'y a pas d'« Agent » tout court. */
+  const court = nom.trim().replace(/ \d+$/, '')
+  const base = deja.has(cle(court)) ? court : nom.trim()
+  let n = 2
+  while (deja.has(cle(`${base} ${n}`))) n++
+  return `${base} ${n}`
+}
+
 /**
- * Reprendre un PNJ d'une autre séance : une copie qui vit sa vie ici — sa
- * fiche, ses notes, son butin et ce qu'il porte. Rien de ce qu'on lui fera
- * ne remonte à l'original. Rend l'identifiant de la copie.
+ * Doubler un PNJ de la séance, ou en reprendre un d'une autre : une copie qui
+ * vit sa vie ici — sa fiche, ses notes, son butin et ce qu'il porte. Rien de
+ * ce qu'on lui fera ne remonte à l'original. Si la séance a déjà quelqu'un de
+ * ce nom, la copie prend un numéro. Rend l'identifiant de la copie.
  */
 export function duplicatePnj(id: number): number {
   let neuf = 0
   getDb().transaction(() => {
-    neuf = copierPnj(id, activeSessionId())
+    const sid = activeSessionId()
+    const { name } = getDb().prepare(`SELECT name FROM character WHERE id = ?`).get(id) as { name: string }
+    const pris = (
+      getDb().prepare(`SELECT name FROM character WHERE session_id = ? AND kind = 'pnj'`).all(sid) as { name: string }[]
+    ).map((r) => r.name)
+    neuf = copierPnj(id, sid)
+    getDb().prepare(`UPDATE character SET name = ? WHERE id = ?`).run(nomNumerote(name, pris), neuf)
     /* Ce qu'il porte est copié avec lui. */
     rattacherASeance(activeSessionId())
   })()

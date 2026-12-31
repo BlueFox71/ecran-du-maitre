@@ -2472,5 +2472,13 @@ export const MIGRATIONS: Migration[] = [
     /* Une empreinte UV retournée : une main gauche devient une main droite. */
     id: 123,
     sql: `ALTER TABLE empreinte ADD COLUMN miroir INTEGER NOT NULL DEFAULT 0;`
+  },
+  {
+    /*
+     * Un document que les joueurs ont dès le départ : réinitialiser la séance
+     * ou la dupliquer le laisse montré, au lieu de le remettre en réserve.
+     */
+    id: 124,
+    sql: `ALTER TABLE pochette ADD COLUMN par_defaut INTEGER NOT NULL DEFAULT 0;`
   }
 ]

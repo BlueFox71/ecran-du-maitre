@@ -110,7 +110,8 @@ export function copierInventaire(
 
 /**
  * Un document de la pochette, dans la copie de son onglet.
- * 'depart' : caché, lu par personne — comme s'il venait d'y être glissé.
+ * 'depart' : caché — sauf s'il est montré par défaut —, lu par personne,
+ * comme s'il venait d'y être glissé.
  * 'actuel' : tel quel, avec ceux qui l'ont lu.
  * Rend null quand la séance l'a déjà (même document, même destinataire), ou
  * quand il vient d'un inventaire que la séance n'a pas.
@@ -124,10 +125,17 @@ export function copierDoc(
   const db = getDb()
   const src = db
     .prepare(
-      `SELECT item_id AS item, player_key AS joueur, onglet_id AS onglet, inventaire_id AS inv
+      `SELECT item_id AS item, player_key AS joueur, onglet_id AS onglet, inventaire_id AS inv,
+              par_defaut AS parDefaut
          FROM pochette WHERE id = ?`
     )
-    .get(pochetteId) as { item: number; joueur: number; onglet: number | null; inv: number | null }
+    .get(pochetteId) as {
+    item: number
+    joueur: number
+    onglet: number | null
+    inv: number | null
+    parDefaut: number
+  }
   let inv: number | null = null
   if (src.inv != null) {
     inv = c.inventaires.get(src.inv) ?? null
@@ -141,7 +149,7 @@ export function copierDoc(
     session_id: sid,
     onglet_id: src.onglet == null ? null : copierOnglet(src.onglet, sid, c),
     inventaire_id: inv,
-    ...(mode === 'depart' ? { visible: 0 } : {})
+    ...(mode === 'depart' ? { visible: src.parDefaut } : {})
   })
   if (mode === 'actuel') {
     db.prepare(

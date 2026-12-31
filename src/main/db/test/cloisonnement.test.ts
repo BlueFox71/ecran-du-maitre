@@ -96,6 +96,33 @@ it('réinitialiser ne range que la séance ouverte', () => {
   expect((db().prepare(`SELECT port FROM objet_placement WHERE id = ?`).get(p1) as any).port).toBe('pj')
 })
 
+it('un document montré par défaut le reste après la réinitialisation, et dans une copie', () => {
+  const s1 = seance('S1')
+  activer(s1)
+  const garde = doc(s1, fichier('Règles'))
+  const autre = doc(s1, fichier('Lettre'), { visible: true })
+  const montres = (): [number, boolean][] =>
+    pochette.listPochette().map((d): [number, boolean] => [d.id, d.visible]).sort((a, b) => a[0] - b[0])
+
+  /* Le marquer le montre ; le cacher en jeu n'y change rien pour la suite. */
+  pochette.setDocParDefaut(garde, true)
+  expect(montres()).toEqual([[garde, true], [autre, true]])
+  pochette.setDocVisible(garde, false)
+  reinitialiser({ pochette: true } as any)
+  expect(montres()).toEqual([[garde, true], [autre, false]])
+
+  const copie = timeline.dupliquerSeance(s1, 'Copie', null, new Map(), false).id
+  activer(copie)
+  expect(pochette.listPochette().map((d) => [d.parDefaut, d.visible]).sort()).toEqual([[false, false], [true, true]])
+
+  /* Ne plus le garder : la prochaine réinitialisation le remet en réserve. */
+  activer(s1)
+  pochette.setDocParDefaut(garde, false)
+  expect(montres()).toEqual([[garde, true], [autre, false]])
+  reinitialiser({ pochette: true } as any)
+  expect(montres()).toEqual([[garde, false], [autre, false]])
+})
+
 it('réinitialiser remet la partie de la séance ouverte à son départ, et elle seule', () => {
   const s1 = seance('S1')
   const s2 = seance('S2')

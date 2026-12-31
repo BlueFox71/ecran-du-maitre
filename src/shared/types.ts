@@ -2982,6 +2982,8 @@ export interface PochetteDoc {
    * prépare pendant qu'ils discutent, on le montre quand ils le trouvent.
    */
   visible: boolean
+  /** Montré dès le départ : la réinitialisation de la séance le laisse montré. */
+  parDefaut: boolean
   givenAt: string
   /** Qui l'a ouvert, par identifiant de joueur. */
   luPar: number[]

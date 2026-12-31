@@ -9,6 +9,7 @@ import { essayer } from '../bruitages'
 import { usePoignee } from '../components/Poignee'
 import {
   IconClose,
+  IconCopier,
   IconExpand,
   IconImage,
   IconPdf,
@@ -1293,6 +1294,7 @@ function ButinPnj({ ch }: { ch: Character }): JSX.Element {
 function Sortie({ ch }: { ch: Character }): JSX.Element {
   const s = useStore()
   const [confirme, setConfirme] = useState(false)
+  const [occupe, setOccupe] = useState(false)
 
   const horsJeu = async (): Promise<void> => {
     const on = !ch.horsJeu
@@ -1303,6 +1305,21 @@ function Sortie({ ch }: { ch: Character }): JSX.Element {
   const supprimer = async (): Promise<void> => {
     await window.jdr.characters.remove(ch.id)
     await s.refreshCharacters()
+  }
+  const dupliquer = async (): Promise<void> => {
+    if (occupe) return
+    setOccupe(true)
+    try {
+      const neuf = await window.jdr.characters.duplicate(ch.id)
+      await Promise.all([s.refreshCharacters(), s.refreshObjets()])
+      /* La copie s'ouvre aussitôt : c'est elle qu'on veut retoucher. */
+      s.setCurrentCharacter(neuf)
+      s.toast(`${ch.name} est dupliqué`)
+    } catch (e) {
+      s.toast(e instanceof Error ? e.message : 'Duplication impossible', true)
+    } finally {
+      setOccupe(false)
+    }
   }
 
   return (
@@ -1331,7 +1348,17 @@ function Sortie({ ch }: { ch: Character }): JSX.Element {
             >
               {ch.horsJeu ? 'Faire revenir' : 'Déclarer hors-jeu'}
             </button>
-          ) : null}
+          ) : (
+            <button
+              className="btn btn-sm btn-ghost"
+              disabled={occupe}
+              onClick={() => void dupliquer()}
+              title="Une copie indépendante dans cette séance : sa fiche, ses notes, son butin et ce qu’il porte"
+            >
+              <IconCopier />
+              Dupliquer
+            </button>
+          )}
           <button className="btn btn-sm btn-ghost btn-danger" onClick={() => setConfirme(true)}>
             <IconTrash />
             Supprimer

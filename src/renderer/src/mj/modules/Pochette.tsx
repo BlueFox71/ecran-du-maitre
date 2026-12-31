@@ -40,6 +40,7 @@ import {
   IconPeople,
   IconPlus,
   IconPochette,
+  IconPunaise,
   IconScreen,
   IconTrash,
   kindIcon
@@ -712,6 +713,19 @@ function Carte({
         >
           <IconLoupe />
         </button>
+        <button
+          className={`doc-loupe doc-punaise${doc.parDefaut ? ' on' : ''}`}
+          title={
+            doc.parDefaut
+              ? 'Montré par défaut : il reste montré quand la séance est réinitialisée. Cliquer pour ne plus le garder.'
+              : 'Montrer par défaut — il est montré, et le reste quand la séance est réinitialisée'
+          }
+          aria-label="Montré par défaut"
+          aria-pressed={doc.parDefaut}
+          onClick={async () => onPoser(await window.jdr.pochette.setParDefaut(doc.id, !doc.parDefaut))}
+        >
+          <IconPunaise />
+        </button>
         {doc.item.poster || doc.item.kind === 'image' ? (
           <img src={doc.item.poster ?? doc.item.url ?? ''} alt="" draggable={false} />
         ) : (
@@ -978,6 +992,7 @@ function BarreSelection({
   const n = docs.length
   const enReserve = docs.filter((d) => !d.visible)
   const montres = docs.filter((d) => d.visible)
+  const tousParDefaut = docs.every((d) => d.parDefaut)
 
   const pourChacun = async (
     lesquels: PochetteDoc[],
@@ -1020,6 +1035,24 @@ function BarreSelection({
       >
         <IconEyeOff />
         En réserve{montres.length && montres.length < n ? ` (${montres.length})` : ''}
+      </button>
+      <button
+        className="btn btn-sm"
+        aria-pressed={tousParDefaut}
+        title={
+          tousParDefaut
+            ? 'La réinitialisation de la séance les remettra en réserve'
+            : 'Les montrer, et les laisser montrés quand la séance est réinitialisée'
+        }
+        onClick={() =>
+          void pourChacun(
+            docs.filter((d) => d.parDefaut === tousParDefaut),
+            (d) => window.jdr.pochette.setParDefaut(d.id, !tousParDefaut)
+          )
+        }
+      >
+        <IconPunaise />
+        {tousParDefaut ? 'Plus par défaut' : 'Par défaut'}
       </button>
       <span className="sel-qui">
         <button className="btn btn-sm" aria-expanded={qui} onClick={() => setQui(!qui)}>

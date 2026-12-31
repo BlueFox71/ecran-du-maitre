@@ -41,6 +41,21 @@ it('reprendre un PNJ copie ce qu’il porte', () => {
   expect(sessionDeObjet(p.id)).toBe(s2)
 })
 
+it('dupliquer un PNJ dans sa séance : un numéro au nom, l’original intact', () => {
+  activer(s1)
+  const garde = pnj('Garde', s1)
+  placer(objet(s1, 'Matraque'), s1, { port: 'pj', characterId: garde })
+  const nom = (id: number): string => chars.getCharacter(id)!.name
+  const deux = chars.duplicatePnj(garde)
+  expect([nom(garde), nom(deux)]).toEqual(['Garde', 'Garde 2'])
+  expect(nom(chars.duplicatePnj(deux))).toBe('Garde 3')
+  expect(compter(`SELECT COUNT(*) AS n FROM objet_placement WHERE character_id = ?`, garde)).toBe(1)
+  expect(compter(`SELECT COUNT(*) AS n FROM objet_placement WHERE character_id = ?`, deux)).toBe(1)
+  /* Dans une autre séance où personne ne s'appelle ainsi, le nom reste. */
+  activer(s2)
+  expect(nom(chars.duplicatePnj(garde))).toBe('Garde')
+})
+
 /** Une lampe partie du Camion, sortie par Ana ; un document dévoilé et lu. */
 function scenario(): { ana: number } {
   activer(s1)
