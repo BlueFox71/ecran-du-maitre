@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useStore } from '../store'
 import type { TraitsMj } from '../../shared/Slide'
 import { useEchap } from '../echap'
-import { ESSAI_MS } from '../../shared/nouvelAn'
+// EN COMMENTAIRE — décompte de minuit (Nouvel An)
+// import { ESSAI_MS } from '../../shared/nouvelAn'
 
 /** Les traits de la carte, au départ : les lampes comme avant, le reste tu. */
 const TRAITS_NEUFS: TraitsMj = {
@@ -190,28 +191,31 @@ export function BoutonAffichage({ className = '' }: { className?: string }): JSX
               />
               <span>Avec les secondes</span>
             </label>
-            {/* Le 31 décembre : l'horloge en avant à 23:55, 30 → 1 à 23:59:30,
-                puis « Bonne année ! » jusqu'au clic sur Fermer. Toujours cochée, grisée : on
-                ne le désactive pas, le passage à minuit doit avoir lieu. */}
-            <div className="aff-ligne">
-              <label
-                className="coche"
-                title="Toujours actif. Le 31 décembre, à l’heure du PC : l’horloge se met en avant à 23:55, les gros chiffres de 30 à 1 à 23:59:30, puis « Bonne année ! » jusqu’à ce que tu cliques sur Fermer"
-              >
-                <input type="checkbox" checked disabled readOnly />
-                <span>Décompte du Nouvel An</span>
-              </label>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() =>
-                  void window.jdr.display.nouvelAn({ essai: Date.now() + ESSAI_MS, ferme: null })
-                }
-                title="Le jouer tout de suite en accéléré : 2 s d’horloge en avant, le décompte, puis « Bonne année ! » — sur l’écran des joueurs"
-              >
-                Essayer
-              </button>
-            </div>
+            {
+            // EN COMMENTAIRE — décompte de minuit (Nouvel An)
+            // {/* Le 31 décembre : l'horloge en avant à 23:55, 30 → 1 à 23:59:30,
+                // puis « Bonne année ! » jusqu'au clic sur Fermer. Toujours cochée, grisée : on
+                // ne le désactive pas, le passage à minuit doit avoir lieu. */}
+            // <div className="aff-ligne">
+              // <label
+                // className="coche"
+                // title="Toujours actif. Le 31 décembre, à l’heure du PC : l’horloge se met en avant à 23:55, les gros chiffres de 30 à 1 à 23:59:30, puis « Bonne année ! » jusqu’à ce que tu cliques sur Fermer"
+              // >
+                // <input type="checkbox" checked disabled readOnly />
+                // <span>Décompte du Nouvel An</span>
+              // </label>
+              // <button
+                // type="button"
+                // className="btn btn-sm"
+                // onClick={() =>
+                  // void window.jdr.display.nouvelAn({ essai: Date.now() + ESSAI_MS, ferme: null })
+                // }
+                // title="Le jouer tout de suite en accéléré : 2 s d’horloge en avant, le décompte, puis « Bonne année ! » — sur l’écran des joueurs"
+              // >
+                // Essayer
+              // </button>
+            // </div>
+            }
           </section>
           <section>
             <span className="eyebrow">Ma carte · jamais chez eux</span>

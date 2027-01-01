@@ -11,7 +11,7 @@
  * « Ramasser ». Sa valeur ne s'affiche que si le joueur a de quoi la lire
  * d'où il est.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { styleMiroir } from '@shared/empreintes'
 
@@ -202,9 +202,25 @@ export interface AppareilAPortee {
   cadre?: CadreCarre | null
 }
 
+/** L'endroit du corps où un objet est porté. */
+export interface PlacePortee {
+  cle: string
+  nom: string
+}
+
+/** La main gauche, la main droite, puis le reste : partout dans le même ordre. */
+export const rangPlace = (cle: string | null | undefined): number =>
+  cle === 'main-g' ? 0 : cle === 'main-d' ? 1 : 2
+
+/** L'étiquette de l'endroit où un objet est porté ; une main se remarque davantage. */
+export function EtiquettePlace({ place }: { place: PlacePortee }): JSX.Element {
+  return <span className={`m-place${rangPlace(place.cle) < 2 ? ' main' : ''}`}>{place.nom}</span>
+}
+
 export function ObjetsDuPion({
   outils,
   lampesUv = [],
+  places,
   empreintes = [],
   jeton,
   api,
@@ -215,6 +231,8 @@ export function ObjetsDuPion({
   outils: OutilTelephone[]
   /** Ses lampes UV en main : pas des appareils, mais des outils de chasse qu'on allume. */
   lampesUv?: { placementId: number; nom: string; allumee: boolean }[]
+  /** Où il porte chaque objet, par exemplaire : on dit dans quelle main il est. */
+  places?: Map<number, PlacePortee>
   /** Les empreintes que sa lampe éclaire à cet instant, la plus proche d'abord. */
   empreintes?: EmpreinteEclairee[]
   jeton: string
@@ -279,6 +297,19 @@ export function ObjetsDuPion({
   /* En main d'abord : ce sont eux qu'on manie. */
   const tries = [...visibles.filter((o) => o.ou === 'main'), ...visibles.filter((o) => o.ou !== 'main')]
 
+  const etiquette = (placementId: number): JSX.Element | null => {
+    const place = places?.get(placementId)
+    return place ? <EtiquettePlace place={place} /> : null
+  }
+  /* Les cartes ont pour clé leur exemplaire. Ce qui est posé n'a pas de place : il reste après. */
+  const parMain = (cartes: JSX.Element[]): JSX.Element[] => {
+    const rang = (c: JSX.Element): number => {
+      const place = places?.get(Number(c.key))
+      return place ? rangPlace(place.cle) : 3
+    }
+    return cartes.sort((a, b) => rang(a) - rang(b))
+  }
+
   return (
     <section className="m-objets-pion">
       {loupe
@@ -303,7 +334,7 @@ export function ObjetsDuPion({
         {/* La lampe UV : sa photo, son état, l'interrupteur. Ce qu'elle éclaire
             se voit sur le plan, dans son faisceau, et prend ici la place de
             sa photo ; un toucher l'agrandit. */}
-        {lampesUv.map((l) => (
+        {parMain([...lampesUv.map((l) => (
           <div key={l.placementId} className="m-op-carte">
             {l.allumee && empreintes.length ? (
               <button
@@ -321,6 +352,7 @@ export function ObjetsDuPion({
                   />
                 </span>
                 <span className="m-op-texte" role="status">
+                  {etiquette(l.placementId)}
                   <b>{l.nom}</b>
                   <span className="m-op-lu">
                     {empreintes[0].passee
@@ -337,6 +369,7 @@ export function ObjetsDuPion({
                   <Visage url={imageOutil('uv')} cadre={null} alt="" />
                 </span>
                 <span className="m-op-texte">
+                  {etiquette(l.placementId)}
                   <b>{l.nom}</b>
                   <span className="m-op-lu">{l.allumee ? 'allumée' : 'éteinte'}</span>
                 </span>
@@ -355,8 +388,8 @@ export function ObjetsDuPion({
               </button>
             </span>
           </div>
-        ))}
-        {tries.map((o) =>
+        )),
+        ...tries.map((o) =>
           o.ou === 'main' ? (
             <div key={o.placementId} className="m-op-carte">
               <button
@@ -368,6 +401,7 @@ export function ObjetsDuPion({
                   <Visage url={imageOutil(o.outil)} cadre={null} alt="" />
                 </span>
                 <span className="m-op-texte">
+                  {etiquette(o.placementId)}
                   <b>{o.nom}</b>
                   <Lecture o={o} />
                 </span>
@@ -414,7 +448,7 @@ export function ObjetsDuPion({
               ) : null}
             </div>
           )
-        )}
+        )])}
         {proches.map((p) => (
           <div key={p.placementId} className={`m-op-carte pose${peutRamasser(p.placementId) ? ' proche' : ''}`}>
             <button className="m-op-ouvrir" aria-label={`Lire ${p.nom}`} onClick={() => setOuvert(p.placementId)}>
@@ -462,11 +496,7 @@ export function ObjetsDuPion({
       </div>
 
       {grand ? (
-        <div className="m-op-grand" role="dialog" aria-label={grand.nom}>
-          <button className="m-outil-retour" onClick={() => history.back()}>
-            ‹ Plan
-          </button>
-          <h2 className="m-outil-titre">{grand.nom}</h2>
+        <EnGrand nom={grand.nom}>
           <Appareil o={grand} p={parole(grand.placementId)} decalage={decalage} />
           {erreur ? <p className="m-erreur">{erreur}</p> : null}
           <div className="m-outil-actions">
@@ -479,22 +509,47 @@ export function ObjetsDuPion({
               Poser par terre
             </button>
           </div>
-        </div>
+        </EnGrand>
       ) : grandProche ? (
-        <div className="m-op-grand" role="dialog" aria-label={grandProche.nom}>
-          <button className="m-outil-retour" onClick={() => history.back()}>
-            ‹ Plan
-          </button>
-          <h2 className="m-outil-titre">{grandProche.nom}</h2>
+        <EnGrand nom={grandProche.nom}>
           {/* Posé, il ne s'allume pas d'ici : une spirit box qu'on entend est allumée. */}
           <Appareil
             o={{ outil: grandProche.outil, allume: !!grandProche.dit || grandProche.outil !== 'spiritbox', valeur: null }}
             p={grandProche}
             decalage={decalage}
           />
-        </div>
+        </EnGrand>
       ) : null}
     </section>
+  )
+}
+
+/**
+ * Un appareil en grand, par-dessus toute la page : posé dans le body, rien de
+ * ce qui l'entoure ne le rogne ni ne passe devant. Le bouton « Fermer » reste
+ * en haut quand on fait défiler ; Échap et le retour du téléphone ferment aussi.
+ */
+function EnGrand({ nom, children }: { nom: string; children: ReactNode }): JSX.Element {
+  useEffect(() => {
+    const touche = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') history.back()
+      /* Le plan est caché : les flèches ne doivent pas y faire marcher le pion. */
+      else if (e.key.startsWith('Arrow') || e.code.startsWith('Numpad')) e.stopImmediatePropagation()
+    }
+    window.addEventListener('keydown', touche, true)
+    return () => window.removeEventListener('keydown', touche, true)
+  }, [])
+  return createPortal(
+    <div className="m-op-grand" role="dialog" aria-modal="true" aria-label={nom}>
+      <div className="m-op-grand-tete">
+        <h2 className="m-outil-titre">{nom}</h2>
+        <button className="m-op-fermer" onClick={() => history.back()}>
+          <span aria-hidden="true">✕</span> Fermer
+        </button>
+      </div>
+      {children}
+    </div>,
+    document.body
   )
 }
 

@@ -36,7 +36,7 @@ import {
   glypheObjet
 } from '../components/Icons'
 import { ChoixDansArbre } from '../components/ChoixDansArbre'
-import { OuEstLInventaire } from '../components/OuEstLInventaire'
+import { ChoisirMeubleAFouiller, OuEstLInventaire } from '../components/OuEstLInventaire'
 import { Pop } from '../components/Pop'
 import { Valeur } from '../components/Valeur'
 import { CLAIR_DE_TORCHE } from '../../shared/Lueur'
@@ -104,6 +104,8 @@ export function Objets(): JSX.Element {
   const rafale = useRef<HTMLInputElement>(null)
   /* Un inventaire ouvert au centre prend la place de l'étagère. */
   const [inventaireVu, setInventaireVu] = useState<number | null>(null)
+  /* On choisit sur le plan le meuble à fouiller. */
+  const [choixMeuble, setChoixMeuble] = useState(false)
   const inv = s.inventaires.find((i) => i.id === inventaireVu) ?? null
   /* La corbeille aussi, tant qu'aucun inventaire n'est ouvert. */
   const [corbeilleVue, setCorbeilleVue] = useState(false)
@@ -287,6 +289,29 @@ export function Objets(): JSX.Element {
               <IconPlus />
               <span className="lib">Nouvel inventaire</span>
             </button>
+            <button
+              className="fam-btn inv-neuf"
+              onClick={() => setChoixMeuble(true)}
+              title="Un meuble du plan que les joueurs demandent à fouiller : tu acceptes ou non, puis ils voient ce qu’il contient"
+            >
+              <IconPlus />
+              <span className="lib">Meuble à fouiller</span>
+            </button>
+            {choixMeuble ? (
+              <ChoisirMeubleAFouiller
+                onClose={() => setChoixMeuble(false)}
+                onChoisir={async (m) => {
+                  setChoixMeuble(false)
+                  /* Il a déjà son contenu : on y va, plutôt que d'en faire un second. */
+                  const deja = s.inventaires.find((i) => i.meubleId === m.id)
+                  if (deja) return voirInventaire(deja.id)
+                  const neuf = await window.jdr.objets.inventaireAdd(m.nom)
+                  await window.jdr.objets.inventaireUpdate(neuf.id, { meubleId: m.id, aFouiller: true })
+                  await s.refreshObjets()
+                  voirInventaire(neuf.id)
+                }}
+              />
+            ) : null}
 
             {/* Ce qu'on a retiré aux joueurs attend ici qu'on le range. */}
             <div className="fam-sep" />
@@ -594,16 +619,21 @@ function BoutonInventaire({
         }
       }}
       title={
-        inv.ouvert
+        inv.aFouiller
+          ? inv.ouvert
+            ? 'Fouillé : les joueurs à côté y prennent ce qu’ils veulent'
+            : 'À fouiller : un joueur devant le meuble peut te le demander'
+          : inv.ouvert
           ? 'Dans le Sac : les joueurs y piochent depuis leur portable'
           : inv.enPochette
             ? 'Dans la Pochette : les joueurs en voient les images'
             : 'Fermé aux joueurs'
       }
     >
-      <IconCoffre />
+      {inv.aFouiller ? <IconSearch /> : <IconCoffre />}
       <span className="lib">{inv.nom}</span>
-      {inv.ouvert ? <span className="inv-ouvert">ouvert</span> : null}
+      {/* À fouiller, la loupe suffit : l'étiquette mangeait le nom. */}
+      {inv.ouvert ? <span className="inv-ouvert">{inv.aFouiller ? 'fouillé' : 'ouvert'}</span> : null}
       {inv.enPochette ? <span className="inv-ouvert">pochette</span> : null}
       <span className="n">{n}</span>
     </button>
@@ -632,6 +662,7 @@ function VueInventaire({ inv, onSupprime }: { inv: Inventaire; onSupprime: () =>
     ouvert?: boolean
     enPochette?: boolean
     meubleId?: string | null
+    aFouiller?: boolean
   }): Promise<void> => {
     await window.jdr.objets.inventaireUpdate(inv.id, patch)
     await s.refreshObjets()
@@ -672,15 +703,23 @@ function VueInventaire({ inv, onSupprime }: { inv: Inventaire; onSupprime: () =>
         <div className="inv-mode" role="radiogroup" aria-label="Ce que les joueurs en voient">
           <button
             role="radio"
-            aria-checked={!inv.ouvert && !inv.enPochette}
-            onClick={() => void maj({ ouvert: false, enPochette: false })}
+            aria-checked={!inv.ouvert && !inv.enPochette && !inv.aFouiller}
+            onClick={() => void maj({ ouvert: false, enPochette: false, aFouiller: false })}
             title="Personne ne le voit sur son portable"
           >
             Fermé
           </button>
           <button
             role="radio"
-            aria-checked={inv.ouvert}
+            aria-checked={inv.aFouiller}
+            onClick={() => inv.aFouiller || void maj({ aFouiller: true })}
+            title="Un meuble du plan : le joueur devant lui demande à le fouiller, et tu acceptes ou non"
+          >
+            À fouiller
+          </button>
+          <button
+            role="radio"
+            aria-checked={inv.ouvert && !inv.aFouiller}
             onClick={() => void maj({ ouvert: true })}
             title="Dans la page Sac des portables : chacun y pioche"
           >
@@ -699,7 +738,11 @@ function VueInventaire({ inv, onSupprime }: { inv: Inventaire; onSupprime: () =>
 
       <div className="pane-body inv-corps">
         <p className="inv-aide">
-          {inv.ouvert
+          {inv.aFouiller
+            ? inv.ouvert
+              ? 'Fouillé. Les joueurs dont le pion est à moins de 3 m voient ce qu’il contient et se servent.'
+              : 'Le joueur dont le pion est devant ce meuble voit « Fouiller ». Il te le demande ; si tu acceptes, il découvre ce qu’il contient. Laisse-le vide s’il n’y a rien à trouver.'
+            : inv.ouvert
             ? `${inv.meubleId ? 'Visible seulement par les joueurs dont le pion est à moins de 3 m, sans mur entre les deux' : 'Visible sur tous les portables'}, dans la page Sac. Chacun pioche : l’objet tombe dans son sac. Il peut aussi y remettre ce qu’il a.`
             : inv.enPochette
               ? `Dans la Pochette de toute la table, onglet « ${inv.nom} » : on y voit l’image de chaque objet, sans rien prendre. Ce que tu y ranges la rejoint.${
@@ -709,7 +752,24 @@ function VueInventaire({ inv, onSupprime }: { inv: Inventaire; onSupprime: () =>
                 }`
               : 'Personne ne le voit sur son portable. Remplis-le tranquillement avant de l’ouvrir.'}
         </p>
-        {inv.ouvert ? <OuEstLInventaire inv={inv} onChoisir={(meubleId) => void maj({ meubleId })} /> : null}
+        {inv.ouvert || inv.aFouiller ? (
+          <OuEstLInventaire inv={inv} onChoisir={(meubleId) => void maj({ meubleId })} />
+        ) : null}
+        {inv.aFouiller && inv.meubleId ? (
+          <div className="inv-outils">
+            <button
+              className="btn btn-sm"
+              onClick={() => void maj({ aFouiller: true, ouvert: !inv.ouvert })}
+              title={
+                inv.ouvert
+                  ? 'Il se referme : un joueur devra te le redemander'
+                  : 'Comme si tu avais accepté une demande : les joueurs à côté voient ce qu’il contient'
+              }
+            >
+              {inv.ouvert ? 'Remettre à fouiller' : 'Ouvrir sans attendre une demande'}
+            </button>
+          </div>
+        ) : null}
         <div className="inv-outils">
           <button
             className="btn btn-sm"
@@ -725,7 +785,11 @@ function VueInventaire({ inv, onSupprime }: { inv: Inventaire; onSupprime: () =>
         </div>
 
         {contenu.length === 0 ? (
-          <p className="rien-objet">Inventaire vide. Remplis-le depuis la réserve.</p>
+          <p className="rien-objet">
+            {inv.aFouiller
+              ? 'Vide : celui qui le fouille n’y trouvera rien.'
+              : 'Inventaire vide. Remplis-le depuis la réserve.'}
+          </p>
         ) : (
           <div className="etagere">
             {contenu.map(({ o, p }) => {

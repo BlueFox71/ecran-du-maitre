@@ -1068,6 +1068,7 @@ function toInventaire(r: any): Inventaire {
     ouvert: !!r.ouvert,
     enPochette: !!r.enPochette,
     meubleId: r.meubleId ?? null,
+    aFouiller: !!r.aFouiller,
     journal: journaux.get(r.id) ?? []
   }
 }
@@ -1076,7 +1077,7 @@ export function listInventaires(): Inventaire[] {
   return (
     getDb()
       .prepare(
-        `SELECT id, nom, ouvert, en_pochette AS enPochette, meuble_id AS meubleId FROM inventaire
+        `SELECT id, nom, ouvert, en_pochette AS enPochette, meuble_id AS meubleId, a_fouiller AS aFouiller FROM inventaire
           WHERE session_id = ? ORDER BY ord, id`
       )
       .all(activeSessionId()) as any[]
@@ -1085,7 +1086,7 @@ export function listInventaires(): Inventaire[] {
 
 function unInventaire(id: number): Inventaire | null {
   const r = getDb()
-    .prepare(`SELECT id, nom, ouvert, en_pochette AS enPochette, meuble_id AS meubleId FROM inventaire WHERE id = ?`)
+    .prepare(`SELECT id, nom, ouvert, en_pochette AS enPochette, meuble_id AS meubleId, a_fouiller AS aFouiller FROM inventaire WHERE id = ?`)
     .get(id)
   return r ? toInventaire(r) : null
 }
@@ -1105,7 +1106,7 @@ export function addInventaire(nom: string): Inventaire {
 
 export function updateInventaire(
   id: number,
-  patch: { nom?: string; ouvert?: boolean; enPochette?: boolean; meubleId?: string | null }
+  patch: { nom?: string; ouvert?: boolean; enPochette?: boolean; meubleId?: string | null; aFouiller?: boolean }
 ): Inventaire | null {
   const cur = unInventaire(id)
   if (!cur) return null
@@ -1113,15 +1114,23 @@ export function updateInventaire(
   /* Le Sac ou la Pochette, l'un ou l'autre : ouvrir l'un ferme l'autre. */
   let ouvert = patch.ouvert ?? cur.ouvert
   let enPochette = patch.enPochette ?? cur.enPochette
+  /* À fouiller, il attend fermé qu'on le demande ; c'est le oui du MJ qui l'ouvre
+     (`ouvert` et `aFouiller` ensemble). Ouvert ou montré autrement, il ne l'est plus. */
+  const aFouiller = patch.aFouiller ?? (patch.ouvert || patch.enPochette ? false : cur.aFouiller)
+  if (patch.aFouiller) {
+    ouvert = !!patch.ouvert
+    enPochette = false
+  }
   if (patch.ouvert) enPochette = false
   if (patch.enPochette) ouvert = false
   getDb()
-    .prepare(`UPDATE inventaire SET nom = ?, ouvert = ?, en_pochette = ?, meuble_id = ? WHERE id = ?`)
+    .prepare(`UPDATE inventaire SET nom = ?, ouvert = ?, en_pochette = ?, meuble_id = ?, a_fouiller = ? WHERE id = ?`)
     .run(
       nom,
       ouvert ? 1 : 0,
       enPochette ? 1 : 0,
       patch.meubleId !== undefined ? patch.meubleId || null : cur.meubleId,
+      aFouiller ? 1 : 0,
       id
     )
   if (ouvert !== cur.ouvert) noter(id, ouvert ? 'Ouvert aux joueurs' : 'Fermé aux joueurs')

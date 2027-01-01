@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ENTITES_DEPART, entitesParOutil, INDICES_DEPART, marqueSuivante } from './carnetChasse'
+import { ENTITES_DEPART, entitesParOutil, INDICES_DEPART, marqueSuivante, outilSansEntite } from './carnetChasse'
 
 describe('marqueSuivante', () => {
   it('un toucher entoure, le suivant barre, le troisième efface', () => {
@@ -25,6 +25,39 @@ describe('listes de départ', () => {
   it('aucun doublon', () => {
     expect(new Set(INDICES_DEPART).size).toBe(INDICES_DEPART.length)
     expect(new Set(ENTITES_DEPART).size).toBe(ENTITES_DEPART.length)
+  })
+})
+
+describe('outilSansEntite', () => {
+  const els = [
+    { id: 1, genre: 'indice' as const, nom: 'EMF élevé' },
+    { id: 2, genre: 'indice' as const, nom: 'Planche Ouija' },
+    { id: 10, genre: 'entite' as const, nom: 'Goryo' },
+    { id: 11, genre: 'entite' as const, nom: 'Poltergeist' },
+    { id: 12, genre: 'entite' as const, nom: 'Démon' }
+  ]
+  const g = (choisies: number[]) => ({
+    outils: [
+      { indiceId: 1, outil: 'emf' as const },
+      { indiceId: 2, outil: 'planche' as const }
+    ],
+    liens: [
+      { entiteId: 10, indiceId: 1 },
+      { entiteId: 12, indiceId: 2 }
+    ],
+    choisies,
+    comportements: []
+  })
+  it('Goryo et Poltergeist : la planche ne les concerne pas, l’EMF si', () => {
+    expect(outilSansEntite(els, g([10, 11]), 'planche')).toBe(true)
+    expect(outilSansEntite(els, g([10, 11]), 'emf')).toBe(false)
+  })
+  it('une seule entité concernée suffit à se taire', () => {
+    expect(outilSansEntite(els, g([10, 12]), 'planche')).toBe(false)
+  })
+  it('ne dit rien quand on ne sait pas : aucune entité choisie, ou un outil sans indice', () => {
+    expect(outilSansEntite(els, g([]), 'planche')).toBe(false)
+    expect(outilSansEntite(els, g([10]), 'tarot')).toBe(false)
   })
 })
 

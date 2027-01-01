@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../store'
+import { ajouterPause, type Evenement, type Geste } from '../horloge'
 import { Minuteries, useMinuteries } from './Minuteries'
 import { ChronosHorloge } from '../santeMentale/ChronosHorloge'
+import { Inactivite } from './Inactivite'
 import { ReinitSeance } from './ReinitSeance'
 import { IconClose, IconPen, IconRecommencer } from './Icons'
 
@@ -16,11 +18,6 @@ import { IconClose, IconPen, IconRecommencer } from './Icons'
  * séance, dans les réglages de la campagne (`seance.horloge.<id>`) : rien en
  * base, rien qui sorte vers les joueurs.
  */
-type Geste = 'debut' | 'pause' | 'reprise' | 'fin'
-interface Evenement {
-  t: Geste
-  at: number
-}
 type Etat = 'avant' | 'en-cours' | 'pause' | 'finie'
 
 const cle = (sessionId: number): string => `seance.horloge.${sessionId}`
@@ -128,11 +125,14 @@ export function HorlogeSeance(): JSX.Element | null {
      Recliquer le crayon l'abandonne. */
   const [brouillon, setBrouillon] = useState<Evenement[] | null>(null)
   const corriger = brouillon !== null
+  /* La pause oubliée qu'on est en train de saisir. */
+  const [ajoutPause, setAjoutPause] = useState(false)
 
   // La séance change : on relit sa liste.
   useEffect(() => {
     setEvs([])
     setBrouillon(null)
+    setAjoutPause(false)
     if (sessionId === null) return
     let vivant = true
     void window.jdr.reglages.campagne().then((brut) => {
@@ -163,13 +163,13 @@ export function HorlogeSeance(): JSX.Element | null {
 
   if (sessionId === null) return null
 
-  const noter = (t: Geste): void => {
-    const suite = finALaPause([...evs, { t, at: Date.now() }])
+  const noter = (t: Geste, at = Date.now()): void => {
+    const suite = finALaPause([...evs, { t, at }])
     setEvs(suite)
     setMaintenant(Date.now())
     void window.jdr.reglages.poserCampagne(cle(sessionId), JSON.stringify(suite))
     /* Les minuteries suivent l'horloge : le repas ne fait pas tomber le générateur. */
-    if (t === 'pause' || t === 'fin') minuteries.suspendre()
+    if (t === 'pause' || t === 'fin') minuteries.suspendre(at)
     if (t === 'reprise') minuteries.relancer()
   }
 
@@ -235,7 +235,10 @@ export function HorlogeSeance(): JSX.Element | null {
               }
               aria-label="Corriger les heures"
               aria-pressed={corriger}
-              onClick={() => setBrouillon(corriger ? null : evs)}
+              onClick={() => {
+                setAjoutPause(false)
+                setBrouillon(corriger ? null : evs)
+              }}
             >
               <IconPen />
             </button>
@@ -274,8 +277,29 @@ export function HorlogeSeance(): JSX.Element | null {
               ))}
             </ul>
           ) : null}
+          {corriger && ajoutPause ? (
+            <PauseOubliee
+              onAjouter={(de, a) => {
+                const suite = ajouterPause(brouillon, de, a, Date.now())
+                if (!suite) return false
+                setBrouillon(suite)
+                setAjoutPause(false)
+                return true
+              }}
+              onAnnuler={() => setAjoutPause(false)}
+            />
+          ) : corriger ? (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              title="Une pause qu’on a oublié de cliquer : elle est retirée du temps joué"
+              onClick={() => setAjoutPause(true)}
+            >
+              + Ajouter une pause
+            </button>
+          ) : null}
           <div className="hs-gestes">
-            {corriger ? (
+            {corriger && ajoutPause ? null : corriger ? (
               <>
                 <button className="btn btn-sm" onClick={enregistrer}>
                   Enregistrer
@@ -327,7 +351,71 @@ export function HorlogeSeance(): JSX.Element | null {
 
       <ChronosHorloge />
       <Minuteries m={minuteries} />
+      {/* Pas pendant une correction des heures : le brouillon écraserait la pause. */}
+      {etat === 'en-cours' && !corriger ? <Inactivite evs={evs} onPause={(at) => noter('pause', at)} /> : null}
       {reinit ? <ReinitSeance onFerme={() => setReinit(false)} /> : null}
     </div>
+  )
+}
+
+/** Saisir une pause oubliée : de telle heure à telle heure. */
+function PauseOubliee({
+  onAjouter,
+  onAnnuler
+}: {
+  /** Faux si la pause ne tient pas dans la séance. */
+  onAjouter: (de: string, a: string) => boolean
+  onAnnuler: () => void
+}): JSX.Element {
+  const [de, setDe] = useState('')
+  const [a, setA] = useState('')
+  const [refusee, setRefusee] = useState(false)
+  return (
+    <form
+      className="hs-pause-oubliee"
+      onSubmit={(e) => {
+        e.preventDefault()
+        setRefusee(!onAjouter(de, a))
+      }}
+    >
+      <label>
+        <span>Pause de</span>
+        <input
+          type="time"
+          className="num"
+          autoFocus
+          required
+          value={de}
+          onChange={(e) => {
+            setDe(e.target.value)
+            setRefusee(false)
+          }}
+        />
+      </label>
+      <label>
+        <span>à</span>
+        <input
+          type="time"
+          className="num"
+          required
+          value={a}
+          onChange={(e) => {
+            setA(e.target.value)
+            setRefusee(false)
+          }}
+        />
+      </label>
+      {refusee ? (
+        <p role="alert">Cette pause doit tenir dans le temps joué, sans toucher une autre pause.</p>
+      ) : null}
+      <div className="hs-gestes">
+        <button type="submit" className="btn btn-sm" disabled={!de || !a}>
+          Ajouter
+        </button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onAnnuler}>
+          Annuler
+        </button>
+      </div>
+    </form>
   )
 }

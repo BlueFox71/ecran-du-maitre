@@ -11,7 +11,7 @@
  * `src/shared` pour la même raison : la Régie, l'éditeur de plan et le
  * téléphone doivent s'accorder sur ce qu'un pas peut faire.
  */
-import { distanceAuSegment, seCroisent, type Barriere, type Pt } from '@shared/murs'
+import { distanceAuSegment, pasContraint, seCroisent, type Barriere, type Pt } from '@shared/murs'
 
 export type Direction = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SO' | 'O' | 'NO'
 
@@ -159,6 +159,25 @@ export function faireUnPas(t: Terrain, de: Pt, d: Direction): { pose: Pt; cap: n
         y: Math.min(t.cadre.h - t.marge, Math.max(t.marge, cible.y))
       }
   return { pose, cap: CAP[d] }
+}
+
+/** La pleine allure du déplacement libre, en largeurs de pion par seconde. */
+export const ALLURE_LIBRE = 2
+
+/**
+ * Un battement de déplacement libre : le pion avance dans le sens de la
+ * poussée, d'autant plus vite qu'elle est franche, et regarde où il va.
+ * Contrairement à une flèche, il longe le mur qu'il touche au lieu de s'y
+ * arrêter : c'est le pas que le poste rejoue (`cheminContraint`).
+ */
+export function marcherLibrement(t: Terrain, de: Pt, pousse: Pt, dt: number): { pose: Pt; cap: number } {
+  const force = Math.hypot(pousse.x, pousse.y)
+  if (!force) return { pose: de, cap: 0 }
+  const pas = (ALLURE_LIBRE * t.longueur * Math.min(1, force) * dt) / force
+  return {
+    pose: pasContraint(t.murs ?? [], de, { x: de.x + pousse.x * pas, y: de.y + pousse.y * pas }, t.cadre, t.marge, t.rayon),
+    cap: (Math.atan2(pousse.x, -pousse.y) * 180) / Math.PI
+  }
 }
 
 /** Quelles flèches font bouger le pion d'au moins un pixel d'où il est. */

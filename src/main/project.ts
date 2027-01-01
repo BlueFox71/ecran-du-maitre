@@ -22,6 +22,7 @@ import * as prepa from './preparation'
 import * as regieSon from './sons'
 import * as chasse from './chasse'
 import * as dons from './dons'
+import * as fouille from './fouille'
 import * as empreintes from './empreintes'
 import * as parole from './parole'
 import * as fsLib from './library'
@@ -126,8 +127,9 @@ export function openProject(dir: string): ProjectInfo {
   ecrireGuide(activeSessionId())
   fsLib.rangerAncienBlocNotes()
   fsLib.startWatch()
-  /* Les photos et musiques du décompte du Nouvel An, s'il y a un dossier « Décompte ». */
-  display.relireDossierDuDecompte()
+  // EN COMMENTAIRE — décompte de minuit (Nouvel An)
+  // /* Les photos et musiques du décompte du Nouvel An, s'il y a un dossier « Décompte ». */
+  // display.relireDossierDuDecompte()
   /* Si cette campagne avait ouvert l'accès aux portables, il se rallume : ses
      téléphones sont toujours appairés et n'ont rien à refaire. */
   void mobile.restore()
@@ -152,6 +154,7 @@ export function switchTo(dir: string, avantRechargement?: () => void): ProjectIn
   regieSon.oublier()
   chasse.oublier()
   dons.oublier()
+  fouille.oublier()
   empreintes.oublier()
   parole.oublier()
   display.refreshJoueurs()
@@ -275,6 +278,7 @@ export function closeProject(): void {
   regieSon.oublier()
   chasse.oublier()
   dons.oublier()
+  fouille.oublier()
   empreintes.oublier()
   parole.oublier()
   closeDb()

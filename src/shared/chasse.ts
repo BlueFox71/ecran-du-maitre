@@ -66,6 +66,9 @@ export const PORTEE_DONNER_M = 3
 /** Jusqu'où, du bord du meuble, on pioche dans un inventaire relié au plan, en mètres. */
 export const PORTEE_INVENTAIRE_M = 3
 
+/** Jusqu'où, du bord du meuble, on demande à le fouiller : il faut être devant. */
+export const PORTEE_FOUILLE_M = 1.5
+
 /** Température d'une pièce sans trait peint, en °C. */
 export const AMBIANTE_DEFAUT = 18
 /** Au-delà, on n'entend plus l'appareil. */

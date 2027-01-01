@@ -50,13 +50,13 @@ interface Resultat {
   faces: number
 }
 
-/** Le bouton de la barre d'outils du Paravent. */
+/** Le bouton de l'en-tête du Paravent. */
 export function BoutonJetMj(): JSX.Element {
   const [ouvert, setOuvert] = useState(false)
   return (
     <>
       <button
-        className={`btn btn-sm${ouvert ? ' btn-on' : ''}`}
+        className={`btn btn-sm jet-mj-bouton${ouvert ? ' btn-on' : ''}`}
         onClick={() => setOuvert(true)}
         title="Lancer un dé pour toi seul — avec ou sans la carac d’un PNJ. Jamais montré aux joueurs, hors statistiques"
       >

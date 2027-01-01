@@ -15,12 +15,13 @@ import { SonsChasse } from './chasse/SonsChasse'
 import { Sonotheque } from './modules/Sonotheque'
 import { useSons } from './sons'
 import { Ident } from './components/Ident'
+import { BoutonJetMj } from './components/JetMj'
 import { CacheMJ } from './components/CacheMJ'
 import { SynchroDev } from './components/SynchroDev'
 import { Home } from './components/Home'
 import { Toasts } from './components/Toasts'
 import { PupitreStats } from './components/PupitreStats'
-import { Annonces, DemandesDePorte, DesALaTable, EcouteDesPortables } from './components/Portables'
+import { Annonces, DemandesDeFouille, DemandesDePorte, DesALaTable, EcouteDesPortables } from './components/Portables'
 import { DemandesEmpreintes } from './components/Empreintes'
 import { JetRapide } from './components/JetRapide'
 import { Pupitre } from './modules/Pupitre'
@@ -333,6 +334,7 @@ export function App(): JSX.Element {
       <DesALaTable />
       <div className="pt-alertes">
         <DemandesDePorte />
+        <DemandesDeFouille />
         <DemandesEmpreintes />
       </div>
 
@@ -340,6 +342,8 @@ export function App(): JSX.Element {
         <header className="topbar">
           {/* ← → et le fil d'Ariane : sur toutes les pages, sans exception. */}
           <Ariane sousTitre={sub} />
+          {/* Un dé pour le MJ seul, au Paravent : jamais à l'écran, hors statistiques. */}
+          {s.ready && s.view === 'pupitre' ? <BoutonJetMj /> : null}
           {/* Mode développeur : relire le dossier depuis n'importe quelle page. */}
           <SynchroDev />
           {/* L'œil : voiler l'écran quand un joueur passe derrière le MJ. */}

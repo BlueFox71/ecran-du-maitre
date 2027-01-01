@@ -134,7 +134,8 @@ export function Player(): JSX.Element {
                 pionPv={state.pionPv}
                 fondVoile={state.fondVoile}
                 horloge={state.horloge}
-                nouvelAn={state.nouvelAn}
+                // EN COMMENTAIRE — décompte de minuit (Nouvel An)
+                // nouvelAn={state.nouvelAn}
                 joueurs={state.joueurs}
                 encart={state.encart}
                 fenetres={state.fenetres}

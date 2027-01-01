@@ -85,7 +85,7 @@ export function importer(srcId: number, dstId: number, choix: ImportChoix): Impo
         )
         .all(objetId, srcId) as { port: string; inv: number | null; etat: string; qte: number; ord: number }[]) {
         if (p.port !== 'inventaire' || p.inv == null) continue
-        const inv = copierInventaire(p.inv, dstId, c, { enPochette: false })
+        const inv = copierInventaire(p.inv, dstId, c, { enPochette: false, refermer: true })
         const id = Number(
           db
             .prepare(

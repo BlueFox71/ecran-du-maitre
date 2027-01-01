@@ -228,6 +228,16 @@ export function entitesParOutil(
   return out
 }
 
+/**
+ * Cet outil ne sert à rien ce soir : des entités sont choisies, et aucune ne
+ * laisse un indice qu'il révèle. Faux tant qu'on n'en sait rien — aucune
+ * entité choisie, ou aucun indice rattaché à cet outil (le tarot).
+ */
+export function outilSansEntite(elements: ElementCarnet[], g: GrimoireCarnet, outil: OutilIndice): boolean {
+  const choisies = elements.some((e) => e.genre === 'entite' && g.choisies.includes(e.id))
+  return choisies && g.outils.some((o) => o.outil === outil) && entitesParOutil(elements, g)[outil].length === 0
+}
+
 /** Un toucher : rien → entouré → barré → rien. */
 export function marqueSuivante(e: EtatMarque | null): EtatMarque | null {
   return e === null ? 'entoure' : e === 'entoure' ? 'barre' : null

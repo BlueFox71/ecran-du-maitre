@@ -4,11 +4,12 @@
  * lecteur de Chromium. Rien ne part vers l'écran des joueurs ni vers les
  * téléphones.
  *
- * Échap, la croix ou un clic à côté referment. Avec `zoom`, une image se
- * regarde de près : la molette agrandit sous le curseur, le glisser déplace,
- * un double-clic remet l'image entière.
+ * Échap, la croix ou un clic à côté referment. Une image se lit comme une
+ * page : la molette défile, Ctrl + molette agrandit. Avec `zoom`, elle se
+ * scrute comme un plan : la molette agrandit sous le curseur, le glisser
+ * déplace, un double-clic remet l'image entière.
  */
-import { useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useEchap } from '../echap'
 import { IconClose, kindIcon } from './Icons'
 import type { ItemKind } from '@shared/types'
@@ -23,7 +24,7 @@ export function Visionneuse({
   titre: string
   kind: ItemKind
   url: string | null
-  /** Une image s'agrandit à la molette et se déplace au glisser. */
+  /** Un plan : la molette agrandit au lieu de faire défiler. */
   zoom?: boolean
   onClose: () => void
 }): JSX.Element {
@@ -49,7 +50,7 @@ export function Visionneuse({
           ) : kind === 'image' && zoom ? (
             <ImageZoom url={url} titre={titre} />
           ) : kind === 'image' ? (
-            <img src={url} alt={titre} />
+            <ImagePage url={url} titre={titre} />
           ) : kind === 'video' ? (
             <video src={url} controls autoPlay />
           ) : kind === 'pdf' ? (
@@ -58,6 +59,130 @@ export function Visionneuse({
             <p className="vis-rien">Ce genre de fichier ne se regarde pas ici.</p>
           )}
         </div>
+      </div>
+    </div>
+  )
+}
+
+/** Le glisser d'une page : d'où l'on est parti, et où en était le défilement. */
+interface Prise {
+  x: number
+  y: number
+  gauche: number
+  haut: number
+}
+
+/**
+ * Une image qu'on lit : un document scanné, une lettre, une carte. Une page en
+ * hauteur s'ouvre à une largeur lisible et défile ; une image en largeur
+ * s'ouvre entière. Les boutons et Ctrl + molette agrandissent, la molette et
+ * le glisser parcourent.
+ */
+function ImagePage({ url, titre }: { url: string; titre: string }): JSX.Element {
+  const cadre = useRef<HTMLDivElement>(null)
+  const prise = useRef<Prise | null>(null)
+  const [place, setPlace] = useState({ l: 0, h: 0 })
+  const [nat, setNat] = useState<{ l: number; h: number } | null>(null)
+  /* Le grossissement depuis l'image entière ; `null`, celui de l'ouverture. */
+  const [choisi, setChoisi] = useState<number | null>(null)
+  /* Le point de l'image à garder en place pendant qu'elle grandit, et où. */
+  const ancre = useRef<{ fx: number; fy: number; x: number; y: number } | null>(null)
+
+  useEffect(() => {
+    const el = cadre.current
+    if (!el) return
+    /* La boîte, barres de défilement comprises : leur venue ne change pas la taille. */
+    const ro = new ResizeObserver(() => setPlace({ l: el.offsetWidth, h: el.offsetHeight }))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  const entiere = nat && place.l ? Math.min(place.l, (place.h * nat.l) / nat.h, nat.l) : 0
+  const lisible = nat && nat.h > nat.l ? Math.min(place.l - 20, nat.l) : entiere
+  const k = choisi ?? (entiere ? Math.max(1, lisible / entiere) : 1)
+
+  const grossir = (f: number, x?: number, y?: number): void => {
+    const el = cadre.current
+    const img = el?.querySelector('img')
+    if (!el || !img) return
+    const r = el.getBoundingClientRect()
+    const i = img.getBoundingClientRect()
+    const cx = x ?? r.left + r.width / 2
+    const cy = y ?? r.top + r.height / 2
+    ancre.current = { fx: (cx - i.left) / i.width, fy: (cy - i.top) / i.height, x: cx, y: cy }
+    setChoisi(Math.min(ZOOM_MAX, Math.max(1, k * f)))
+  }
+  const grossirRef = useRef(grossir)
+  grossirRef.current = grossir
+
+  useLayoutEffect(() => {
+    const el = cadre.current
+    const img = el?.querySelector('img')
+    const a = ancre.current
+    ancre.current = null
+    if (!el || !img || !a) return
+    const i = img.getBoundingClientRect()
+    el.scrollLeft += i.left + a.fx * i.width - a.x
+    el.scrollTop += i.top + a.fy * i.height - a.y
+  }, [k])
+
+  /* Ctrl + molette : posé à la main, React n'écoute la molette qu'en passif
+     et ne pourrait pas retenir le zoom de la fenêtre. */
+  useEffect(() => {
+    const el = cadre.current
+    if (!el) return
+    const molette = (e: WheelEvent): void => {
+      if (!e.ctrlKey && !e.metaKey) return
+      e.preventDefault()
+      e.stopPropagation()
+      grossirRef.current(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX, e.clientY)
+    }
+    el.addEventListener('wheel', molette, { passive: false })
+    return () => el.removeEventListener('wheel', molette)
+  }, [])
+
+  return (
+    <div className="vis-page">
+      <div
+        ref={cadre}
+        className="vis-defile"
+        /* Le clavier aussi : flèches, page suivante, début, fin. */
+        tabIndex={0}
+        autoFocus
+        onPointerDown={(e) => {
+          /* Pas sur la barre de défilement : elle se tire toute seule. */
+          if (e.button !== 0 || !(e.target instanceof HTMLImageElement)) return
+          const el = e.currentTarget
+          el.setPointerCapture(e.pointerId)
+          prise.current = { x: e.clientX, y: e.clientY, gauche: el.scrollLeft, haut: el.scrollTop }
+        }}
+        onPointerMove={(e) => {
+          const p = prise.current
+          if (!p) return
+          e.currentTarget.scrollLeft = p.gauche - (e.clientX - p.x)
+          e.currentTarget.scrollTop = p.haut - (e.clientY - p.y)
+        }}
+        onPointerUp={() => (prise.current = null)}
+        onPointerCancel={() => (prise.current = null)}
+      >
+        <img
+          src={url}
+          alt={titre}
+          draggable={false}
+          onLoad={(e) => setNat({ l: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
+          style={entiere ? { width: entiere * k } : { visibility: 'hidden' }}
+        />
+      </div>
+      <div className="vis-outils" role="toolbar" aria-label="Taille de l’image">
+        <button className="btn btn-sm" disabled={k <= 1} onClick={() => grossir(1 / 1.25)} title="Réduire — Ctrl + molette" aria-label="Réduire">
+          −
+        </button>
+        <button className="btn btn-sm" disabled={k >= ZOOM_MAX} onClick={() => grossir(1.25)} title="Agrandir — Ctrl + molette" aria-label="Agrandir">
+          +
+        </button>
+        <button className="btn btn-sm" disabled={k <= 1} onClick={() => setChoisi(1)} title="Voir toute l’image">
+          Entière
+        </button>
       </div>
     </div>
   )

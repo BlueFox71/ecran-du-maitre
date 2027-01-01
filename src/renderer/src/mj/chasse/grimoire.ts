@@ -3,11 +3,13 @@
  * entités) et ce que lui seul y attache — l'outil de chaque indice, les
  * indices de chaque entité, les entités choisies pour la séance.
  *
- * Relu quand le carnet change (d'ici ou d'un téléphone), après un Ctrl+Z, et
+ * Relu quand le carnet change (d'ici ou d'un téléphone), après un Ctrl+Z, quand
+ * on change de séance (les entités choisies sont les siennes), et
  * quand une autre vue du poste vient de le modifier : les Paramètres et les
  * Outils de chasse peuvent être ouverts l'un après l'autre sans se contredire.
  */
 import { useEffect, useState } from 'react'
+import { useStore } from '../store'
 import type { ElementCarnet, GrimoireCarnet } from '@shared/carnetChasse'
 
 const EVENEMENT = 'grimoire-change'
@@ -22,6 +24,7 @@ const VIDE: GrimoireCarnet = { outils: [], liens: [], choisies: [], comportement
 export function useGrimoire(): [Grimoire, (g: Promise<GrimoireCarnet>) => void] {
   const [elements, setElements] = useState<ElementCarnet[]>([])
   const [grimoire, setGrimoire] = useState<GrimoireCarnet>(VIDE)
+  const seance = useStore((s) => s.session?.id)
 
   useEffect(() => {
     let vivant = true
@@ -39,7 +42,7 @@ export function useGrimoire(): [Grimoire, (g: Promise<GrimoireCarnet>) => void] 
       finDefaire()
       window.removeEventListener(EVENEMENT, relire)
     }
-  }, [])
+  }, [seance])
 
   /** Une modification envoyée : on prend sa réponse, et les autres vues relisent. */
   const appliquer = (p: Promise<GrimoireCarnet>): void =>

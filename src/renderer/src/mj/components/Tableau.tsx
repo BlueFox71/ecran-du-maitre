@@ -124,6 +124,13 @@ function milieuEtNormaleDuMur(trait: Mur): { m: [number, number]; n: [number, nu
   return { m: [a[0] + dx * t, a[1] + dy * t], n: [-dy / len, dx / len] }
 }
 
+/** Pousser une porte : elle s'ouvre ou se referme ; verrouillée, elle cède et s'ouvre. */
+const pousser = (o: Ouverture): void =>
+  void window.jdr.ouvertures.update(
+    o.id,
+    o.verrouillee ? { verrouillee: false, ouverte: true } : { ouverte: !o.ouverte }
+  )
+
 export function TableauDeScene({
   calque,
   placeId,
@@ -518,11 +525,14 @@ export function TableauDeScene({
 
               {/* La porte est elle-même le bouton : un clic l'ouvre ou la
                   referme, verte ouverte, neutre fermée. Verrouillée, le clic la
-                  déverrouille et l'ouvre du même geste. */}
+                  déverrouille et l'ouvre du même geste. Elle porte le cadenas,
+                  qui la verrouille ou la déverrouille sans l'ouvrir : comme la
+                  lampe, la tuile n'est donc pas un <button>. */}
               {(voit('porte') ? s.portes : []).map((o) => (
-                <button
+                <div
                   key={`o${o.id}`}
-                  type="button"
+                  role="button"
+                  tabIndex={0}
                   className={`tb-ligne tb-porte ${o.verrouillee ? 'verrou' : o.ouverte ? 'ouverte' : 'fermee'}${
                     survol && survol.quoi === 'ouverture' && survol.id === o.id ? ' vise' : ''
                   }`}
@@ -542,12 +552,13 @@ export function TableauDeScene({
                     e.stopPropagation()
                     onSurvol({ quoi: 'ouverture', id: o.id })
                   }}
-                  onClick={() =>
-                    void window.jdr.ouvertures.update(
-                      o.id,
-                      o.verrouillee ? { verrouillee: false, ouverte: true } : { ouverte: !o.ouverte }
-                    )
-                  }
+                  onClick={() => pousser(o)}
+                  onKeyDown={(e) => {
+                    /* Le cadenas a son propre clavier : Entrée sur lui n'ouvre pas la porte. */
+                    if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return
+                    e.preventDefault()
+                    pousser(o)
+                  }}
                 >
                   <span className={`tb-pastille porte${o.verrouillee ? ' close' : ''}`}>
                     {o.verrouillee ? <IconVerrou /> : <IconPorte />}
@@ -566,7 +577,29 @@ export function TableauDeScene({
                             : 'fermée'}
                     </em>
                   </span>
-                </button>
+                  {/* Un mur à abattre n'a pas de serrure. */}
+                  {o.murPorte ? null : (
+                    <button
+                      type="button"
+                      className={`tb-cle${o.verrouillee ? ' on' : ''}`}
+                      aria-pressed={o.verrouillee}
+                      aria-label={`${o.verrouillee ? 'Déverrouiller' : 'Verrouiller'} ${o.nom ?? 'la porte'}`}
+                      title={
+                        o.verrouillee
+                          ? 'Déverrouiller, sans l’ouvrir : les joueurs pourront la pousser'
+                          : o.ouverte
+                            ? 'Refermer et verrouiller : les joueurs ne pourront plus l’ouvrir'
+                            : 'Verrouiller : les joueurs ne pourront plus l’ouvrir'
+                      }
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        void window.jdr.ouvertures.update(o.id, { verrouillee: !o.verrouillee })
+                      }}
+                    >
+                      <IconVerrou />
+                    </button>
+                  )}
+                </div>
               ))}
 
               {(voit('rideau') ? s.rideaux : []).map((m) => (

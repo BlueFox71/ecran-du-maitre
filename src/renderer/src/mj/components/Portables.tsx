@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useStore } from '../store'
 import { IconTrash } from './Icons'
 import { naturel, nomDuJet, signe } from '@shared/jet'
-import type { DemandePorte, MobileInfo } from '@shared/types'
+import type { DemandeFouille, DemandePorte, MobileInfo } from '@shared/types'
 
 /**
  * Les portables des joueurs — un onglet de la Régie, pas une fenêtre.
@@ -302,6 +302,58 @@ export function DemandesDePorte(): JSX.Element | null {
             </button>
             <button className="btn btn-sm btn-ghost" onClick={() => repondre(d.playerId, false)}>
               Laisser fermée
+            </button>
+          </span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * « Alexis veut fouiller Comptoir » — laisser faire, ou refuser. Ce que le
+ * meuble contient se lit ici, et ici seulement : le joueur l'apprend au oui.
+ */
+export function DemandesDeFouille(): JSX.Element | null {
+  const [demandes, setDemandes] = useState<DemandeFouille[]>([])
+
+  useEffect(() => {
+    let vivant = true
+    void window.jdr.mobile.fouilles().then((d) => vivant && setDemandes(d))
+    const off = window.jdr.mobile.onFouilles(setDemandes)
+    return () => {
+      vivant = false
+      off()
+    }
+  }, [])
+
+  if (!demandes.length) return null
+  const repondre = (d: DemandeFouille, oui: boolean): void =>
+    void window.jdr.mobile.repondreFouille(d.characterId, d.inventaireId, oui)
+
+  return (
+    <div className="pt-portes" role="region" aria-label="Demandes de fouille">
+      {demandes.map((d) => (
+        <div
+          className={`pt-porte c-${d.couleur ?? 'neutral'}`}
+          key={`${d.characterId}:${d.inventaireId}`}
+          role="alert"
+        >
+          <span className="pt-porte-dit">
+            <span className="pip teinte" />
+            <span>
+              <b>{d.nom}</b> veut fouiller <b>{d.meuble}</b>
+              <span className="pt-fouille-dedans">
+                {d.contenu.length ? `Dedans : ${d.contenu.join(', ')}` : 'Dedans : rien'}
+              </span>
+            </span>
+          </span>
+          <span className="pt-porte-choix">
+            <button className="btn btn-sm btn-brass" onClick={() => repondre(d, true)}>
+              Laisser fouiller
+            </button>
+            <button className="btn btn-sm btn-ghost" onClick={() => repondre(d, false)}>
+              Refuser
             </button>
           </span>
         </div>

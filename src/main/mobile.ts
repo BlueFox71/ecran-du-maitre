@@ -42,7 +42,7 @@ import type { Terrain, PortePx } from '@shared/fleches'
 import { barrieres, cheminContraint, distanceAuSegment, RAYON_PION, type Pt } from '@shared/murs'
 import { bordsOuverture, DEVANT_LA_PORTE } from '@shared/ouvertures'
 import { classerAdresses } from '@shared/adresses'
-import { porteConnue, porteFranchissable, type DemandePorte, type Inventaire, type Ouverture, type PointMur } from '@shared/types'
+import { porteConnue, porteFranchissable, type DemandeFouille, type DemandePorte, type Inventaire, type Ouverture, type PointMur } from '@shared/types'
 import * as ouvertures from './db/repos/ouvertures'
 import * as poche from './db/repos/pochette'
 import * as motsRepo from './db/repos/mots'
@@ -58,6 +58,7 @@ import * as reglagesCampagne from './db/repos/reglages'
 import * as display from './display'
 import * as bruitages from './bruitages'
 import * as dons from './dons'
+import * as fouille from './fouille'
 import * as wowFiches from './wowFiches'
 import { portActuel as portDuJeuWow } from './wowServeur'
 import { slugJoueurWow } from '@shared/wow'
@@ -70,7 +71,7 @@ import * as rolls from './db/repos/rolls'
 import { bonusDuPerso, ditDuree } from '@shared/modifs'
 import { EMPLACEMENTS_OBJET, PION_COULEURS, etatDeVie } from '@shared/types'
 import { AbonneSse } from './fluxSse'
-import type { SkillSpec, StatSpec, EchellePlan, CadreCarre, MobileInfo, MobileDevice, MobileNudge, MobilePing, StatsEcran } from '@shared/types'
+import type { DisplayState, SkillSpec, StatSpec, EchellePlan, CadreCarre, MobileInfo, MobileDevice, MobileNudge, MobilePing, StatsEcran } from '@shared/types'
 
 /**
  * Le port et le nombre d'appareils sont des réglages du poste : ils se lisent
@@ -620,6 +621,7 @@ function basculerPorte(res: ServerResponse, url: URL, corps: any): void {
 
   const d = display.getState()
   if (d.frozen) return json(res, 409, { erreur: 'gele' })
+  if (sousLeVoile(d)) return json(res, 409, { erreur: 'L’écran est noir : attends un instant.' })
   if (d.placeId == null) return json(res, 409, { erreur: 'Aucun lieu à l’écran.' })
   const mien = listPionsVus(d.placeId).find((p) => p.characterId === perso.id)
   if (!mien) return json(res, 409, { erreur: 'Ton pion n’est pas sur ce lieu.' })
@@ -659,6 +661,48 @@ export function revoirDemandesPorte(): void {
 
 /** Ce que le MJ doit trancher, à l'instant — relu à l'ouverture de sa fenêtre. */
 export const demandesDePorte = (): DemandePorte[] => listeDemandesPorte()
+
+/* ============================================================
+   « Fouiller le comptoir » — le joueur demande, le MJ tranche
+   ============================================================ */
+
+/** Le dernier envoi au MJ : une diffusion qui n'y change rien ne le redérange pas. */
+let fouillesDites = '[]'
+
+/** Les demandes de fouille à l'instant — relues à l'ouverture de la fenêtre du MJ. */
+export const demandesDeFouille = (): DemandeFouille[] => fouille.enAttente()
+
+/** Un pion parti, un meuble ouvert ou rempli autrement : les demandes suivent, et le MJ avec. */
+function revoirFouilles(): void {
+  fouille.revoir()
+  const liste = fouille.enAttente()
+  const cle = JSON.stringify(liste)
+  if (cle === fouillesDites) return
+  fouillesDites = cle
+  versMj('mobile:fouilles', liste)
+}
+
+/** Le joueur devant un meuble demande à le fouiller : rien ne s'ouvre sans le MJ. */
+function demanderFouille(res: ServerResponse, url: URL, corps: any): void {
+  const ap = exige(res, url)
+  if (!ap) return
+  const joueur = players.getPlayer(ap.playerId)
+  const perso = joueur?.characterId != null ? chars.getCharacter(joueur.characterId) : null
+  if (!perso) return json(res, 409, { erreur: 'Aucun personnage ne t’est attribué.' })
+  const d = display.getState()
+  if (d.frozen) return json(res, 409, { erreur: 'gele' })
+  if (sousLeVoile(d)) return json(res, 409, { erreur: 'L’écran est noir : attends un instant.' })
+  const refus = fouille.demander(perso.id, Number(corps.inventaireId))
+  if (refus) return json(res, 409, { erreur: refus })
+  broadcast()
+  json(res, 200, { ok: true })
+}
+
+/** La réponse du MJ : oui, le meuble s'ouvre et le téléphone montre ce qu'il contient. */
+export function repondreFouille(characterId: number, inventaireId: number, oui: boolean): void {
+  if (fouille.repondre(characterId, inventaireId, oui)) versMj('objets:changes', null)
+  broadcast()
+}
 
 /* ============================================================
    « Descendre ? » — les passages d'un plan à l'autre
@@ -723,6 +767,8 @@ function repondrePassage(res: ServerResponse, url: URL, corps: any): void {
 
   const d = display.getState()
   if (d.frozen) return json(res, 409, { erreur: 'gele' })
+  if (sousLeVoile(d)) return json(res, 409, { erreur: 'L’écran est noir : attends un instant.' })
+  if (d.pionsEnPause) return json(res, 409, { erreur: EN_PAUSE })
   const p = d.placeId != null ? listPoints(planDe(d.placeId)).find((x) => x.id === id) : undefined
   const mien = d.placeId != null ? listPionsVus(d.placeId).find((x) => x.characterId === perso.id) : undefined
   if (!p || p.versPlaceId == null || !mien) return json(res, 409, { erreur: 'Ton pion n’est plus sur ce passage.' })
@@ -788,6 +834,20 @@ const COMPLET_MS = 500
 let unPas = false
 let completPrevu: ReturnType<typeof setTimeout> | null = null
 
+/** Le refus, quand le MJ a mis les déplacements en pause. */
+const EN_PAUSE = 'Déplacements en pause : le maître du jeu te rendra la main.'
+
+/** Le MJ a mis le voile noir : la table ne voit plus rien. */
+const sousLeVoile = (d: DisplayState): boolean => d.slide.type === 'black'
+
+/**
+ * Le lieu que les téléphones ont le droit de montrer : celui que la table a
+ * sous les yeux. Aucun si l'écran est gelé, ni sous le voile noir — le plan y
+ * resterait allumé dans la main de chacun.
+ */
+const lieuDuTelephone = (d: DisplayState): number | null =>
+  d.frozen || sousLeVoile(d) ? null : d.placeId
+
 /** Diffuser un pas : `diffuser` prévient les écrans, les téléphones n'ont que l'essentiel. */
 export function pendantUnPas<T>(diffuser: () => T): T {
   unPas = true
@@ -802,7 +862,7 @@ function diffuserUnPas(): void {
   completPrevu ??= setTimeout(broadcast, COMPLET_MS)
   if (flux.size === 0) return
   const d = display.getState()
-  const placeId = d.frozen ? null : d.placeId
+  const placeId = lieuDuTelephone(d)
   const pionsTel = pionsVusAuTelephone(placeId)
   const appareils = chasse.lecteurTelephones()
   for (const liste of flux.values()) {
@@ -823,6 +883,7 @@ export function broadcast(): void {
   if (completPrevu) clearTimeout(completPrevu)
   completPrevu = null
   if (!isDbOpen()) return
+  revoirFouilles()
   /* Le carnet se lit une fois pour tous — et pour le MJ, même sans téléphone. */
   const carnetVu = carnetChasse.vu()
   const cle = JSON.stringify(carnetVu)
@@ -893,7 +954,7 @@ function etatJoueur(
 
   /* L'écran gelé fige aussi les téléphones : ce qu'ils montrent doit être ce
      que les joueurs ont sous les yeux, sinon l'application ment. */
-  const placeId = d.frozen ? null : d.placeId
+  const placeId = lieuDuTelephone(d)
   /* Le téléphone est un écran de joueur : il ne reçoit que les pions vus. */
   const pionsTel = pionsVusAuTelephone(placeId)
 
@@ -1066,13 +1127,19 @@ function etatJoueur(
        chacun y pioche. Fermés, ils n'existent pas pour le téléphone. */
     inventaires: perso
       ? inventairesDe(perso.id)
-          .map((i) => ({ id: i.id, nom: i.nom, pres: i.meubleId != null, contenu: objets.contenuInventaire(i.id).map(avecImage) }))
+          .map((i) => ({ id: i.id, nom: i.nom, pres: i.meubleId != null, fouille: i.aFouiller, contenu: objets.contenuInventaire(i.id).map(avecImage) }))
       : [],
+    /* Les meubles qu'il peut demander à fouiller : leur nom, jamais ce qu'ils cachent. */
+    fouilles: perso ? fouille.pour(perso.id) : [],
     connus: perso ? objetsConnus(perso.id) : [],
     emplacements: EMPLACEMENTS_OBJET.map((e) => ({ cle: e.cle, nom: e.nom })),
 
     /* Le lieu et les pions ne sortent que si l'écran n'est pas gelé. */
     gele: d.frozen,
+    /* Le voile noir : le plan quitte aussi les téléphones, jusqu'à ce que la table le retrouve. */
+    voile: sousLeVoile(d),
+    /* Les pions ne répondent plus aux téléphones : le MJ a demandé une pause. */
+    pionsEnPause: d.pionsEnPause,
     /* Plein jour : le téléphone montre la carte entière, sans ombre. */
     jour: d.vision === 'jour',
     lieu: placeId != null ? lieuVu(placeId) : null,
@@ -1318,6 +1385,7 @@ function router(req: IncomingMessage, res: ServerResponse): void {
     if (chemin === '/api/heure') return json(res, 200, { t: Date.now() })
     if (chemin === '/api/pion') return void lireJson(req, res, (b) => pion(res, url, b))
     if (chemin === '/api/porte') return void lireJson(req, res, (b) => basculerPorte(res, url, b))
+    if (chemin === '/api/fouiller') return void lireJson(req, res, (b) => demanderFouille(res, url, b))
     if (chemin === '/api/passage') return void lireJson(req, res, (b) => repondrePassage(res, url, b))
     if (chemin === '/api/ping') return void lireJson(req, res, (b) => ping(res, url, b))
     if (chemin === '/api/couleur') return void lireJson(req, res, (b) => couleur(res, url, b))
@@ -2395,12 +2463,13 @@ function calque(res: ServerResponse, url: URL): void {
   const ap = exige(res, url, true)
   if (!ap) return
   const d = display.getState()
-  if (d.frozen || d.placeId == null) return json(res, 200, null)
-  const cal = calqueDe(d.placeId)
+  const placeId = lieuDuTelephone(d)
+  if (placeId == null) return json(res, 200, null)
+  const cal = calqueDe(placeId)
   /* Le nom d'une porte est une note du MJ (« Porte de la crypte ») : il ne
      part pas vers le téléphone, qui n'y verrait qu'une porte. */
   json(res, 200, {
-    placeId: d.placeId,
+    placeId,
     ...cal,
     /* Un mur à abattre encore debout n'est qu'un mur : le téléphone n'en
        saura rien (fermé, il arrête tout, comme le mur sans lui). Abattu, il
@@ -2439,6 +2508,8 @@ function pion(res: ServerResponse, url: URL, corps: any): void {
 
   const d = display.getState()
   if (d.frozen) return json(res, 409, { erreur: 'gele' })
+  if (sousLeVoile(d)) return json(res, 409, { erreur: 'L’écran est noir : attends un instant.' })
+  if (d.pionsEnPause) return json(res, 409, { erreur: EN_PAUSE })
   if (d.placeId == null) return json(res, 409, { erreur: 'Aucun lieu à l’écran.' })
 
   const mien = listPionsVus(d.placeId).find((p) => p.characterId === perso.id)
@@ -2571,6 +2642,7 @@ function ping(res: ServerResponse, url: URL, corps: any): void {
 
   const d = display.getState()
   if (d.frozen) return json(res, 409, { erreur: 'gele' })
+  if (sousLeVoile(d)) return json(res, 409, { erreur: 'L’écran est noir : attends un instant.' })
 
   const x = Number(corps.x)
   const y = Number(corps.y)

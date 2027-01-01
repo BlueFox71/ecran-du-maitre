@@ -225,7 +225,7 @@ describe('le catalogue des objets : thème, famille, rayon', () => {
     expect(filtrerObjets(assets, { recherche: 'plafon' }).length).toBe(2)
   })
 
-  it('le pack livré : chaque objet a sa place, dans une famille, un rayon et un thème connus', () => {
+  it('le pack livré : chaque objet a sa place, dans une famille et un rayon connus, et un thème connu s’il en a un', () => {
     const racine = join(__dirname, '../../resources/construction')
     const pack = lireCatalogue(readFileSync(join(racine, 'catalogue.json'), 'utf8'), 'pack').filter(
       (a) => a.type === 'objet'
@@ -233,10 +233,11 @@ describe('le catalogue des objets : thème, famille, rayon', () => {
     const r = JSON.parse(readFileSync(join(racine, 'rangement.json'), 'utf8'))
     const sansPlace = pack.filter((a) => !r.objets[a.id.replace(/^pack:/, '')]).map((a) => a.id)
     expect(sansPlace).toEqual([])
-    const horsCadre = Object.entries(r.objets as Record<string, { theme: string; famille: string; rayon: string }>)
+    const horsCadre = Object.entries(r.objets as Record<string, { theme?: string; famille: string; rayon: string }>)
       .filter(
         ([, v]) =>
-          !THEMES.includes(v.theme) || !FAMILLES.find((f) => f.famille === v.famille)?.rayons.includes(v.rayon)
+          /* Sans thème, exprès : il va avec tous les décors (les flaques). */
+          (v.theme !== undefined && !THEMES.includes(v.theme)) || !FAMILLES.find((f) => f.famille === v.famille)?.rayons.includes(v.rayon)
       )
       .map(([k]) => k)
     expect(horsCadre).toEqual([])

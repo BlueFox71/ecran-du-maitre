@@ -8,9 +8,10 @@ import { getPlace } from './db/repos/places'
 import { getSon } from './db/repos/sons'
 import { dansLeLieu, planDe } from './db/repos/echelle'
 import { mediaUrl } from './vault'
-import { readdirSync } from 'node:fs'
-import { campaignRoot } from './library'
-import { groupesDePhotos, musiquesDuDossier } from '@shared/photosDecompte'
+// EN COMMENTAIRE — décompte de minuit (Nouvel An)
+// import { readdirSync } from 'node:fs'
+// import { campaignRoot } from './library'
+// import { groupesDePhotos, musiquesDuDossier } from '@shared/photosDecompte'
 import { COLLAGE_CELLS, ENCART_NEUF, jaugeSanite } from '@shared/types'
 import type { FenetreChasse } from '@shared/parole'
 import type {
@@ -48,15 +49,17 @@ const state: DisplayState = {
   fondVoile: 'noir',
   calqueRev: 0,
   pionLabels: true,
+  pionsEnPause: false,
   horloge: { on: false, secondes: false },
-  nouvelAn: {
-    on: true,
-    essai: null,
-    ferme: null,
-    photos: [],
-    musiques: { decompte: null, minuit: null, apres: null },
-    finMinuit: null
-  },
+  // EN COMMENTAIRE — décompte de minuit (Nouvel An)
+  // nouvelAn: {
+    // on: true,
+    // essai: null,
+    // ferme: null,
+    // photos: [],
+    // musiques: { decompte: null, minuit: null, apres: null },
+    // finMinuit: null
+  // },
   vision: 'regards',
   pionPv: false,
   encart: ENCART_NEUF,
@@ -493,6 +496,13 @@ export function setPionLabels(on: boolean): DisplayState {
   return state
 }
 
+/** Arrêter, ou rendre, les déplacements des joueurs depuis leurs téléphones. */
+export function setPionsEnPause(on: boolean): DisplayState {
+  state.pionsEnPause = on
+  broadcast()
+  return state
+}
+
 /** Le fond du voile noir, tel que la campagne le règle. */
 export function setFondVoile(fond: DisplayState['fondVoile']): DisplayState {
   state.fondVoile = fond
@@ -507,49 +517,50 @@ export function setHorloge(patch: Partial<DisplayState['horloge']>): DisplayStat
   return state
 }
 
-type DossierDuDecompte = Pick<DisplayState['nouvelAn'], 'photos' | 'musiques'>
-const DOSSIER_VIDE: DossierDuDecompte = { photos: [], musiques: { decompte: null, minuit: null, apres: null } }
+// EN COMMENTAIRE — décompte de minuit (Nouvel An)
+// type DossierDuDecompte = Pick<DisplayState['nouvelAn'], 'photos' | 'musiques'>
+// const DOSSIER_VIDE: DossierDuDecompte = { photos: [], musiques: { decompte: null, minuit: null, apres: null } }
 
-/**
- * Le dossier « Décompte » à la racine de la campagne : ses photos rangées par
- * numéro, ses deux musiques (`photosDecompte.ts`). Pas de dossier, rien.
- */
-function lireDossierDuDecompte(): DossierDuDecompte {
-  const racine = campaignRoot()
-  if (!racine) return DOSSIER_VIDE
-  try {
-    const dossier = readdirSync(racine, { withFileTypes: true }).find(
-      (e) => e.isDirectory() && e.name.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase() === 'decompte'
-    )
-    if (!dossier) return DOSSIER_VIDE
-    const noms = readdirSync(join(racine, dossier.name))
-    const url = (nom: string | null): string | null => (nom ? mediaUrl(`${dossier.name}/${nom}`) : null)
-    const musiques = musiquesDuDossier(noms)
-    return {
-      photos: groupesDePhotos(noms).map((g) => g.map((nom) => url(nom)!)),
-      musiques: { decompte: url(musiques.decompte), minuit: url(musiques.minuit), apres: url(musiques.apres) }
-    }
-  } catch {
-    return DOSSIER_VIDE
-  }
-}
+// /**
+ // * Le dossier « Décompte » à la racine de la campagne : ses photos rangées par
+ // * numéro, ses deux musiques (`photosDecompte.ts`). Pas de dossier, rien.
+ // */
+// function lireDossierDuDecompte(): DossierDuDecompte {
+  // const racine = campaignRoot()
+  // if (!racine) return DOSSIER_VIDE
+  // try {
+    // const dossier = readdirSync(racine, { withFileTypes: true }).find(
+      // (e) => e.isDirectory() && e.name.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase() === 'decompte'
+    // )
+    // if (!dossier) return DOSSIER_VIDE
+    // const noms = readdirSync(join(racine, dossier.name))
+    // const url = (nom: string | null): string | null => (nom ? mediaUrl(`${dossier.name}/${nom}`) : null)
+    // const musiques = musiquesDuDossier(noms)
+    // return {
+      // photos: groupesDePhotos(noms).map((g) => g.map((nom) => url(nom)!)),
+      // musiques: { decompte: url(musiques.decompte), minuit: url(musiques.minuit), apres: url(musiques.apres) }
+    // }
+  // } catch {
+    // return DOSSIER_VIDE
+  // }
+// }
 
-/** Relit le dossier du décompte : à l'ouverture de la campagne. */
-export function relireDossierDuDecompte(): void {
-  state.nouvelAn = { ...state.nouvelAn, ...lireDossierDuDecompte() }
-  broadcast()
-}
+// /** Relit le dossier du décompte : à l'ouverture de la campagne. */
+// export function relireDossierDuDecompte(): void {
+  // state.nouvelAn = { ...state.nouvelAn, ...lireDossierDuDecompte() }
+  // broadcast()
+// }
 
-/** Le décompte du Nouvel An : la case, l'essai, la « Bonne année » fermée. */
-export function setNouvelAn(
-  patch: Partial<Omit<DisplayState['nouvelAn'], keyof DossierDuDecompte>>
-): DisplayState {
-  state.nouvelAn = { ...state.nouvelAn, ...patch }
-  /* Un essai relit le dossier : une photo ajoutée se voit sans relancer. */
-  if (patch.essai != null) state.nouvelAn = { ...state.nouvelAn, ...lireDossierDuDecompte() }
-  broadcast()
-  return state
-}
+// /** Le décompte du Nouvel An : la case, l'essai, la « Bonne année » fermée. */
+// export function setNouvelAn(
+  // patch: Partial<Omit<DisplayState['nouvelAn'], keyof DossierDuDecompte>>
+// ): DisplayState {
+  // state.nouvelAn = { ...state.nouvelAn, ...patch }
+  // /* Un essai relit le dossier : une photo ajoutée se voit sans relancer. */
+  // if (patch.essai != null) state.nouvelAn = { ...state.nouvelAn, ...lireDossierDuDecompte() }
+  // broadcast()
+  // return state
+// }
 
 export function setPionPv(on: boolean): DisplayState {
   state.pionPv = on

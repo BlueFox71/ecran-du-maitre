@@ -39,7 +39,6 @@ import { MotsSecrets } from '../components/MotsSecrets'
 import { CarnetsJoueurs } from '../components/CarnetsJoueurs'
 import { AmbianceDirect } from '../components/ConsoleDirect'
 import { BoutonAttente } from '../components/Attente'
-import { BoutonJetMj } from '../components/JetMj'
 import { Galerie } from '../components/Galerie'
 import {
   BoutonTextes,
@@ -66,6 +65,8 @@ import type { UiItem } from '../../../../preload/index'
 import {
   IconCheck,
   IconDie,
+  IconLecture,
+  IconPause,
   IconVerrou,
   IconClose,
   IconDoc,
@@ -549,6 +550,14 @@ export function Pupitre(): JSX.Element {
     if (!itemId && !charId) return
     if (editPlaceId == null) {
       s.toast('Choisis d’abord le lieu où se tient la scène', true)
+      return
+    }
+    /* Déjà sur ce plan : son pion y va, tel qu'il est — caché ou montré, même
+       taille, même aplomb. Rien ne se repose ni ne s'ouvre. */
+    const dejaLa = charId ? edit.pions.find((p) => p.characterId === Number(charId)) : undefined
+    if (dejaLa) {
+      await window.jdr.pions.move(dejaLa.id, x, y)
+      await refreshEdit()
       return
     }
     if (charId) {
@@ -1610,8 +1619,9 @@ export function Pupitre(): JSX.Element {
                   fondVoile={display?.fondVoile}
                   fondAutour={editPlaceId != null}
                   horloge={display?.horloge}
-                  nouvelAn={display?.nouvelAn}
-                  onFermerVoeux={(cible) => void window.jdr.display.nouvelAn({ ferme: cible })}
+                  // EN COMMENTAIRE — décompte de minuit (Nouvel An)
+                  // nouvelAn={display?.nouvelAn}
+                  // onFermerVoeux={(cible) => void window.jdr.display.nouvelAn({ ferme: cible })}
                   joueurs={display?.joueurs}
                   encart={display?.encart}
                   onMoveEncart={(x, y) => void window.jdr.display.encart({ x, y })}
@@ -1678,11 +1688,30 @@ export function Pupitre(): JSX.Element {
                     souris : le MJ garde la main sur la carte dessous. */}
                 {s.apercuChasse ? (
                   <div className="pu-fenetre-chasse apercu">
-                    <span className="pu-apercu-badge">Aperçu — les joueurs ne le voient pas</span>
+                    <span className="pu-apercu-badge">
+                      Aperçu — les joueurs ne le voient pas
+                      <button onClick={() => s.setApercuChasse(null)} title="Fermer l’aperçu">
+                        <IconClose />
+                        Fermer
+                      </button>
+                    </span>
                     <FenetreChasseVue f={s.apercuChasse} />
                   </div>
                 ) : display?.fenetreChasse ? (
                   <div className="pu-fenetre-chasse">
+                    <span className="pu-apercu-badge">
+                      <button
+                        onClick={() =>
+                          void (display.fenetreChasse?.sorte === 'tarot'
+                            ? window.jdr.parole.retirerTarot()
+                            : window.jdr.parole.montrer(null))
+                        }
+                        title="Retirer la fenêtre de la table"
+                      >
+                        <IconClose />
+                        Retirer de la table
+                      </button>
+                    </span>
                     <FenetreChasseVue f={display.fenetreChasse} />
                   </div>
                 ) : null}
@@ -1795,8 +1824,6 @@ export function Pupitre(): JSX.Element {
               <span className="pu-outils-sep" />
               {/* Avant la partie : l'écran qu'on laisse pendant qu'ils s'installent. */}
               <BoutonAttente petit />
-              {/* Un dé pour le MJ seul : jamais à l'écran, hors statistiques. */}
-              <BoutonJetMj />
             </div>
           </div>
 
@@ -1813,6 +1840,21 @@ export function Pupitre(): JSX.Element {
           ) : null}
           <div className="tray pu-tray">
             <span className="eyebrow">Pions</span>
+            {/* En tête, et allumé : une pause oubliée laisserait les joueurs sans pion. */}
+            <button
+              type="button"
+              className={`btn btn-sm pu-pause-pions${display?.pionsEnPause ? ' btn-on' : ''}`}
+              aria-pressed={!!display?.pionsEnPause}
+              title={
+                display?.pionsEnPause
+                  ? 'Les joueurs ne peuvent plus bouger leur pion — cliquer pour leur rendre la main'
+                  : 'Empêcher les joueurs de bouger leur pion depuis leur téléphone ; toi, tu les déplaces toujours'
+              }
+              onClick={() => void window.jdr.display.pionsEnPause(!display?.pionsEnPause)}
+            >
+              {display?.pionsEnPause ? <IconLecture /> : <IconPause />}
+              {display?.pionsEnPause ? 'Reprendre les déplacements' : 'Pause déplacements'}
+            </button>
             <div className="tray-pions">
               {reservePions.map((c) => {
                 const placed = placedChars.has(c.id)
@@ -1828,7 +1870,7 @@ export function Pupitre(): JSX.Element {
                       }${
                         photo ? ' photo' : ''
                       }`}
-                      draggable={!placed}
+                      draggable
                       onDragStart={(e) => {
                         e.dataTransfer.setData('text/pion-char', String(c.id))
                         e.dataTransfer.effectAllowed = 'copy'
@@ -1844,7 +1886,7 @@ export function Pupitre(): JSX.Element {
                       }}
                       title={
                         placed
-                          ? `${c.name} — déjà sur la table`
+                          ? `${c.name} — déjà sur le plan ; le glisser ailleurs l’y déplace`
                           : parti
                             ? `${c.name} — actuellement à ${parti.lieu} ; le poser ici l’y fera quitter`
                             : photo

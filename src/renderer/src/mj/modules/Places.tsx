@@ -80,10 +80,11 @@ import {
   type PointMur,
   type Zone
 } from '@shared/types'
-import { CAP, DIRECTIONS, faireUnPas, voiesOuvertes, type Direction, type PortePx, type Terrain } from '@shared/fleches'
+import { CAP, DIRECTIONS, faireUnPas, marcherLibrement, voiesOuvertes, type Direction, type PortePx, type Terrain } from '@shared/fleches'
 import { bordsOuverture } from '@shared/ouvertures'
 import { creerGlisseur } from '../../shared/glisser'
 import { RosesFleches } from '../../shared/RosesFleches'
+import { useMarcheLibre } from '../../shared/marcheLibre'
 import { boiteDe, centreDe, dansForme, pointInterieur, type Forme } from '@shared/pieces'
 import { barrieres, carreDAngle, mettreDEquerre, RAYON_PION, type Pt } from '@shared/murs'
 import { BoutonEquerre } from '../components/BoutonEquerre'
@@ -2753,6 +2754,24 @@ function FicheLieu({
     capApercu.current = r.cap
     glisseApercu.aller({ x: q.x * w, y: q.y * h }, r.pose)
   }
+  /* Le déplacement libre de l'aperçu et de l'essai : le pion marche tant qu'on pousse. */
+  const libreApercu = useMarcheLibre((v, dt) => {
+    glisseApercu.arreter()
+    const { w, h } = terrainRef.current.cadre
+    const q = poseApercuRef.current
+    const r = marcherLibrement(terrainRef.current, { x: q.x * w, y: q.y * h }, v, dt)
+    capApercu.current = r.cap
+    setPoseApercu({ x: r.pose.x / w, y: r.pose.y / h, cap: r.cap })
+  })
+  const libreEssai = useMarcheLibre((v, dt) => {
+    const e = essaiRef.current
+    if (!e) return
+    glisseEssai.arreter()
+    const { w, h } = terrainRef.current.cadre
+    const r = marcherLibrement(terrainRef.current, { x: e.x * w, y: e.y * h }, v, dt)
+    capEssai.current = (r.cap + 360) % 360
+    poserEssai.current({ ...e, x: r.pose.x / w, y: r.pose.y / h, cap: capEssai.current })
+  })
   const tournerApercu = (d: Direction): void => {
     capApercu.current = CAP[d]
     setPoseApercu((q) => ({ ...q, cap: CAP[d] }))
@@ -4117,16 +4136,17 @@ function FicheLieu({
               essaiEnPlus={
                 mu.essai ? (
                   <div className="fl-bloc">
-                    <span className="eyebrow">Flèches</span>
+                    <span className="eyebrow">Pilote</span>
                     <RosesFleches
                       clavier
                       cap={mu.essai.cap}
                       fermees={fermeesEssai}
                       onPas={pasEssai}
+                      onPousser={libreEssai}
                       onTourner={tournerEssai}
                     />
                     <p className="note">
-                      Un appui, un pas : le pion d’essai marche comme celui d’un joueur sur son téléphone, et les murs le retiennent.
+                      Aux flèches, un appui fait un pas ; en libre, il marche tant que tu pousses. Le pion d’essai marche comme celui d’un joueur sur son téléphone, et les murs le retiennent.
                     </p>
                     <div className="murs-rangee">
                       <button
@@ -4234,6 +4254,7 @@ function FicheLieu({
                   cap={poseApercu.cap}
                   fermees={fermeesApercu}
                   onPas={pasApercu}
+                  onPousser={libreApercu}
                   onTourner={tournerApercu}
                 />
               ) : null}
@@ -5242,6 +5263,7 @@ function VoletEchelle({
   cap,
   fermees,
   onPas,
+  onPousser,
   onTourner
 }: {
   ech: EchellePlan
@@ -5256,6 +5278,7 @@ function VoletEchelle({
   cap: number
   fermees: Partial<Record<Direction, boolean>>
   onPas: (d: Direction) => void
+  onPousser: (pousse: Pt) => void
   onTourner: (d: Direction) => void
 }): JSX.Element {
   const inconnue = ech.metres === null
@@ -5367,9 +5390,9 @@ function VoletEchelle({
         </div>
         {apercu ? (
           <>
-            <RosesFleches clavier cap={cap} fermees={fermees} onPas={onPas} onTourner={onTourner} />
+            <RosesFleches clavier cap={cap} fermees={fermees} onPas={onPas} onPousser={onPousser} onTourner={onTourner} />
             <p className="note">
-              Un appui, un pas : le pion du MJ marche comme celui d’un joueur sur son téléphone, et les murs le retiennent.
+              Aux flèches, un appui fait un pas ; en libre, il marche tant que tu pousses. Le pion du MJ marche comme celui d’un joueur sur son téléphone, et les murs le retiennent.
             </p>
           </>
         ) : null}

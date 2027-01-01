@@ -104,7 +104,8 @@ export function Monitor(): JSX.Element {
             /* Gelé, on n'a plus le calque qui le dirait : les joueurs, eux, gardent leur fond. */
             fondAutour={frozen ? surCarte && display?.placeId != null : undefined}
             horloge={display?.horloge}
-            nouvelAn={display?.nouvelAn}
+            // EN COMMENTAIRE — décompte de minuit (Nouvel An)
+            // nouvelAn={display?.nouvelAn}
             joueurs={display?.joueurs}
             encart={display?.encart}
             fenetres={display?.fenetres}

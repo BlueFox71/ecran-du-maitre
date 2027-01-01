@@ -83,6 +83,7 @@ import type {
   CalqueBrouillard,
   Lumiere,
   NatureOuverture,
+  DemandeFouille,
   DemandePorte,
   Ouverture,
   Place,
@@ -164,6 +165,8 @@ const api = {
   app: {
     /** Ouvre le panneau d'émojis du système ; il écrit dans le champ qui a la main. */
     emojis: () => call<void>('app:emojis'),
+    /** Depuis combien de secondes personne n'a touché la souris ni le clavier du PC. */
+    inactif: () => call<number>('app:inactif'),
     /** Le portrait du MJ pris dans l'explorateur, copié dans la campagne ; null si on renonce. */
     portraitMj: () => call<string | null>('profil:portraitMj'),
     info: () =>
@@ -580,6 +583,9 @@ const api = {
     /** Un pas aux flèches, calculé au poste. Rend la pose en fractions d'écran. */
     pas: (id: number, d: Direction, traverse: boolean) =>
       call<{ x: number; y: number; rotation: number } | null>('pions:pas', id, d, traverse),
+    /** Un battement de déplacement libre, `dt` en secondes : le poste avance le pion. */
+    libre: (id: number, pousse: { x: number; y: number }, dt: number, traverse: boolean) =>
+      call<void>('pions:libre', id, pousse, dt, traverse),
     /** Les flèches libres d'où le pion se tient. */
     voies: (id: number, traverse: boolean) =>
       call<Record<Direction, boolean> | null>('pions:voies', id, traverse),
@@ -905,7 +911,7 @@ const api = {
     /** Le renommer, ou l'ouvrir et le fermer aux téléphones. */
     inventaireUpdate: (
       id: number,
-      patch: { nom?: string; ouvert?: boolean; enPochette?: boolean; meubleId?: string | null }
+      patch: { nom?: string; ouvert?: boolean; enPochette?: boolean; meubleId?: string | null; aFouiller?: boolean }
     ) =>
       call<Inventaire | null>('objets:inventaireUpdate', id, patch),
     /** Le supprimer : son contenu retourne à la réserve. */
@@ -1308,6 +1314,15 @@ const api = {
       ipcRenderer.on('mobile:nudge', h)
       return () => void ipcRenderer.removeListener('mobile:nudge', h)
     },
+    /** Les joueurs qui demandent à fouiller un meuble, et la réponse du MJ. */
+    fouilles: () => call<DemandeFouille[]>('mobile:fouilles'),
+    repondreFouille: (characterId: number, inventaireId: number, oui: boolean) =>
+      call<void>('mobile:repondreFouille', characterId, inventaireId, oui),
+    onFouilles: (cb: (d: DemandeFouille[]) => void) => {
+      const h = (_: unknown, d: DemandeFouille[]): void => cb(d)
+      ipcRenderer.on('mobile:fouilles', h)
+      return () => void ipcRenderer.removeListener('mobile:fouilles', h)
+    },
     /** Les pions arrivés devant une porte fermée, qui attendent la réponse du MJ. */
     portes: () => call<DemandePorte[]>('mobile:portes'),
     repondrePorte: (playerId: number, ouvrir: boolean) =>
@@ -1533,19 +1548,22 @@ const api = {
     /** Retire la présentation d'un joueur et rend l'écran d'avant. */
     arreterPresentation: () => call<DisplayState>('display:arreterPresentation'),
     freeze: (on: boolean) => call<DisplayState>('display:freeze', on),
+    /** Arrêter, ou rendre, les déplacements des joueurs depuis leurs téléphones. */
+    pionsEnPause: (on: boolean) => call<DisplayState>('display:pionsEnPause', on),
     pionLabels: (on: boolean) => call<DisplayState>('display:pionLabels', on),
     /** Ombre des regards, ou plein jour, sur l'écran des joueurs et les téléphones. */
     vision: (v: 'regards' | 'jour') => call<DisplayState>('display:vision', v),
     pionPv: (on: boolean) => call<DisplayState>('display:pionPv', on),
-    /** Le décompte du Nouvel An : la case, un essai accéléré, fermer la « Bonne année ». */
-    nouvelAn: (patch: {
-      on?: boolean
-      essai?: number | null
-      ferme?: number | null
-      /** La fenêtre du MJ dit quand se tait la musique de minuit. */
-      finMinuit?: { cible: number; a: number } | null
-    }) =>
-      call<DisplayState>('display:nouvelAn', patch),
+    // EN COMMENTAIRE — décompte de minuit (Nouvel An)
+    // /** Le décompte du Nouvel An : la case, un essai accéléré, fermer la « Bonne année ». */
+    // nouvelAn: (patch: {
+      // on?: boolean
+      // essai?: number | null
+      // ferme?: number | null
+      // /** La fenêtre du MJ dit quand se tait la musique de minuit. */
+      // finMinuit?: { cible: number; a: number } | null
+    // }) =>
+      // call<DisplayState>('display:nouvelAn', patch),
     /** L'heure en haut à droite de l'écran des joueurs, avec ou sans les secondes. */
     horloge: (patch: { on?: boolean; secondes?: boolean }) =>
       call<DisplayState>('display:horloge', patch),

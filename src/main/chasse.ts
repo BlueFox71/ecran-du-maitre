@@ -512,18 +512,27 @@ export function voisinsDe(characterId: number, ctx: ContexteChasse = contexte())
   return [...new Set(pres.map((q) => q.characterId!))]
 }
 
-/**
- * Le pion du joueur est-il à côté de ce meuble (le camion garé) ? On mesure
- * jusqu'à son **bord**, pas son centre : un camion est long. Un mur entre les
- * deux l'en empêche, pas le contour du meuble lui-même.
- */
+/** Le pion du joueur est-il à côté de ce meuble (le camion garé) ? */
 export function presDuMeuble(characterId: number, meubleId: string, ctx: ContexteChasse = contexte()): boolean {
+  return distanceDuMeuble(characterId, meubleId, ctx) != null
+}
+
+/**
+ * À combien de mètres de ce meuble est le pion du joueur ; `null` : trop loin
+ * pour y toucher, ou un mur les sépare. On mesure jusqu'à son **bord**, pas son
+ * centre : un camion est long. Le contour du meuble lui-même n'est pas un mur.
+ */
+export function distanceDuMeuble(
+  characterId: number,
+  meubleId: string,
+  ctx: ContexteChasse = contexte()
+): number | null {
   const p = pionDe(characterId, ctx.pions)
-  if (!p) return false
+  if (!p) return null
   const g = ctx.plan(p.placeId)
   const c = g.construction
   const o = c?.objets.find((x) => x.id === meubleId)
-  if (!c || !o) return false
+  if (!c || !o) return null
   const q = ouEstLePion(p, g)
   /* Le pion, en cases, dans le repère du meuble (avant sa rotation). */
   const a = (o.angle * Math.PI) / 180
@@ -534,10 +543,10 @@ export function presDuMeuble(characterId: number, meubleId: string, ctx: Context
   const bx = Math.max(-o.l / 2, Math.min(o.l / 2, lx))
   const by = Math.max(-o.h / 2, Math.min(o.h / 2, ly))
   const m = Math.hypot(lx - bx, ly - by) * c.metresParCase
-  if (m > PORTEE_INVENTAIRE_M) return false
+  if (m > PORTEE_INVENTAIRE_M) return null
   /* On s'arrête 30 cm avant le bord : le meuble bloque le pas, il ne se cache
      pas lui-même. Tout contre, ou dedans : rien ne peut les séparer. */
-  if (m <= 0.3) return true
+  if (m <= 0.3) return m
   const k = 0.3 / m
   const vx = bx + (lx - bx) * k
   const vy = by + (ly - by) * k
@@ -546,7 +555,7 @@ export function presDuMeuble(characterId: number, meubleId: string, ctx: Context
     y: ((o.y + vx * Math.sin(a) + vy * Math.cos(a)) / c.hauteur) * g.h
   }
   const pion = { x: q.x * g.w, y: q.y * g.h }
-  return !g.mursBras.some((x) => seCroisent(pion, bord, x.a, x.b))
+  return g.mursBras.some((x) => seCroisent(pion, bord, x.a, x.b)) ? null : m
 }
 
 /** Une campagne qu'on ferme emporte ses contrôles : les numéros d'exemplaire ne valent que pour elle. */

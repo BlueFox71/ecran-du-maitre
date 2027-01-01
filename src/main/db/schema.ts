@@ -2480,5 +2480,13 @@ export const MIGRATIONS: Migration[] = [
      */
     id: 124,
     sql: `ALTER TABLE pochette ADD COLUMN par_defaut INTEGER NOT NULL DEFAULT 0;`
+  },
+  {
+    /*
+     * Un meuble à fouiller : un inventaire relié au plan, que les joueurs
+     * demandent à fouiller. Fermé, il attend ; `ouvert`, le MJ a dit oui.
+     */
+    id: 125,
+    sql: `ALTER TABLE inventaire ADD COLUMN a_fouiller INTEGER NOT NULL DEFAULT 0;`
   }
 ]

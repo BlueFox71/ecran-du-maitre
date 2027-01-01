@@ -24,11 +24,14 @@ import {
   caseDeLaTouche
 } from '../chasse/spiritisme'
 import { texteTemperature } from '../chasse/temperature'
+import { useGrimoire } from '../chasse/grimoire'
+import { IconAlerte } from './Icons'
 import { imageOutil } from '../../shared/outilsChasse'
 import { VuePlanche, plancheBouge } from '../../shared/chasse/Vues'
 import { useMaintenant } from '../../shared/chasse/temps'
 import { FenetreChasseVue } from '../../shared/chasse/FenetreChasse'
-import { estMesureur, seRegleAllume, type AppareilChasse } from '@shared/chasse'
+import { outilSansEntite, type OutilIndice } from '@shared/carnetChasse'
+import { estMesureur, seRegleAllume, type AppareilChasse, type OutilChasse } from '@shared/chasse'
 import {
   REGLAGES_VOIX,
   type FenetreChasse,
@@ -69,6 +72,25 @@ function horsJeu(a: AppareilChasse): string | null {
   if (a.ou === 'ailleurs') return `Personne ne ${elle ? 'la' : 'le'} tient.`
   if (a.outil === 'spiritbox' && !a.allume) return 'Elle est éteinte.'
   return null
+}
+
+/** Le nom de chaque outil dans le carnet. */
+const INDICE_DE: Record<OutilChasse, OutilIndice> = {
+  emf: 'emf',
+  thermometre: 'thermometre',
+  spiritbox: 'spirit',
+  livre: 'livre',
+  planche: 'planche'
+}
+
+/** Aucune entité de la séance ne répond par cet outil : à voir même replié, avant de le faire marcher. */
+function SansEntite(): JSX.Element {
+  return (
+    <p className="ap-sans-entite" role="alert">
+      <IconAlerte />
+      Aucune entité concernée
+    </p>
+  )
 }
 
 /** Écrire la parole d'une fiche, puis relire les objets. */
@@ -342,6 +364,14 @@ function Livre({ o, bloque, apercuIci }: { o: Objet; bloque: string | null; aper
     if (!apercuIci) setApercu(apercu)
   }, [vu, main, pages, apercuIci])
   useEffect(() => () => setApercu(null), [])
+  /* Fermé depuis la scène : « Voir » se relâche ici aussi. */
+  useEffect(
+    () =>
+      useStore.subscribe((s, avant) => {
+        if (avant.apercuChasse && !s.apercuChasse) setVu(null)
+      }),
+    []
+  )
 
   const voir = async (t: TextePrepare): Promise<void> => {
     if (vu?.id === t.id) return setVu(null)
@@ -434,11 +464,14 @@ function Appareil({
   a,
   o,
   ou,
+  sansEntite,
   apercuIci
 }: {
   a: AppareilChasse
   o: Objet | undefined
   ou: string
+  /** Aucune entité choisie pour la séance ne le concerne. */
+  sansEntite: boolean
   apercuIci: boolean
 }): JSX.Element {
   const [ouvert, basculer] = useDeplie(a.placementId)
@@ -474,6 +507,7 @@ function Appareil({
           </span>
         ) : null}
       </header>
+      {sansEntite ? <SansEntite /> : null}
       {!ouvert ? null : estMesureur(a.outil) ? (
         <div className="ap-corps">
           {a.controle ? <Curseur a={a} /> : null}
@@ -505,7 +539,7 @@ function Appareil({
 }
 
 /** Le tarot : la carte qu'un joueur a tirée, et l'un de ses textes, à la table. */
-function Tarot(): JSX.Element {
+function Tarot({ sansEntite }: { sansEntite: boolean }): JSX.Element {
   const [carte, setCarte] = useState<string | null>(null)
   const [textes, setTextes] = useState<TexteTarot[]>([])
   const [saisie, setSaisie] = useState('')
@@ -541,6 +575,7 @@ function Tarot(): JSX.Element {
           </button>
         ) : null}
       </header>
+      {sansEntite ? <SansEntite /> : null}
       {ouvert ? (
       <>
       <div className="ap-arcanes">
@@ -662,6 +697,8 @@ export function AppareilsDuParavent({ apercuIci = false }: { apercuIci?: boolean
   const objets = useStore((s) => s.objets)
   const characters = useStore((s) => s.characters)
   const places = useStore((s) => s.places)
+  const [{ elements, grimoire }] = useGrimoire()
+  const sansEntite = (outil: OutilIndice): boolean => outilSansEntite(elements, grimoire, outil)
   const ou = (a: AppareilChasse): string => {
     const qui = characters.find((c) => c.id === a.characterId)?.name ?? '?'
     if (a.dansLeSac) return `dans le sac de ${qui}`
@@ -683,11 +720,12 @@ export function AppareilsDuParavent({ apercuIci = false }: { apercuIci?: boolean
             a={a}
             o={objets.find((x) => x.id === a.objetId)}
             ou={ou(a)}
+            sansEntite={sansEntite(INDICE_DE[a.outil])}
             apercuIci={apercuIci}
           />
         ))
       )}
-      <Tarot />
+      <Tarot sansEntite={sansEntite('tarot')} />
     </section>
   )
 }

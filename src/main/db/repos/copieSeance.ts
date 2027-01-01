@@ -85,23 +85,25 @@ export function copierOnglet(ongletId: number, sid: number, c: Correspondance): 
 /**
  * Un inventaire, vide : son contenu, ce sont les exemplaires qu'on y range.
  * `enPochette: false` : la copie n'est pas passée à la pochette, quoi qu'il
- * en soit de l'original.
+ * en soit de l'original. `refermer` : un meuble déjà fouillé est de nouveau à
+ * fouiller — la séance se rejoue, elle ne se poursuit pas.
  */
 export function copierInventaire(
   invId: number,
   sid: number,
   c: Correspondance,
-  o: { enPochette: boolean }
+  o: { enPochette: boolean; refermer?: boolean }
 ): number {
   const deja = c.inventaires.get(invId)
   if (deja != null) return deja
   const src = getDb()
-    .prepare(`SELECT en_pochette AS p, pochette_onglet_id AS o FROM inventaire WHERE id = ?`)
-    .get(invId) as { p: number; o: number | null }
+    .prepare(`SELECT en_pochette AS p, pochette_onglet_id AS o, a_fouiller AS f, ouvert FROM inventaire WHERE id = ?`)
+    .get(invId) as { p: number; o: number | null; f: number; ouvert: number }
   const garde = o.enPochette && !!src.p
   const id = copierLigne('inventaire', invId, {
     session_id: sid,
     en_pochette: garde ? 1 : 0,
+    ouvert: src.f && o.refermer ? 0 : src.ouvert,
     pochette_onglet_id: garde && src.o != null ? copierOnglet(src.o, sid, c) : null
   })
   c.inventaires.set(invId, id)

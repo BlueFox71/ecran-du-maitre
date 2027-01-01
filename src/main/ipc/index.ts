@@ -1,4 +1,4 @@
-import { BrowserWindow, app, clipboard, dialog, ipcMain, nativeImage, shell } from 'electron'
+import { BrowserWindow, app, clipboard, dialog, ipcMain, nativeImage, powerMonitor, shell } from 'electron'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import { activeCampaignId, activeSessionId, dataRoot, getDb, isDbOpen } from '../db'
@@ -6,7 +6,7 @@ import * as lib from '../db/repos/library'
 import * as places from '../db/repos/places'
 import { meublesConstruits } from '../db/repos/construction'
 import * as echelle from '../db/repos/echelle'
-import { DIRECTIONS, faireUnPas, voiesOuvertes, type Direction } from '@shared/fleches'
+import { DIRECTIONS, faireUnPas, marcherLibrement, voiesOuvertes, type Direction } from '@shared/fleches'
 import { arreterVol, enVol } from '../pionsEnVol'
 import * as ouvertures from '../db/repos/ouvertures'
 import * as lumieres from '../db/repos/lumieres'
@@ -189,6 +189,8 @@ export function registerIpc(): void {
   /* Le panneau d'émojis du système (Windows + point) : il écrit dans le
      champ qui a la main, comme si on l'avait ouvert au clavier. */
   on('app:emojis', () => app.showEmojiPanel())
+  /* Secondes sans souris ni clavier, sur tout le PC et pas notre seule fenêtre. */
+  on('app:inactif', () => powerMonitor.getSystemIdleTime())
 
   /* La Spirit Box : les voix de Windows, et le texte du MJ prononcé en WAV
      (hors ligne). Pas de pas de Ctrl+Z : rien n'est écrit en base. */
@@ -853,7 +855,7 @@ export function registerIpc(): void {
   })
   on('objets:inventaireUpdate', (
     id: number,
-    patch: { nom?: string; ouvert?: boolean; enPochette?: boolean; meubleId?: string | null }
+    patch: { nom?: string; ouvert?: boolean; enPochette?: boolean; meubleId?: string | null; aFouiller?: boolean }
   ) =>
     remue(objets.updateInventaire(id, patch))
   )
@@ -1458,6 +1460,11 @@ export function registerIpc(): void {
   on('mobile:repondrePorte', (playerId: number, ouvrir: boolean) =>
     mobile.repondrePorte(playerId, !!ouvrir)
   )
+  /* « Fouiller le comptoir » : les demandes qui attendent, et la réponse. */
+  on('mobile:fouilles', () => mobile.demandesDeFouille())
+  on('mobile:repondreFouille', (characterId: number, inventaireId: number, oui: boolean) =>
+    mobile.repondreFouille(characterId, inventaireId, !!oui)
+  )
   on('mobile:revoke', (id: number) => {
     mobile.revokeDevice(id)
     return mobile.info()
@@ -1880,19 +1887,21 @@ export function registerIpc(): void {
   on('display:blackout', () => display.blackout())
   on('display:arreterPresentation', () => display.arreterPresentation())
   on('display:freeze', (on2: boolean) => display.setFrozen(on2))
+  on('display:pionsEnPause', (on2: boolean) => display.setPionsEnPause(on2 === true))
   on('display:pionLabels', (on2: boolean) => display.setPionLabels(on2))
   on('display:vision', (v: 'regards' | 'jour') => display.setVision(v))
   on('display:pionPv', (on2: boolean) => display.setPionPv(on2))
-  on(
-    'display:nouvelAn',
-    (patch: {
-      on?: boolean
-      essai?: number | null
-      ferme?: number | null
-      finMinuit?: { cible: number; a: number } | null
-    }) =>
-    display.setNouvelAn(patch)
-  )
+  // EN COMMENTAIRE — décompte de minuit (Nouvel An)
+  // on(
+    // 'display:nouvelAn',
+    // (patch: {
+      // on?: boolean
+      // essai?: number | null
+      // ferme?: number | null
+      // finMinuit?: { cible: number; a: number } | null
+    // }) =>
+    // display.setNouvelAn(patch)
+  // )
   on('display:horloge', (patch: { on?: boolean; secondes?: boolean }) => display.setHorloge(patch))
   on('display:encart', (patch: any) => display.setEncart(patch))
   on('display:fenetre', (itemId: number, grande?: boolean) =>
@@ -2026,6 +2035,23 @@ export function registerIpc(): void {
     enVol.set(id, { cible: { x: arrive.x, y: arrive.y }, timer: setInterval(battre, 50) })
     mobile.pendantUnPas(() => display.refreshPions())
     return { x: arrive.x, y: arrive.y, rotation: cap }
+  })
+  /* Un battement de déplacement libre : le MJ pousse le disque, le pion avance
+     de ce que le temps écoulé permet, et longe les murs qu'il touche. Rien ne
+     tourne ici entre deux battements : le disque lâché, le pion est arrêté. */
+  on('pions:libre', (id: number, pousse: { x: number; y: number }, dt: number, traverse: boolean) => {
+    if (![pousse?.x, pousse?.y, dt].every(Number.isFinite)) return
+    const p = pions.getPion(id)
+    if (!p) return
+    arreterVol(id)
+    const t = mobile.terrainDuLieu(p.placeId, !!traverse)
+    const { w, h } = t.cadre
+    const de = mobile.pionVersPlan(p.placeId, p)
+    const { pose, cap } = marcherLibrement(t, { x: de.x * w, y: de.y * h }, pousse, Math.min(0.15, Math.max(0, dt)))
+    const arrive = mobile.planVersPionDuLieu(p.placeId, { x: pose.x / w, y: pose.y / h })
+    pions.tournerPion(id, cap)
+    pions.movePion(id, arrive.x, arrive.y)
+    mobile.pendantUnPas(() => display.refreshPions())
   })
   /* Quelles flèches sont libres d'où le pion se tient (ou va se tenir, s'il
      glisse) : les autres sont grisées. */

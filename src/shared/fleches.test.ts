@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { faireUnPas, voiesOuvertes, type PortePx, type Terrain } from './fleches'
-import { RAYON_PION, type Barriere } from './murs'
+import { ALLURE_LIBRE, faireUnPas, marcherLibrement, voiesOuvertes, type PortePx, type Terrain } from './fleches'
+import { cheminContraint, RAYON_PION, type Barriere } from './murs'
 
 const cadre = { w: 1000, h: 700 }
 const RAYON = Math.max(cadre.w, cadre.h) * RAYON_PION
@@ -107,5 +107,38 @@ describe('aimant des portes', () => {
     expect(pose.y).toBeGreaterThan(300 + RAYON - 0.1)
     expect(pose.y).toBeLessThan(300 + RAYON + 0.2)
     expect(voiesOuvertes(t, de).N).toBe(true)
+  })
+})
+
+describe('marcherLibrement', () => {
+  const de = { x: 500, y: 350 }
+
+  it('va dans n’importe quel sens, à l’allure de la poussée, et regarde où il va', () => {
+    const plein = marcherLibrement(terrain(null), de, { x: 0.6, y: -0.8 }, 0.1)
+    expect(Math.hypot(plein.pose.x - 500, plein.pose.y - 350)).toBeCloseTo(ALLURE_LIBRE * 60 * 0.1, 6)
+    expect(plein.cap).toBeCloseTo(36.87, 1)
+    const moitie = marcherLibrement(terrain(null), de, { x: 0.5, y: 0 }, 0.1)
+    expect(moitie.pose.x - 500).toBeCloseTo(ALLURE_LIBRE * 30 * 0.1, 6)
+  })
+
+  it('une poussée trop forte ne court pas, une poussée nulle ne bouge pas', () => {
+    expect(marcherLibrement(terrain(null), de, { x: 3, y: 0 }, 0.1).pose.x).toBeCloseTo(512, 6)
+    expect(marcherLibrement(terrain(null), de, { x: 0, y: 0 }, 0.1).pose).toEqual(de)
+  })
+
+  it('longe le mur sans le traverser, et le poste rejoue le même chemin', () => {
+    const t = terrain([seg(530, 0, 530, 700)])
+    const chemin = [de]
+    for (let i = 0; i < 60; i++)
+      chemin.push(marcherLibrement(t, chemin[chemin.length - 1], { x: 0.7, y: 0.7 }, 0.016).pose)
+    const fin = chemin[chemin.length - 1]
+    expect(fin.x).toBeLessThan(530)
+    expect(fin.y).toBeGreaterThan(400)
+    const rejoue = cheminContraint(t.murs!, de, chemin.slice(1), t.cadre, t.marge, t.rayon)
+    expect(Math.hypot(rejoue.x - fin.x, rejoue.y - fin.y)).toBeLessThan(0.01)
+  })
+
+  it('reste dans le cadre, même en traversant les murs', () => {
+    expect(marcherLibrement(terrain(null), { x: 995, y: 350 }, { x: 1, y: 0 }, 0.15).pose.x).toBe(998)
   })
 })

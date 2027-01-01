@@ -80,6 +80,63 @@ export function segmentsDuMur(m: Mur, enPx: (p: PointMur) => Pt): Barriere[] {
   return out
 }
 
+/** Ce qu'un meuble bas cède en plus de chaque côté, en part de sa demi-largeur. */
+const SOUPLESSE = 0.2
+
+/**
+ * Les contours des meubles tels que le pas les rencontre, rentrés sur leur
+ * tour : au contour exact, un pion ne passait pas entre deux tables que l'œil
+ * voit pourtant écartées.
+ *
+ * - Un meuble que rien ne touche rentre de presque tout le corps du pion : il
+ *   vient jusqu'au bord du meuble au lieu de s'arrêter avant.
+ * - S'il est bas — une table dans la salle —, il cède encore : le pion mord un
+ *   peu sur ses chaises. Pas un meuble haut : l'œil du pion, entré dans son
+ *   contour, ne verrait plus rien.
+ * - Des meubles accolés (les éléments d'un comptoir) gardent leur contour :
+ *   rentrés, ils laisseraient un trou entre eux, et l'on traverserait la rangée.
+ *
+ * Seul le pas le sait : la vue garde le contour dessiné.
+ */
+function contoursDuPas(murs: Mur[], enPx: (p: PointMur) => Pt): Map<Mur, Pt[]> {
+  const o = enPx([0, 0])
+  const f = enPx([1, 1])
+  const rayon = Math.max(f.x - o.x, f.y - o.y) * RAYON_PION
+  const meubles = murs
+    .filter((m) => m.nature.startsWith('obstacle') && murArretePas(m) && m.pts.length === 5 && centreSiFerme(m.pts))
+    .map((m) => {
+      const pts = m.pts.map(enPx)
+      const c = { x: (pts[0].x + pts[2].x) / 2, y: (pts[0].y + pts[2].y) / 2 }
+      return { m, pts, c, portee: Math.hypot(pts[0].x - c.x, pts[0].y - c.y) }
+    })
+  type Meuble = (typeof meubles)[number]
+  const pres = (p: Pt[], q: Pt[]): boolean =>
+    p.some((s) => q.slice(1).some((b, i) => distanceAuSegment(s, q[i], b) < rayon))
+  const seTouchent = (a: Meuble, b: Meuble): boolean =>
+    Math.hypot(a.c.x - b.c.x, a.c.y - b.c.y) < a.portee + b.portee + rayon && (pres(a.pts, b.pts) || pres(b.pts, a.pts))
+
+  const out = new Map<Mur, Pt[]>()
+  for (const a of meubles) {
+    if (meubles.some((b) => b !== a && seTouchent(a, b))) continue
+    const souple = a.m.nature === 'obstacle-bas'
+    const [p0, p1, , p3] = a.pts
+    /* Ce qui reste de chaque demi-côté, du centre vers le bord. */
+    const part = (p: Pt, q: Pt): number => {
+      const demi = Math.hypot(q.x - p.x, q.y - p.y) / 2
+      if (demi < 1e-9) return 1
+      const retrait = 0.9 * rayon + (souple ? Math.min(rayon, SOUPLESSE * demi) : 0)
+      return Math.max(0.1, 1 - retrait / demi)
+    }
+    const ku = part(p0, p1)
+    const kv = part(p0, p3)
+    const u = { x: ((p1.x - p0.x) / 2) * ku, y: ((p1.y - p0.y) / 2) * ku }
+    const v = { x: ((p3.x - p0.x) / 2) * kv, y: ((p3.y - p0.y) / 2) * kv }
+    const coin = (su: number, sv: number): Pt => ({ x: a.c.x + su * u.x + sv * v.x, y: a.c.y + su * u.y + sv * v.y })
+    out.set(a.m, [coin(-1, -1), coin(1, -1), coin(1, 1), coin(-1, 1), coin(-1, -1)])
+  }
+  return out
+}
+
 /**
  * Tous les segments qui arrêtent ce qu'on demande.
  *
@@ -97,6 +154,7 @@ export function barrieres(
 ): Barriere[] {
   const garde = quoi === 'pas' ? murArretePas : murArreteVue
   const out: Barriere[] = []
+  const rentres = quoi === 'pas' ? contoursDuPas(murs, enPx) : null
   for (const m of murs) {
     if (quoi === 'pieces') {
       /* Un seuil reste un seuil : pour découper en pièces, on ne perce rien.
@@ -106,6 +164,11 @@ export function barrieres(
       continue
     }
     if (!garde(m)) continue
+    const rentre = rentres?.get(m)
+    if (rentre) {
+      for (let i = 0; i + 1 < rentre.length; i++) out.push({ a: rentre[i], b: rentre[i + 1] })
+      continue
+    }
     const centre = quoi === 'vue' && OBJETS_VUS.has(m.nature) ? centreSiFerme(m.pts) : null
     const dos = centre ? enPx(centre) : null
     for (const [a, b] of segmentsPerces(m, ouvertures, quoi))

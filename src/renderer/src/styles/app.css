@@ -1185,7 +1185,6 @@ input[type='range']::-webkit-slider-thumb {
 }
 .tray .tok.placed {
   opacity: 0.35;
-  cursor: default;
 }
 .tray .tok.photo {
   padding: 0;
@@ -6844,6 +6843,39 @@ input[type='range']::-webkit-slider-thumb {
   max-height: 100%;
   object-fit: contain;
 }
+.visionneuse .vis-page {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.visionneuse .vis-defile {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: auto;
+  outline: none;
+  cursor: grab;
+}
+.visionneuse .vis-defile:active {
+  cursor: grabbing;
+}
+/* `margin: auto` centre ce qui tient, sans rogner le haut de ce qui dépasse. */
+.visionneuse .vis-defile img {
+  flex: none;
+  max-width: none;
+  max-height: none;
+  height: auto;
+  margin: auto;
+  user-select: none;
+}
+.visionneuse .vis-outils {
+  position: absolute;
+  right: 24px;
+  bottom: 20px;
+  display: flex;
+  gap: 4px;
+}
 .visionneuse .vis-zoom {
   width: 100%;
   height: 100%;
@@ -11116,6 +11148,14 @@ input[type='range']::-webkit-slider-thumb {
 }
 .pupitre .pu-avec-tableau .tb-ligne .tb-nom em {
   display: block;
+}
+/* La porte garde son cadenas à droite, sur la même ligne que son nom. */
+.pupitre .pu-avec-tableau .tb-ligne.tb-porte {
+  flex-wrap: nowrap;
+}
+.pupitre .pu-avec-tableau .tb-ligne.tb-porte .tb-nom {
+  flex: 1 1 0;
+  padding-right: 0;
 }
 .pupitre .pu-avec-tableau .tb-ligne .btn:disabled {
   display: none;
@@ -18328,6 +18368,27 @@ button.hs-effacer:hover {
   width: 11px;
   height: 11px;
 }
+.hs-pause-oubliee {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.hs-pause-oubliee label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.hs-pause-oubliee input {
+  width: auto;
+  padding: 2px 6px;
+  font-size: 12px;
+}
+.hs-pause-oubliee p {
+  margin: 0;
+  color: var(--blood);
+}
 .hs-gestes {
   display: flex;
   gap: 6px;
@@ -22329,6 +22390,16 @@ button.fdc-vig:hover {
 .synchro-dev + .cache-mj-oeil {
   margin-left: 0;
 }
+/* Au Paravent, le jet du MJ se tient à gauche d'eux : c'est lui qui pousse. */
+.topbar > .jet-mj-bouton {
+  flex: none;
+  margin-left: auto;
+  height: 30px;
+}
+.topbar > .jet-mj-bouton ~ .synchro-dev,
+.topbar > .jet-mj-bouton ~ .cache-mj-oeil {
+  margin-left: 0;
+}
 .cache-mj-oeil:hover {
   color: var(--brass-ink);
   border-color: var(--brass);
@@ -22416,6 +22487,24 @@ button.fdc-vig:hover {
   font-size: 16px;
   color: #c9c2b0;
   font-style: italic;
+}
+.cache-mj-carte p b {
+  /* L'italique penche sur l'heure et mange l'espace. */
+  margin-left: 0.3em;
+  color: #f1e7cc;
+  font-style: normal;
+}
+/* Une question est posée : on y répond par un bouton, pas d'un clic perdu. */
+.cache-mj-voile.a-choisir {
+  cursor: default;
+}
+.cache-mj-choix {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+.cache-mj-choix .btn-ghost {
+  color: #e9e4d6;
 }
 .cache-mj-aide {
   margin-top: 10px;
@@ -23487,6 +23576,39 @@ button.fdc-vig:hover {
 .tb-ligne.tb-porte.vise {
   filter: brightness(1.18);
 }
+/* Le cadenas de la porte : discret tant qu'elle n'est pas fermée à clé. */
+.tb-cle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+.tb-cle svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+}
+.tb-cle:hover {
+  color: var(--text);
+  border-color: var(--line);
+}
+.tb-cle.on {
+  color: var(--brass-ink);
+  border-color: var(--brass-line);
+  background: var(--brass-wash);
+}
+.tb-cle:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 1px;
+}
 .tb-ligne.tb-porte:focus-visible {
   outline: 2px solid var(--brass);
   outline-offset: 1px;
@@ -23628,6 +23750,67 @@ button.fdc-vig:hover {
 .rf-pas.rf-ferme {
   opacity: 0.3;
   cursor: not-allowed;
+}
+/* Le déplacement libre : un disque qu'on pousse, à la place de la croix. */
+.rf-disque {
+  position: relative;
+  width: calc(3 * var(--rf-case));
+  height: calc(3 * var(--rf-case));
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--sunk);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.rf-disque:active {
+  cursor: grabbing;
+}
+.rf-pouce {
+  position: absolute;
+  width: 40%;
+  height: 40%;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid var(--brass);
+  background: var(--raised);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.rf-pouce.rf-pris {
+  background: var(--brass-wash);
+}
+.rf-eteint {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+/* Le choix du pilote, sous la croix ou le disque. */
+.rf-choix {
+  display: flex;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.rf-choix button {
+  padding: 3px 9px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 1.3;
+  cursor: pointer;
+}
+.rf-choix button[aria-pressed='true'] {
+  background: var(--brass-wash);
+  color: var(--brass-ink);
+}
+.rf-choix button:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: -2px;
 }
 .rf-cadran {
   position: relative;
@@ -26796,6 +26979,11 @@ body.surligneur-actif [data-cible] {
   font-style: normal;
   color: var(--blood);
 }
+.pt-fouille-dedans {
+  display: block;
+  max-width: 46ch;
+  color: var(--text-dim);
+}
 .pt-porte-choix {
   display: flex;
   gap: 6px;
@@ -29330,6 +29518,27 @@ button.at-titre:hover {
   font-size: 12px;
   color: var(--blood, #c0564d);
 }
+/* L'outil qui ne concerne aucune entité de la séance : en rouge, déplié ou non. */
+.ap-sans-entite {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--blood);
+  background: transparent;
+  color: var(--blood);
+  font-size: 12px;
+  font-weight: 600;
+}
+.ap-sans-entite svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+}
 .ap-carte {
   display: grid;
   gap: 6px;
@@ -29493,6 +29702,27 @@ button.at-titre:hover {
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
+}
+/* La fenêtre laisse passer la souris ; son bouton de sortie, lui, la prend. */
+.pu-apercu-badge button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 4px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.pu-apercu-badge button:hover {
+  text-decoration: underline;
+}
+.pu-apercu-badge svg {
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
 }
 
 /* Outils de chasse : les cartes des appareils en jeu côte à côte, la page est large. */

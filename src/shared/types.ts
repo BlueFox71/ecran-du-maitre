@@ -1357,6 +1357,11 @@ export interface Inventaire {
   enPochette: boolean
   /** Le meuble du plan où il se trouve : on n'y pioche que le pion à côté. `null` : partout. */
   meubleId: string | null
+  /**
+   * Un meuble à fouiller : le joueur devant lui demande, le MJ accepte ou non.
+   * `ouvert` dit alors s'il a été fouillé ; avant, les joueurs n'en voient que le nom.
+   */
+  aFouiller: boolean
   /** Ce qui est passé par là depuis le lancement de l'app, le plus récent en dernier. */
   journal: { heure: string; texte: string }[]
 }
@@ -2631,25 +2636,32 @@ export interface DisplayState {
   fondVoile: FondVoile
   /** Le nom du joueur s'écrit-il sous son pion, sur l'écran des joueurs ? */
   pionLabels: boolean
+  /**
+   * Les joueurs ne bougent plus leur pion depuis leur téléphone. Le MJ, lui,
+   * les déplace toujours. Tenu le temps que l'application tourne : une pause
+   * oubliée ne survit pas à un redémarrage.
+   */
+  pionsEnPause: boolean
   /** L'heure du PC, en haut à droite de l'écran des joueurs — avec ou sans les secondes. */
   horloge: { on: boolean; secondes: boolean }
-  /**
-   * Le décompte du Nouvel An, le 31 décembre à l'heure du PC (`nouvelAn.ts`).
-   * `essai` : le minuit d'un essai accéléré, en ms ; `ferme` : le minuit dont
-   * le MJ a déjà fermé la « Bonne année » ; `photos` : celles du dossier
-   * « Décompte », un groupe par seconde (`photosDecompte.ts`) ; `musiques` : les
-   * trois du même dossier, jouées par la fenêtre du MJ (`musiqueNouvelAn.ts`) ;
-   * `finMinuit` : quand se tait la musique de minuit, que seule la fenêtre du
-   * MJ connaît (elle l'a décodée) — les photos défilent alors en boucle.
-   */
-  nouvelAn: {
-    on: boolean
-    essai: number | null
-    ferme: number | null
-    photos: string[][]
-    musiques: { decompte: string | null; minuit: string | null; apres: string | null }
-    finMinuit: { cible: number; a: number } | null
-  }
+  // EN COMMENTAIRE — décompte de minuit (Nouvel An)
+  // /**
+   // * Le décompte du Nouvel An, le 31 décembre à l'heure du PC (`nouvelAn.ts`).
+   // * `essai` : le minuit d'un essai accéléré, en ms ; `ferme` : le minuit dont
+   // * le MJ a déjà fermé la « Bonne année » ; `photos` : celles du dossier
+   // * « Décompte », un groupe par seconde (`photosDecompte.ts`) ; `musiques` : les
+   // * trois du même dossier, jouées par la fenêtre du MJ (`musiqueNouvelAn.ts`) ;
+   // * `finMinuit` : quand se tait la musique de minuit, que seule la fenêtre du
+   // * MJ connaît (elle l'a décodée) — les photos défilent alors en boucle.
+   // */
+  // nouvelAn: {
+    // on: boolean
+    // essai: number | null
+    // ferme: number | null
+    // photos: string[][]
+    // musiques: { decompte: string | null; minuit: string | null; apres: string | null }
+    // finMinuit: { cible: number; a: number } | null
+  // }
   /**
    * Ce que la table voit d'une carte qui a des murs : « regards », seulement
    * ce que leurs personnages ont sous les yeux (l'ombre) ; « jour », la carte
@@ -2941,6 +2953,18 @@ export interface DemandePorte {
   /** Le nom de la porte, ou « Porte » si elle n'en a pas. */
   porte: string
   verrouillee: boolean
+}
+
+/** « Alexis veut fouiller le comptoir » : le MJ laisse faire, ou refuse. */
+export interface DemandeFouille {
+  characterId: number
+  /** Le personnage qui demande. */
+  nom: string
+  couleur: string | null
+  inventaireId: number
+  meuble: string
+  /** Ce qu'il y trouverait, pour le MJ seul. Vide : rien. */
+  contenu: string[]
 }
 
 /* ============================================================

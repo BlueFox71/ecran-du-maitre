@@ -307,7 +307,7 @@ function copierObjetsEtPochette(
 
   for (const f of ids(`SELECT id FROM objet_famille WHERE session_id = ? ORDER BY ord, id`)) copierFamille(f, nid, c)
   for (const i of ids(`SELECT id FROM inventaire WHERE session_id = ? ORDER BY ord, id`))
-    copierInventaire(i, nid, c, { enPochette: true })
+    copierInventaire(i, nid, c, { enPochette: true, refermer: !suite })
 
   const vers = (m: Map<number, number>, v: number | null): number | null => (v == null ? null : (m.get(v) ?? v))
   /* La suite garde ce que les lieux et les PNJ ont emporté tels quels. Une

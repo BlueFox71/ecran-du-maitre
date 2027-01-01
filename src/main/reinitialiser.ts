@@ -63,6 +63,8 @@ export function reinitialiser(c: ChoixReinit): {
             AND place_id = init_place_id AND etat IS NOT COALESCE(init_etat, 'cache')`
       )
       .run(sid).changes
+    /* Les meubles fouillés se referment : il faudra le redemander. */
+    db.prepare(`UPDATE inventaire SET ouvert = 0 WHERE session_id = ? AND a_fouiller = 1 AND ouvert = 1`).run(sid)
   }
 
   const lieux = c.lieux ? db.prepare(`UPDATE place SET seen = 0 WHERE seen = 1 AND id IN (${LIEUX})`).run().changes : 0

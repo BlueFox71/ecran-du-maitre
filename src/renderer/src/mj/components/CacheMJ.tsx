@@ -10,6 +10,7 @@
 import { useEffect, useState } from 'react'
 import { IconEyeOff } from './Icons'
 import { useEchap } from '../echap'
+import { VoileMJ } from './VoileMJ'
 
 const PHRASES = [
   'Pas de coup d’œil, aventurier !',
@@ -56,26 +57,10 @@ export function CacheMJ(): JSX.Element {
         <IconEyeOff />
       </button>
       {cache ? (
-        <div
-          className="cache-mj-voile"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Écran caché"
-          onClick={() => setCache(false)}
-        >
-          <div className="cache-mj-carte">
-            <svg className="cache-mj-icone" viewBox="0 0 120 80" aria-hidden="true">
-              {/* Un œil qui dort, ses cils, et deux « z » qui s'envolent. */}
-              <path className="paupiere" d="M14 40 C 34 62, 86 62, 106 40" />
-              <path className="cil" d="M24 50 l-7 9 M40 56 l-4 10 M60 58 v11 M80 56 l4 10 M96 50 l7 9" />
-              <path className="z" d="M84 10 h10 l-10 12 h10" />
-              <path className="z petit" d="M100 2 h7 l-7 8 h7" />
-            </svg>
-            <h2>L’œil du Maître est fermé</h2>
-            <p>{PHRASES[phrase]}</p>
-            <span className="cache-mj-aide">Clic, Échap ou Ctrl+W pour revenir</span>
-          </div>
-        </div>
+        <VoileMJ titre="L’œil du Maître est fermé" etiquette="Écran caché" onClic={() => setCache(false)}>
+          <p>{PHRASES[phrase]}</p>
+          <span className="cache-mj-aide">Clic, Échap ou Ctrl+W pour revenir</span>
+        </VoileMJ>
       ) : null}
     </>
   )

@@ -50,8 +50,8 @@ export function useMinuteries(sessionId: number | null): {
   liste: Minuterie[]
   maintenant: number
   poser: (l: Minuterie[]) => void
-  /** La pause de l'horloge : celles qui tournent s'arrêtent avec elle. */
-  suspendre: () => void
+  /** La pause de l'horloge : celles qui tournent s'arrêtent avec elle, à son heure. */
+  suspendre: (at?: number) => void
   /** La reprise : celles que la pause avait arrêtées repartent. */
   relancer: () => void
 } {
@@ -91,15 +91,14 @@ export function useMinuteries(sessionId: number | null): {
       void window.jdr.reglages.poserCampagne(cle(sessionId), l.length ? JSON.stringify(l) : null)
   }
 
-  const suspendre = (): void => {
-    const t = Date.now()
+  const suspendre = (at = Date.now()): void => {
     if (!liste.some((m) => m.depuis != null)) return
     poser(
       liste.map((m) =>
         m.depuis != null
           ? {
               ...m,
-              ecoule: m.ecoule + t - m.depuis,
+              ecoule: m.ecoule + Math.max(0, at - m.depuis),
               depuis: null,
               suspendue: true
             }

@@ -10,7 +10,6 @@ import { Breches } from './Breches'
 import { MeteoAnimee } from './Ambiance'
 import { Visage } from './Visage'
 import { usePionsLisses } from './pionsLisses'
-import { barrieres, pasContraint, type Pt } from '@shared/murs'
 import { bordsOuverture } from '@shared/ouvertures'
 import type { Surbrillance } from '../mj/components/Tableau'
 import type {
@@ -48,8 +47,8 @@ const tailleNom = (
  * De l'écran à la carte, et retour.
  *
  * Les pions sont posés en fractions de l'écran, les murs en fractions de
- * l'image : tout ce qui doit mettre les deux en présence — l'ombre, une
- * cloison qui retient un pion — passe par là.
+ * l'image : tout ce qui doit mettre les deux en présence — l'ombre, le regard
+ * d'un pion — passe par là.
  */
 
 /** Ce que la scène du MJ montre de son calque : chaque case de « Affichage ». */
@@ -245,8 +244,8 @@ export interface SlideExtras {
   /** Les appareils de chasse posés sur ce lieu et ce qu'ils lisent (`DisplayState.chasse`). */
   chasse?: DisplayState['chasse']
   /**
-   * L'ombre se peint-elle ? Les murs servent même quand on ne la montre pas :
-   * côté MJ, ils retiennent les pions alors que la carte reste entière.
+   * L'ombre se peint-elle ? Le calque sert même quand on ne la montre pas :
+   * côté MJ, il dit quels pions sont hors de vue, la carte restant entière.
    */
   ombre?: boolean
   /**
@@ -303,10 +302,11 @@ export interface SlideExtras {
   fondAutour?: boolean
   /** L'heure du PC, en haut à droite, comme chez les joueurs. */
   horloge?: { on: boolean; secondes: boolean }
-  /** Le décompte du Nouvel An, le 31 décembre à minuit. */
-  nouvelAn?: DisplayState['nouvelAn']
-  /** Côté MJ : fermer « Bonne année ! », lui seul le fait. */
-  onFermerVoeux?: (cible: number) => void
+  // EN COMMENTAIRE — décompte de minuit (Nouvel An)
+  // /** Le décompte du Nouvel An, le 31 décembre à minuit. */
+  // nouvelAn?: DisplayState['nouvelAn']
+  // /** Côté MJ : fermer « Bonne année ! », lui seul le fait. */
+  // onFermerVoeux?: (cible: number) => void
   /** Les personnages joueurs : leurs visages et leurs points de vie. */
   joueurs?: JoueurVu[]
   /** L'encart des joueurs, posé où l'on veut sur l'image. */
@@ -412,8 +412,9 @@ export function Slide({
   fondVoile = 'noir',
   fondAutour,
   horloge,
-  nouvelAn,
-  onFermerVoeux,
+  // EN COMMENTAIRE — décompte de minuit (Nouvel An)
+  // nouvelAn,
+  // onFermerVoeux,
   joueurs,
   encart,
   onMoveEncart,
@@ -466,41 +467,6 @@ export function Slide({
   /* Le repère de l'image, que `Framed` publie dès qu'il le connaît. C'est un
      état et non une référence : les pions se replacent avec lui. */
   const [repere, setRepere] = useState<Repere | null>(null)
-
-  /**
-   * Un pion ne traverse pas un mur.
-   *
-   * Le lâcher donne un point d'arrivée ; on le ramène dans la carte, on y
-   * cherche le pas le plus long qui ne coupe aucune cloison — en longeant le
-   * mur plutôt qu'en s'y collant — et on renvoie le point corrigé, en
-   * fractions d'écran comme il était venu.
-   *
-   * Un rideau laisse passer, une porte ouverte aussi : ce sont les mêmes
-   * barrières que dans la fiche du lieu. Seul un pion **déjà posé** est
-   * retenu ; celui qu'on vient poser se met où l'on veut.
-   */
-  const retenuParLesMurs = (pionId: string, x: number, y: number): { x: number; y: number } => {
-    const r = repere
-    const cal = brouillard
-    const p = (pions ?? []).find((q) => String(q.id) === pionId)
-    if (!r || !cal || !cal.murs.length || !p) return { x, y }
-    /* La carte se mesure en pixels de son image : n'importe quelle échelle
-       ferait l'affaire, pourvu que murs et pions partagent la même. */
-    const W = 1000
-    const H = 1000
-    const enPx = (q: [number, number]): Pt => ({ x: q[0] * W, y: q[1] * H })
-    const de = r.pionVersCarte(p.x, p.y)
-    const vers = r.versCarte(x, y)
-    const arrive = pasContraint(
-      barrieres(cal.murs, 'pas', enPx, cal.ouvertures),
-      { x: de.x * W, y: de.y * H },
-      { x: vers.x * W, y: vers.y * H },
-      { w: W, h: H },
-      2
-    )
-    /* On rend un point d'écran : l'appelant le ramènera au cadrage neutre. */
-    return r.versEcran({ x: arrive.x / W, y: arrive.y / H })
-  }
 
   /**
    * Le lâcher est reçu par la scène elle-même, pas par le calque des pions :
@@ -566,12 +532,13 @@ export function Slide({
           }
           const pionId = e.dataTransfer.getData('text/pion')
           /* Un pion se range au cadrage neutre : ce qu'on lâche à l'écran est
-             d'abord ramené là, sinon il sauterait au premier recadrage. */
-          const vise = pionId ? retenuParLesMurs(pionId, brut.x, brut.y) : brut
+             d'abord ramené là, sinon il sauterait au premier recadrage.
+             Les murs ne le retiennent pas : le MJ lâche son pion où il veut,
+             d'une pièce à l'autre. Seule la marche (téléphone, flèches) bute. */
           const pose =
             repere && (pionId || e.dataTransfer.types.includes('text/pion-char'))
-              ? repere.ecranVersPion(vise.x, vise.y)
-              : vise
+              ? repere.ecranVersPion(brut.x, brut.y)
+              : brut
           onDropAt(e, pose.x, pose.y, cellEl ? Number(cellEl.dataset.cell) : null)
         }
       }
@@ -667,7 +634,7 @@ export function Slide({
         />
       ))}
       {encartJoueurs}
-      <CoinDeTable horloge={horloge} nouvelAn={nouvelAn} onFermerVoeux={onFermerVoeux} />
+      <CoinDeTable horloge={horloge} /* nouvelAn={nouvelAn} onFermerVoeux={onFermerVoeux} */ />
     </>
   )
 

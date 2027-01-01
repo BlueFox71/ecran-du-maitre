@@ -68,17 +68,17 @@ export function OuEstLInventaire({
       <div className="inv-ou-ligne">
         <span>
           {!inv.meubleId ? (
-            'Accessible partout'
+            inv.aFouiller ? <b className="inv-ou-perdu">Choisis le meuble : sans lui, personne ne peut le fouiller.</b> : 'Accessible partout'
           ) : (
             <>
-              Accessible à côté de : <b>{lie ? `${lie.dit} — ${lie.lieu}` : perdu ? 'un objet disparu' : '…'}</b>
+              {inv.aFouiller ? 'Le meuble :' : 'Accessible à côté de :'} <b>{lie ? `${lie.dit} — ${lie.lieu}` : perdu ? 'un objet disparu' : '…'}</b>
             </>
           )}
         </span>
         <button className="btn btn-sm" disabled={!meubles?.length} onClick={() => setOuvert(true)}>
           {inv.meubleId ? 'Changer…' : 'Relier à un objet du plan…'}
         </button>
-        {inv.meubleId ? (
+        {inv.meubleId && !inv.aFouiller ? (
           <button className="btn btn-ghost btn-sm" onClick={() => onChoisir(null)}>
             Rendre accessible partout
           </button>
@@ -91,12 +91,14 @@ export function OuEstLInventaire({
       ) : null}
       {ouvert && meubles ? (
         <ChoixSurLePlan
-          inv={inv}
+          titre={`Où se trouve « ${inv.nom} » ?`}
+          nom={inv.nom}
+          choisiId={inv.meubleId}
           meubles={meubles}
           onClose={() => setOuvert(false)}
-          onChoisir={(id) => {
+          onChoisir={(m) => {
             setOuvert(false)
-            onChoisir(id)
+            onChoisir(m.id)
           }}
         />
       ) : null}
@@ -104,20 +106,65 @@ export function OuEstLInventaire({
   )
 }
 
+/** Choisir sur le plan le meuble que les joueurs pourront fouiller. */
+export function ChoisirMeubleAFouiller({
+  onClose,
+  onChoisir
+}: {
+  onClose: () => void
+  onChoisir: (m: MeubleDuPlan) => void
+}): JSX.Element | null {
+  const toast = useStore((s) => s.toast)
+  const [meubles, setMeubles] = useState<Dit[] | null>(null)
+  useEffect(() => {
+    let vif = true
+    window.jdr.objets
+      .meublesDuPlan()
+      .then((m) => {
+        if (!vif) return
+        if (m.length) return setMeubles(nommer(m))
+        toast('Aucun plan construit dans cette séance : pas de meuble à fouiller.', true)
+        onClose()
+      })
+      .catch((e) => {
+        console.error('[fouille] meubles du plan', e)
+        if (!vif) return
+        toast('Les meubles du plan n’ont pas pu être lus.', true)
+        onClose()
+      })
+    return () => void (vif = false)
+  }, [])
+  return meubles ? (
+    <ChoixSurLePlan
+      titre="Quel meuble peut-on fouiller ?"
+      nom=""
+      choisiId={null}
+      meubles={meubles}
+      onClose={onClose}
+      onChoisir={onChoisir}
+    />
+  ) : null
+}
+
 /**
  * La liste des objets à gauche, le plan à droite : l'objet survolé — ou atteint
  * au clavier — y porte un point rouge. Un clic le choisit.
  */
 function ChoixSurLePlan({
-  inv,
+  titre: question,
+  nom: nomCherche,
+  choisiId,
   meubles,
   onClose,
   onChoisir
 }: {
-  inv: Inventaire
+  titre: string
+  /** Les meubles de ce nom sont proposés d'abord. */
+  nom: string
+  choisiId: string | null
   meubles: Dit[]
   onClose: () => void
-  onChoisir: (id: string) => void
+  onChoisir: (m: Dit) => void
 }): JSX.Element {
   const items = useStore((s) => s.allItems)
   const [mot, setMot] = useState('')
@@ -127,7 +174,7 @@ function ChoixSurLePlan({
     setTri(t)
     liste.current?.scrollTo({ top: 0 })
   }
-  const [vuId, setVuId] = useState<string | null>(inv.meubleId)
+  const [vuId, setVuId] = useState<string | null>(choisiId)
   const liste = useRef<HTMLDivElement>(null)
   useEchap(onClose)
 
@@ -138,7 +185,7 @@ function ChoixSurLePlan({
     const gardes = meubles
       .filter((x) => !m || simple(`${x.dit} ${x.lieu}`).includes(m))
       .sort(tri === 'nom' ? parNom : parPosition)
-    const nom = simple(inv.nom)
+    const nom = simple(nomCherche)
     const proposes = tri === 'nom' && nom.length > 2 ? gardes.filter((x) => simple(x.nom).includes(nom)) : []
     const parLieu = new Map<string, Dit[]>()
     for (const x of gardes)
@@ -147,7 +194,7 @@ function ChoixSurLePlan({
       ...(proposes.length ? [{ titre: 'Proposé', liste: proposes, propose: true }] : []),
       ...[...parLieu].map(([titre, l]) => ({ titre, liste: l, propose: false }))
     ]
-  }, [meubles, mot, tri, inv.nom])
+  }, [meubles, mot, tri, nomCherche])
 
   const premier = groupes[0]?.liste[0] ?? null
   const vu = meubles.find((m) => m.id === vuId) ?? null
@@ -178,7 +225,7 @@ function ChoixSurLePlan({
         onKeyDown={auClavier}
       >
         <header>
-          <h3 id="cp-titre">Où se trouve « {inv.nom} » ?</h3>
+          <h3 id="cp-titre">{question}</h3>
           <button className="btn btn-ghost btn-sm" onClick={onClose}>
             Fermer
           </button>
@@ -195,7 +242,7 @@ function ChoixSurLePlan({
                 aria-label="Chercher un objet du plan"
                 onChange={(e) => setMot(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && mot.trim() && premier) onChoisir(premier.id)
+                  if (e.key === 'Enter' && mot.trim() && premier) onChoisir(premier)
                 }}
               />
             </label>
@@ -220,17 +267,17 @@ function ChoixSurLePlan({
                     <button
                       key={m.id}
                       className={`cp-ligne${m.id === vuId ? ' vu' : ''}`}
-                      aria-current={m.id === inv.meubleId || undefined}
+                      aria-current={m.id === choisiId || undefined}
                       onMouseEnter={() => setVuId(m.id)}
                       onFocus={() => setVuId(m.id)}
-                      onClick={() => onChoisir(m.id)}
+                      onClick={() => onChoisir(m)}
                     >
                       <span className="cp-vig">
                         {m.asset ? <img src={urlAsset(m.asset)} alt="" loading="lazy" draggable={false} /> : null}
                       </span>
                       <span className="cp-nom">{m.dit}</span>
-                      {m.id === inv.meubleId ? <span className="cp-note">choisi</span> : null}
-                      {g.propose && m.id !== inv.meubleId ? <span className="cp-note">{m.lieu}</span> : null}
+                      {m.id === choisiId ? <span className="cp-note">choisi</span> : null}
+                      {g.propose && m.id !== choisiId ? <span className="cp-note">{m.lieu}</span> : null}
                     </button>
                   ))}
                 </section>

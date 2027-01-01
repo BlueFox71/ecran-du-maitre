@@ -1,10 +1,12 @@
-import { useEffect, useRef, type CSSProperties } from 'react'
-import { CAP, DIRECTIONS, type Direction } from '@shared/fleches'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import type { Pt } from '@shared/murs'
+import { CAP, DIRECTIONS, VECTEUR, type Direction } from '@shared/fleches'
 
 /*
  * Deux commandes : une croix de manette qui fait faire un pas (branches pour les
  * pas droits, coins ronds pour les diagonales) et un cadran qui tourne le pion
- * sur place. Partagées par le détail du pion, l'éditeur de plan et le téléphone ;
+ * sur place. La croix laisse la place, au choix, à un disque qu'on pousse : le
+ * déplacement libre, où le pion marche tant qu'on pousse. Partagées par le détail du pion, l'éditeur de plan et le téléphone ;
  * chacun les habille de sa classe (`rf` au poste, `m-rf` au téléphone), et tous
  * les noms de classes internes en dérivent.
  */
@@ -65,6 +67,12 @@ const TOUCHES: Record<string, Direction> = {
   Numpad3: 'SE'
 }
 
+/** On écrit dans un champ : les flèches y déplacent le curseur, pas le pion. */
+const dansUnChamp = (cible: EventTarget | null): boolean => {
+  const t = cible as HTMLElement | null
+  return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || !!t.isContentEditable)
+}
+
 /** La direction la plus proche d'un cap en degrés. */
 function directionDuCap(cap: number): Direction {
   let meilleure: Direction = 'N'
@@ -79,8 +87,142 @@ function directionDuCap(cap: number): Direction {
   return meilleure
 }
 
+/** Le pilote choisi, gardé sur cet appareil. */
+type Mode = 'fleches' | 'libre'
+const CLE_MODE = 'pion.pilote'
+const lireMode = (): Mode => {
+  try {
+    return localStorage.getItem(CLE_MODE) === 'libre' ? 'libre' : 'fleches'
+  } catch {
+    return 'fleches'
+  }
+}
+
+/** En deçà, le doigt est posé, il ne pousse pas encore. */
+const SEUIL_POUSSEE = 0.12
+const IMMOBILE: Pt = { x: 0, y: 0 }
+
+/**
+ * Le disque du déplacement libre : on le pousse, le pion marche, d'autant plus
+ * vite qu'on pousse loin ; on lâche, il s'arrête. Au clavier, les touches
+ * fléchées tenues le poussent aussi.
+ */
+function DisqueLibre({
+  onPousser,
+  grise,
+  clavier,
+  classe
+}: {
+  onPousser: (pousse: Pt) => void
+  grise: boolean
+  clavier?: boolean
+  classe: string
+}): JSX.Element {
+  const [pouce, setPouce] = useState<Pt>(IMMOBILE)
+  const doigt = useRef<number | null>(null)
+  const dire = useRef(onPousser)
+  dire.current = onPousser
+
+  const pousser = (v: Pt): void => {
+    setPouce(v)
+    dire.current(Math.hypot(v.x, v.y) < SEUIL_POUSSEE ? IMMOBILE : v)
+  }
+  const lacher = (): void => {
+    doigt.current = null
+    pousser(IMMOBILE)
+  }
+  const suivre = (e: React.PointerEvent<HTMLDivElement>): void => {
+    if (doigt.current !== e.pointerId) return
+    const b = e.currentTarget.getBoundingClientRect()
+    /* Le pouce ne sort pas du disque : il fait les deux cinquièmes de sa largeur. */
+    const max = b.width * 0.3
+    const x = (e.clientX - b.left - b.width / 2) / max
+    const y = (e.clientY - b.top - b.height / 2) / max
+    const k = Math.max(1, Math.hypot(x, y))
+    pousser({ x: x / k, y: y / k })
+  }
+
+  /* Figé, ou le disque s'en va (autre pilote, autre page) : le pion s'arrête. */
+  useEffect(() => {
+    if (grise) lacher()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [grise])
+  useEffect(() => () => dire.current(IMMOBILE), [])
+
+  useEffect(() => {
+    if (!clavier || grise) return
+    const tenues = new Map<string, Direction>()
+    const mener = (): void => {
+      let x = 0
+      let y = 0
+      for (const d of tenues.values()) {
+        x += VECTEUR[d].x
+        y += VECTEUR[d].y
+      }
+      const l = Math.hypot(x, y)
+      pousser(l < 1e-6 ? IMMOBILE : { x: x / l, y: y / l })
+    }
+    const baisse = (e: KeyboardEvent): void => {
+      if (e.altKey || e.ctrlKey || e.metaKey || dansUnChamp(e.target)) return
+      const d = TOUCHES[e.code] ?? TOUCHES[e.key]
+      if (!d) return
+      e.preventDefault()
+      if (e.repeat) return
+      tenues.set(e.code, d)
+      mener()
+    }
+    const leve = (e: KeyboardEvent): void => {
+      if (tenues.delete(e.code)) mener()
+    }
+    /* La fenêtre perd la main : le relâché n'arrivera jamais. */
+    const perdu = (): void => {
+      if (!tenues.size) return
+      tenues.clear()
+      mener()
+    }
+    window.addEventListener('keydown', baisse)
+    window.addEventListener('keyup', leve)
+    window.addEventListener('blur', perdu)
+    return () => {
+      window.removeEventListener('keydown', baisse)
+      window.removeEventListener('keyup', leve)
+      window.removeEventListener('blur', perdu)
+      perdu()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clavier, grise])
+
+  return (
+    <div
+      className={`${classe}-disque${grise ? ` ${classe}-eteint` : ''}`}
+      role="group"
+      aria-label="Déplacement libre : pousse le disque"
+      title={clavier ? 'Pousse le disque : le pion marche tant que tu pousses (touches fléchées ou pavé numérique)' : undefined}
+      onPointerDown={(e) => {
+        if (grise || doigt.current !== null || e.button !== 0) return
+        e.preventDefault()
+        e.currentTarget.setPointerCapture(e.pointerId)
+        doigt.current = e.pointerId
+        suivre(e)
+      }}
+      onPointerMove={suivre}
+      onPointerUp={(e) => doigt.current === e.pointerId && lacher()}
+      onPointerCancel={(e) => doigt.current === e.pointerId && lacher()}
+      onLostPointerCapture={(e) => doigt.current === e.pointerId && lacher()}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <span
+        className={`${classe}-pouce${pouce.x || pouce.y ? ` ${classe}-pris` : ''}`}
+        style={{ left: `${50 + pouce.x * 30}%`, top: `${50 + pouce.y * 30}%` }}
+        aria-hidden="true"
+      />
+    </div>
+  )
+}
+
 export function RosesFleches({
   onPas,
+  onPousser,
   onTourner,
   fermees,
   toutGrise,
@@ -89,16 +231,27 @@ export function RosesFleches({
   classe = 'rf'
 }: {
   onPas: (d: Direction) => void
+  /** Le déplacement libre : où l'on pousse, de longueur 1 au plus ; zéro, on a lâché. */
+  onPousser: (pousse: Pt) => void
   onTourner: (d: Direction) => void
   /** `true` : la flèche de marche est grisée. */
   fermees?: Partial<Record<Direction, boolean>>
   toutGrise?: boolean
   /** Pour marquer la flèche « tourner » la plus proche du regard. */
   cap?: number
-  /** Les touches flèches et le pavé numérique font marcher (poste du MJ). */
+  /** Les touches flèches et le pavé numérique font marcher (au poste, et chez un joueur sur PC). */
   clavier?: boolean
   classe?: string
 }): JSX.Element {
+  const [mode, setMode] = useState<Mode>(lireMode)
+  const choisir = (m: Mode): void => {
+    setMode(m)
+    try {
+      localStorage.setItem(CLE_MODE, m)
+    } catch {
+      /* Rien à garder : le choix vaut le temps de la page. */
+    }
+  }
   const vise = cap == null ? null : directionDuCap(cap)
   const grisee = (d: Direction): boolean => !!toutGrise || !!fermees?.[d]
 
@@ -107,11 +260,10 @@ export function RosesFleches({
   const pas = useRef({ grisee, onPas })
   pas.current = { grisee, onPas }
   useEffect(() => {
-    if (!clavier) return
+    if (!clavier || mode === 'libre') return
     const touche = (e: KeyboardEvent): void => {
       if (e.altKey || e.ctrlKey || e.metaKey) return
-      const t = e.target as HTMLElement | null
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return
+      if (dansUnChamp(e.target)) return
       const d = TOUCHES[e.code] ?? TOUCHES[e.key]
       if (!d) return
       e.preventDefault()
@@ -122,11 +274,14 @@ export function RosesFleches({
     }
     window.addEventListener('keydown', touche)
     return () => window.removeEventListener('keydown', touche)
-  }, [clavier])
+  }, [clavier, mode])
 
   return (
     <div className={classe}>
       <div className={`${classe}-bloc`}>
+        {mode === 'libre' ? (
+          <DisqueLibre onPousser={onPousser} grise={!!toutGrise} clavier={clavier} classe={classe} />
+        ) : (
         <div className={`${classe}-croix`} role="group" aria-label="Marcher">
           {GRILLE.map((d, i) =>
             d ? (
@@ -147,7 +302,20 @@ export function RosesFleches({
             )
           )}
         </div>
-        <span className={`${classe}-legende`}>marcher</span>
+        )}
+        <div className={`${classe}-choix`} role="group" aria-label="Façon de marcher">
+          <button type="button" aria-pressed={mode === 'fleches'} title="Un appui, un pas" onClick={() => choisir('fleches')}>
+            Flèches
+          </button>
+          <button
+            type="button"
+            aria-pressed={mode === 'libre'}
+            title="Déplacement libre : le pion marche tant qu’on pousse"
+            onClick={() => choisir('libre')}
+          >
+            Libre
+          </button>
+        </div>
       </div>
       <div className={`${classe}-bloc`}>
         <div className={`${classe}-cadran`} role="group" aria-label="Tourner sur place">
