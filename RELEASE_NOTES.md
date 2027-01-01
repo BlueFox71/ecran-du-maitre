@@ -1,13 +1,21 @@
-<!-- version: 1.21.2 -->
+<!-- version: 1.22.0 -->
 ### Nouveautés
-- **Dupliquer un PNJ.** Au pied de sa fiche, un bouton crée une copie indépendante, avec ses notes, son butin et ce qu’il porte.
-- **Documents montrés par défaut.** La punaise d’un document de la Pochette le montre aux joueurs, et il le reste quand tu réinitialises ou dupliques la séance.
+- **Fouiller les meubles.** Dans Objets, choisis un meuble du plan et remplis-le, ou laisse-le vide. Le joueur dont le pion est devant voit « Fouiller », tu acceptes ou tu refuses, et il découvre ce qu’il contient.
+- **Pause des déplacements.** Un bouton du Paravent empêche les joueurs de bouger leur pion. Toi, tu peux toujours les déplacer.
+- **« Mettre en pause ? »** Après 5 minutes sans toucher au PC pendant une séance, ton écran se cache et te propose la pause, comptée depuis ton dernier geste.
+- **Pause oubliée.** Ajoute-la après coup dans l’horloge de séance.
+- **Déplacement libre.** Un second pilote pour les pions, en plus des flèches. Sur PC, les flèches du clavier marchent aussi.
+- **Verrouiller une porte** depuis le Paravent, avec un cadenas.
+- **Outils de chasse.** Une alerte rouge te prévient quand aucune entité n’est concernée par l’objet utilisé.
 
 ### Améliorations
-- **Une table bien plus fluide.** L’écran des joueurs et le moniteur ne rament plus quand les pions marchent.
-- **Vision de côté plus claire** à la table, sur les lieux qui gardent la zone éclairée.
-- **La page Pion tient à l’écran** sans défiler, sur un téléphone ou une tablette couchés.
+- Un pion que tu glisses sur le plan reste où tu le lâches, même derrière un mur. Depuis la barre des pions, glisser un pion déjà posé le déplace.
+- Les joueurs passent plus facilement entre les tables et les meubles.
+- Les joueurs voient quel objet est dans quelle main.
+- Avec le voile noir, le plan disparaît aussi des téléphones.
+- « Jet de dés MJ » est maintenant en haut du Paravent.
+- Le décompte du Nouvel An est retiré.
 
 ### Corrections
-- La page du téléphone ne ralentit plus au fil d’une longue séance.
-- Les jauges de l’encart ne débordent plus sur le joueur suivant.
+- Tu peux de nouveau défiler et zoomer dans un document de la Pochette.
+- Le livre d’écriture a un bouton pour en sortir.
